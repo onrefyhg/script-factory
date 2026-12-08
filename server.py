@@ -14,6 +14,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import brainstorm
 import script_check
 import sfx_import
 
@@ -101,26 +102,6 @@ Roblox games, memes, slang, viral moments, and holidays or events coming up.
 Only keep terms that are advertiser-friendly for a channel watched by kids and teens: leave out slurs and insults
 (for example "chud"), anything sexual or suggestive, drugs, vaping, self-harm, violence and real-person drama.
 Return ONLY a JSON array of max 15 objects {{"name": short name, "type": "game|meme|slang|event|moment"}}. No other text."""
-
-IDEAS_PROMPT = """You brainstorm YouTube Shorts for "Noncha" (Roblox-style 3D animation, POV comedy sketches, max 30 s).
-Mix the trends of this week with POV situations everyone recognises (school, parents, siblings, friends, gaming, doctor, food...).
-At least 5 of the 8 ideas use a trend from the list. Use the trend as the SETTING or the GAME the characters are in
-(they are playing it, it is the place, it is the event), not as a clause tacked onto an unrelated joke. Noncha is a boy (he/him).
-Trends this week: {trends}
-{format_rules}
-{extra}
-VARIETY: the 8 ideas must not share one template. Give each idea a different twist type, chosen from:
-misdirection (the setup makes you expect the wrong thing), role reversal (the kid acts like the parent, the teacher acts like the student...),
-escalation (a small thing gets absurdly out of hand), the narrator is the problem (Noncha turns out to be the cause),
-callback (the first line comes back with a new meaning at the end), literal interpretation (someone takes a phrase literally),
-wrong expert (someone is far too confident), time skip (the same moment later, now worse). Use at least 6 different types.
-Do NOT repeat or closely rephrase any of these existing ideas and scripts:
-{avoid}
-Give 8 different ideas. Each has:
-- "title": the video title, starts with "POV:", ends with one emoji (like 💀 😭 😐)
-- "noncha": one short sentence on what Noncha does in it (Noncha's role)
-- "twist": the twist type you used (one of the types above)
-Return ONLY a JSON array of objects {{"title": ..., "noncha": ..., "twist": ...}}. No other text."""
 
 SUS_RULES = """FORMAT: SUS REVEAL (this overrides the length and scene count above).
 An innocent, relatable situation turns a little weird. The other character gives an innocent explanation that does not quite add up,
@@ -226,22 +207,27 @@ def visible_trend_names():
     return [x["name"] for x in visible_trends()]
 
 
-def make_ideas(extra, format_name="pov"):
+def make_ideas(extra, format_name="pov", like_id=None, surprise=False):
     for _ in range(120):  # if the trends are being refreshed, wait for them first
         if not any(j.get("key") == "trends" and j["state"] == "running" for j in JOBS.values()):
             break
         time.sleep(2)
-    names = ", ".join(visible_trend_names()) or "(no trend list, use what you know is popular with kids now)"
-    old = ideas()
-    avoid = [i["title"] for i in old[:30]] + [title_of(f.read_text()) for f in sorted(SCRIPTS.glob("*.md"), reverse=True)[:40]]
-    items = json_array(claude(IDEAS_PROMPT.format(trends=names, format_rules=fmt(format_name)["rules"],
-                                                  avoid="\n".join("- " + a for a in avoid) or "(none yet)",
-                                                  extra=f"Direction from the user: {extra}" if extra.strip() else "")))
-    now = time.time()
-    new = [{"id": uuid.uuid4().hex[:8], "title": x.get("title", ""), "noncha": x.get("noncha", ""), "twist": x.get("twist", ""),
-            "format": format_name, "created": now, "pinned": False}
-           for x in items if isinstance(x, dict) and x.get("title")]
     with ILOCK:
+        brainstorm.remember(ideas())  # everything on screen counts as shown
+        like = next((i for i in ideas() if i["id"] == like_id), None) if like_id else None
+    if like_id and not (like and like.get("fmt")):
+        raise ValueError("this idea has no format tag (it is from before the format catalog)")
+    chosen, report = brainstorm.run(claude, format_name, visible_trends(), extra, [SCRIPTS, DATA / "trash"],
+                                    like=like, surprise=surprise)
+    if not chosen:
+        raise RuntimeError("no idea survived the checks; try again or change the direction")
+    now, batch = time.time(), uuid.uuid4().hex[:6]
+    new = [{"id": uuid.uuid4().hex[:8], "title": c["title"], "noncha": c["noncha"], "premise": c["premise"],
+            "punchline": c["punchline"], "fmt": c["format"], "fmt_name": c["fmt_name"], "pattern": c["pattern"],
+            "trend": c["trend"], "setting": c["setting"], "other": c["other"], "score": c["score"], "reason": c["reason"],
+            "format": format_name, "created": now, "pinned": False, "batch": batch} for c in chosen]
+    with ILOCK:
+        brainstorm.remember(new)
         old = ideas()
         pinned = [i for i in old if i.get("pinned")]
         rest = [i for i in old if not i.get("pinned")]
@@ -252,11 +238,18 @@ def make_ideas(extra, format_name="pov"):
 ILOCK = threading.Lock()
 
 
+IDEA_DAYS = 7
+
+
 def ideas():
     items = read_json(IDEAS, [])
     for i in items:  # older files had no ids
         i.setdefault("id", uuid.uuid4().hex[:8])
         i.setdefault("pinned", False)
+    old = [i for i in items if not i["pinned"] and time.time() - i.get("created", time.time()) > IDEA_DAYS * 86400]
+    if old:  # unpinned ideas older than a week disappear (they stay in the history)
+        brainstorm.remember(old)
+        items = [i for i in items if i not in old]
     return items
 
 
@@ -589,7 +582,14 @@ class H(BaseHTTPRequestHandler):
             HIDDEN_TRENDS.write_text(json.dumps(sorted(h), ensure_ascii=False, indent=1))
             return self.send(200, trends_state())
         if p == "/api/ideas":
-            return self.send(200, {"job": job(lambda: make_ideas(b.get("extra", ""), b.get("format", "pov")), "ideas")})
+            return self.send(200, {"job": job(lambda: make_ideas(b.get("extra", ""), b.get("format", "pov"), b.get("like"),
+                                                                 bool(b.get("surprise"))), "ideas")})
+        if p == "/api/ideas/clear":
+            with ILOCK:
+                items = ideas()
+                brainstorm.remember(items)
+                save_ideas([i for i in items if i["pinned"]])
+            return self.send(200, {"ok": True})
         if p == "/api/sfx":
             line = (b.get("line") or "").strip()
             if not line:
@@ -654,10 +654,11 @@ class H(BaseHTTPRequestHandler):
         if m and self.ok_host():
             with ILOCK:
                 items = ideas()
-                keep = [i for i in items if i["id"] != m.group(1)]
-                if len(keep) == len(items):
+                gone = [i for i in items if i["id"] == m.group(1)]
+                if not gone:
                     return self.send(404, {"error": "idea not found"})
-                save_ideas(keep)
+                brainstorm.remember(gone, dismissed=True)  # dismissed = never suggest anything like this again
+                save_ideas([i for i in items if i["id"] != m.group(1)])
             return self.send(200, {"ok": True})
         m = re.fullmatch(r"/api/sfx/([a-z0-9_]+)", self.path)
         if m and self.ok_host():

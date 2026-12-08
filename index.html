@@ -49,6 +49,9 @@
   .idea-tools button { background:none; border:0; color:var(--muted); cursor:pointer; font-size:14px; padding:2px 5px }
   .idea-tools button:hover { color:var(--text) }
   .idea-tools .pin.on { color:#e9c48b }
+  .idea-tags { display:flex; justify-content:space-between; gap:8px; padding:0 12px 10px; font-size:12px; color:var(--muted) }
+  .idea-tags .link { font-size:12px }
+  .idea-links { display:flex; gap:14px; margin-top:6px }
   #rules { min-height:360px; font-size:13.5px; line-height:1.55 }
   .hint { color:var(--muted); font-size:13px; margin:8px 0 0 }
   .nav { display:flex; gap:4px; justify-content:center; padding:18px 0 0 }
@@ -86,7 +89,8 @@
   .tag-st.rendered { color:#9fd3a7; border-color:#2f5a38 }
   @media (max-width:1300px) {
     .page { grid-template-columns:minmax(0,760px); gap:28px; padding-top:24px }
-    main { order:-1 }
+    main { display:contents }
+    main > .write { order:1 } .ideas-col { order:2 } main > .saved { order:3 } .rules-col { order:4 }
     aside { position:static; max-height:none }
   }
 </style>
@@ -95,16 +99,18 @@
 <nav class="nav"><button class="on" data-tab="scripts">Scripts</button><button data-tab="sfx">SFX library</button></nav>
 <div class="page" id="tab-scripts">
   <!-- left: brainstorm -->
-  <aside>
+  <aside class="ideas-col">
     <p class="label">Ideas</p>
     <input id="direction" placeholder="Direction (optional): e.g. school, Christmas" aria-label="Brainstorm direction (optional)">
     <button class="main" id="brainstorm" style="width:100%">Brainstorm ideas</button>
+    <div class="idea-links"><button class="link" id="surprise" title="Only formats you haven't seen in the last 20 ideas">surprise me</button><span style="flex:1"></span><button class="link" id="clearIdeas" title="Remove all ideas that are not pinned">clear unpinned</button></div>
     <span class="status" id="ideaStatus" style="margin:0;display:block"></span>
     <div id="ideas"></div>
   </aside>
 
   <!-- middle: write -->
   <main>
+   <div class="write">
     <h1>Noncha <span>· POV scripts</span></h1>
 
     <p class="label"><span>Trending this week</span><span class="lc"><span id="trendDate"></span> <button class="link" id="refresh" title="Search the web again">↻ refresh</button></span></p>
@@ -127,6 +133,7 @@
       <div class="row"><button class="btn" id="render">Render SFX track</button><span class="status" id="renderStatus" style="margin:0"></span></div>
       <div class="warn" id="warn"></div>
     </section>
+   </div>
 
     <section class="saved">
       <p class="label">Saved scripts</p>
@@ -136,7 +143,7 @@
   </main>
 
   <!-- right: rules -->
-  <aside>
+  <aside class="rules-col">
     <details class="box" id="rulesBox" open>
       <summary><p class="label"><span>Rules for every video</span></p></summary>
       <textarea id="rules" spellcheck="false" aria-label="Rules for every video"></textarea>
@@ -179,12 +186,12 @@ function renderFormat() { document.querySelectorAll("#formats .trend").forEach((
 document.querySelector("#formats").onclick = (e) => { const b = e.target.closest(".trend"); if (!b) return; format = b.dataset.f; localStorage.setItem("sf-format", format); renderFormat(); };
 
 const MAX_WAIT = 3 * 60 * 1000;
-async function wait(job, ctl = {}) {
+async function wait(job, ctl = {}, maxWait = MAX_WAIT) {
   const t0 = Date.now(); let j;
   do {
     await new Promise((r) => setTimeout(r, 1500));
     if (ctl.cancelled) throw new Error("Cancelled");
-    if (Date.now() - t0 > MAX_WAIT) throw new Error("Timed out");
+    if (Date.now() - t0 > maxWait) throw new Error("Timed out");
     j = await getJSON(`/api/jobs/${job}`);
   } while (j.state === "running");
   if (j.state === "error") throw new Error(j.error);
@@ -229,6 +236,7 @@ async function loadIdeas() {
   let l; try { l = await getJSON("/api/ideas"); } catch (e) { $("#ideaStatus").textContent = "Couldn't load ideas: " + e.message; return; }
   $("#ideas").innerHTML = l.map((x, i) => `<div class="idea ${x.pinned ? "pinned" : ""}" data-i="${i}">
       <button class="idea-main" title="Use this idea"><b>${esc(x.title)}</b><span>${esc(x.noncha)}</span></button>
+      ${x.fmt_name || x.trend ? `<div class="idea-tags"><span>${esc([x.fmt_name, x.trend].filter(Boolean).join(" · "))}</span>${x.fmt ? `<button class="link" data-more title="Same format, everything else different">more like this</button>` : ""}</div>` : ""}
       <span class="idea-tools"><button class="pin ${x.pinned ? "on" : ""}" data-pin aria-label="${x.pinned ? "Unpin" : "Pin"} idea" title="${x.pinned ? "Unpin" : "Pin"}">${x.pinned ? "★" : "☆"}</button><button data-dismiss aria-label="Dismiss idea" title="Dismiss">✕</button></span>
     </div>`).join("")
     || `<p class="hint">Click Brainstorm to get ideas that mix this week's trends with POV situations.</p>`;
@@ -238,17 +246,26 @@ async function loadIdeas() {
     try {
       if (e.target.closest("[data-pin]")) { await post(`/api/ideas/${x.id}`, { pinned: !x.pinned }, "PUT"); return loadIdeas(); }
       if (e.target.closest("[data-dismiss]")) { await req(`/api/ideas/${x.id}`, { method: "DELETE" }); return loadIdeas(); }
+      if (e.target.closest("[data-more]")) return brainstorm({ like: x.id, format: x.format || format });
+      if (!e.target.closest(".idea-main")) return;
     } catch (err) { $("#ideaStatus").textContent = err.message; return; }
     $("#idea").value = `- ${x.title}\n- Noncha: ${x.noncha}`; $("#idea").focus(); $("#idea").scrollIntoView({ behavior: "smooth", block: "center" });
   };
 }
-$("#brainstorm").onclick = async () => {
-  $("#brainstorm").disabled = true; const t0 = Date.now();
-  const tick = setInterval(() => $("#ideaStatus").textContent = `Thinking… ${Math.round((Date.now() - t0) / 1000)}s`, 500);
-  const ctl = cancellable($("#ideaStatus"), () => { clearInterval(tick); $("#ideaStatus").textContent = ""; $("#brainstorm").disabled = false; });
-  try { const { job } = await postJSON("/api/ideas", { extra: $("#direction").value, format }); await wait(job, ctl); await loadIdeas(); $("#ideaStatus").textContent = ""; }
+const ideaBtns = () => ["#brainstorm", "#surprise", "#clearIdeas"].map((q) => $(q));
+async function brainstorm(extraBody = {}) {
+  ideaBtns().forEach((b) => b.disabled = true); const t0 = Date.now();
+  // generate ~20, critique, select: 2-4 model calls
+  const tick = setInterval(() => $("#ideaStatus").textContent = `Thinking up candidates and picking the best… ${Math.round((Date.now() - t0) / 1000)}s`, 500);
+  const ctl = cancellable($("#ideaStatus"), () => { clearInterval(tick); $("#ideaStatus").textContent = ""; ideaBtns().forEach((b) => b.disabled = false); });
+  try { const { job } = await postJSON("/api/ideas", { extra: $("#direction").value, format, ...extraBody }); await wait(job, ctl, 8 * 60 * 1000); await loadIdeas(); $("#ideaStatus").textContent = ""; }
   catch (e) { if (!ctl.cancelled) $("#ideaStatus").textContent = "Something went wrong: " + e.message; }
-  ctl.done(); clearInterval(tick); $("#brainstorm").disabled = false;
+  ctl.done(); clearInterval(tick); ideaBtns().forEach((b) => b.disabled = false);
+}
+$("#brainstorm").onclick = () => brainstorm();
+$("#surprise").onclick = () => brainstorm({ surprise: true });
+$("#clearIdeas").onclick = async () => {
+  try { await post("/api/ideas/clear"); loadIdeas(); } catch (e) { $("#ideaStatus").textContent = "Couldn't clear: " + e.message; }
 };
 
 // rules
