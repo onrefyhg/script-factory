@@ -57,7 +57,7 @@ The layout (everything in <> is a placeholder: fill in your own story, scene nam
 {example}
 ---
 {beats}
-
+{style}
 {trend}The idea:
 {idea}
 {loop}
@@ -712,6 +712,8 @@ def check_ctx(sid=None, idea=None, loop=False, mode=None):
     if fmt_entry and mode == "sus" and fmt_entry.get("sus_beats"):
         fmt_entry = dict(fmt_entry, beats=fmt_entry["sus_beats"])
     others = [(f.stem, f.read_text()) for f in sorted(SCRIPTS.glob("*.md"), reverse=True) if f.stem != sid][:10]
+    if mode == "sus":  # the style examples count as earlier scripts for the structural-copy check
+        others += [(f"style example {n.split(':')[0]}", t) for n, t in sus_examples()]
     return {"library": sounds(), "bible": bible(), "idea": idea, "fmt": fmt_entry, "loop": loop, "mode": mode, "others": others,
             "catchphrases": catchphrases(), "sid": sid}
 
@@ -1012,12 +1014,42 @@ def tournament(drafts, ctx):
         return list(range(len(drafts))), f"(the ranking call failed: {str(e)[:100]}; version 1 was used)", [""] * len(drafts)
 
 
+SUS_EXAMPLES = APP / "sus_examples.md"  # editable reference scripts for sus mode (2 per call, rotating)
+
+
+def sus_examples():
+    """[(name, text)] from sus_examples.md; lines starting with # are notes and are left out."""
+    if not SUS_EXAMPLES.exists():
+        return []
+    out = []
+    for line in SUS_EXAMPLES.read_text().splitlines():
+        m = re.match(r"===\s*EXAMPLE\s*([^=]*?)\s*===", line)
+        if m:
+            out.append([m.group(1), []])
+        elif out and not line.startswith("#"):
+            out[-1][1].append(line)
+    return [(n, "\n".join(t).strip()) for n, t in out if "".join(t).strip()]
+
+
+def style_block(k=0):
+    """Sus mode: 2 reference scripts, a different pair for every call (rotates with the number of saved scripts and the version)."""
+    ex = sus_examples()
+    if len(ex) < 2:
+        return ""
+    base = len(list(SCRIPTS.glob("*.md"))) * N_VARIANTS + k
+    pair = [ex[(2 * base) % len(ex)], ex[(2 * base + 1) % len(ex)]]
+    return ("\nSTYLE REFERENCE: two example sus scripts (short form). Copy only the ENERGY and the rhythm: a short sus hook, a freeze,\n"
+            "worse and worse, Noncha acts, a one-shot reveal nobody explains, a re-sus ending. NEVER copy their story, lines, reveal,\n"
+            "scene names or sound order: yours must be about the idea below.\n"
+            + "\n".join(f"--- Example {n} ---\n{t}" for n, t in pair) + "\n--- end of examples ---\n")
+
+
 def write_variants(prompt, ctx):
     """N_VARIANTS drafts in parallel, then the tournament. Returns (winner raw text, info, runners-up [{text, note}])."""
     from concurrent.futures import ThreadPoolExecutor
     job_update(scan={"round": 0, "rounds": REPAIR_ROUNDS, "phase": "variants", "rows": [], "summary": {}})
-    with ThreadPoolExecutor(N_VARIANTS) as ex:
-        outs = list(ex.map(lambda st: _try(lambda: claude(prompt + "\n\n" + st)), VARIANT_STEER[:N_VARIANTS]))
+    with ThreadPoolExecutor(N_VARIANTS) as ex:  # prompt(k): the prompt for version k (its own pair of style examples)
+        outs = list(ex.map(lambda k: _try(lambda: claude(prompt(k) + "\n\n" + VARIANT_STEER[k])), range(N_VARIANTS)))
     drafts = [(tidy(split_extras(o)[0]), split_extras(o)[1]) for o in outs if o]
     if not drafts:
         raise RuntimeError("none of the 3 versions could be written")
@@ -1098,8 +1130,8 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
     ctx = check_ctx(None, it, loop, format_name if format_name in ("sus", "pov") else None)
     brief = idea_brief(it, ctx["mode"])
 
-    def prompt():
-        return (SCRIPT_PROMPT.format(rules=rules(), map_rule=script_check.MAP_RULE, cast=cast_for_script(), writing=writing_rules(ctx),
+    def prompt(k=0):
+        return (SCRIPT_PROMPT.format(rules=rules(), style=style_block(k) if ctx["mode"] == "sus" else "", map_rule=script_check.MAP_RULE, cast=cast_for_script(), writing=writing_rules(ctx),
                                            example=(APP / fmt(ctx["mode"])["example"]).read_text(), format_rules=fmt(ctx["mode"])["rules"], layout=LAYOUT,
                                            beats=beat_outline(ctx.get("fmt")),
                                            sound=SOUND_RULES.format(library=sound_list_for_prompt()),
@@ -1110,7 +1142,7 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
     won = {}
 
     def draft():  # 3 versions, the tournament winner goes through the gate
-        raw, won["info"], won["rest"] = write_variants(prompt(), ctx)
+        raw, won["info"], won["rest"] = write_variants(prompt, ctx)
         return raw
     text, extras, rec = gated(draft, ctx, "Writing")
     rec["tournament"] = won.get("info")
