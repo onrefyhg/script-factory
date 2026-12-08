@@ -28,5 +28,4 @@ Above the idea box, choose **Sus reveal** (the default: 10-15 s, an innocent exp
 - Clicking an idea sends its premise and punchline to the script writer; the script must end on that punchline.
 - Cast panel (right column): the recurring characters; scripts copy their look and voice exactly.
 - Under a script: other openings and titles (use), Export for Studio (JSON), Preview with voices (macOS `say` over the SFX track).
-- Week tab: status per script (written / rendered / animated / posted), posted date, YouTube link.
 - Details and test results: `REPORT.md`.

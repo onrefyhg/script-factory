@@ -69,11 +69,6 @@
   .nav { display:flex; gap:4px; justify-content:center; padding:18px 0 0 }
   .nav button { background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); font:inherit; font-size:14px; padding:6px 14px; cursor:pointer }
   .nav button.on { color:var(--text); border-bottom-color:var(--blue) }
-  .wk h4 { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; margin:22px 0 6px; font-weight:400 }
-  .wk .row2 { display:grid; grid-template-columns:minmax(0,1fr) 120px 150px 230px; gap:10px; align-items:center; padding:7px 0; border-top:1px solid var(--line); font-size:14px }
-  .wk select, .wk input { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font:inherit; font-size:13px; width:100% }
-  .wk .t { cursor:pointer } .wk .t:hover { color:var(--blue) }
-  .wk small { color:var(--muted) }
   .sfx-page { max-width:1000px; margin:0 auto; padding:30px 24px 80px }
   table { width:100%; border-collapse:collapse; font-size:13.5px; margin-top:14px }
   th { text-align:left; color:var(--muted); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.06em; padding:8px 6px; border-bottom:1px solid var(--line) }
@@ -122,7 +117,7 @@
 </style>
 </head>
 <body>
-<nav class="nav"><button class="on" data-tab="scripts">Scripts</button><button data-tab="sfx">SFX library</button><button data-tab="week">Week</button></nav>
+<nav class="nav"><button class="on" data-tab="scripts">Scripts</button><button data-tab="sfx">SFX library</button></nav>
 <div class="page" id="tab-scripts">
   <!-- left: brainstorm -->
   <aside class="ideas-col">
@@ -184,11 +179,6 @@
       <p class="hint">One block per character: a name line, then “- look:”, “- voice:”, “- personality:”, “- catchphrase:”. Scripts copy look and voice exactly; brainstorm prefers these characters.</p>
     </details>
   </aside>
-</div>
-<div class="sfx-page" id="tab-week" style="display:none">
-  <p class="label"><span>Content calendar</span><span class="lc" id="weekSum"></span></p>
-  <div id="week"></div>
-  <span class="status" id="weekStatus" style="margin:6px 0 0;display:block"></span>
 </div>
 <div class="sfx-page" id="tab-sfx" style="display:none">
   <p class="label">Add a sound</p>
@@ -517,36 +507,6 @@ $("#render").onclick = async () => {
   $("#render").disabled = false;
 };
 
-// week: content calendar (manual, no API calls)
-const STATUSES = ["written", "rendered", "animated", "posted"];
-async function loadWeek() {
-  let l; try { l = await getJSON("/api/scripts"); } catch (e) { $("#weekStatus").textContent = "Couldn't load scripts: " + e.message; return; }
-  const weekAgo = Date.now() - 7 * 86400000;
-  const made = (s) => new Date(`${s.id.slice(0, 4)}-${s.id.slice(4, 6)}-${s.id.slice(6, 8)}T${s.id.slice(9, 11)}:${s.id.slice(11, 13)}`);
-  const thisWeek = l.filter((s) => made(s) >= weekAgo || (s.posted && new Date(s.posted) >= weekAgo));
-  $("#weekSum").textContent = `last 7 days: ${l.filter((s) => made(s) >= weekAgo).length} written · ${l.filter((s) => s.posted && new Date(s.posted) >= weekAgo).length} posted`;
-  $("#week").innerHTML = `<div class="wk">` + STATUSES.map((st) => {
-    const rows = l.filter((s) => s.status === st);
-    return `<h4>${st} (${rows.length})</h4>` + (rows.map((s) => `<div class="row2" data-id="${s.id}">
-      <span class="t" title="Open in Scripts">${esc(s.title)} <small>${made(s).toLocaleDateString()}${thisWeek.includes(s) ? " · this week" : ""}</small></span>
-      <select data-f="status" aria-label="Status">${STATUSES.map((x) => `<option ${x === s.status ? "selected" : ""}>${x}</option>`).join("")}</select>
-      <input type="date" data-f="posted" value="${esc(s.posted || "")}" aria-label="Posted on">
-      <input data-f="link" value="${esc(s.link || "")}" placeholder="YouTube link" aria-label="YouTube link">
-    </div>`).join("") || `<small>nothing</small>`);
-  }).join("") + `</div>`;
-}
-$("#week").addEventListener("change", async (e) => {
-  const r = e.target.closest(".row2"); const f = e.target.dataset.f; if (!r || !f) return;
-  const body = { [f]: e.target.value };
-  if (f === "posted" && e.target.value) body.status = "posted";  // a posted date means it is posted
-  try { await post(`/api/scripts/${r.dataset.id}/status`, body, "PUT"); $("#weekStatus").textContent = "Saved"; if (f !== "link") loadWeek(); }
-  catch (err) { $("#weekStatus").textContent = "Save failed: " + err.message; }
-});
-$("#week").onclick = (e) => {
-  const t = e.target.closest(".t"); if (!t) return;
-  document.querySelector('.nav [data-tab="scripts"]').click(); openScript(t.closest(".row2").dataset.id);
-};
-
 // voice preview: local macOS voices over the SFX track
 $("#preview").onclick = async () => {
   if (!cur) return; $("#preview").disabled = true; $("#renderStatus").textContent = "Speaking the lines…";
@@ -567,9 +527,7 @@ document.querySelector(".nav").onclick = (e) => {
   document.querySelectorAll(".nav button").forEach((x) => x.classList.toggle("on", x === b));
   $("#tab-scripts").style.display = b.dataset.tab === "scripts" ? "" : "none";
   $("#tab-sfx").style.display = b.dataset.tab === "sfx" ? "" : "none";
-  $("#tab-week").style.display = b.dataset.tab === "week" ? "" : "none";
   if (b.dataset.tab === "sfx") loadSfx();
-  if (b.dataset.tab === "week") loadWeek();
 };
 
 // SFX library

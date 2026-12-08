@@ -26,8 +26,7 @@ IDEAS = DATA / "ideas.json"
 HIDDEN_TRENDS = DATA / "hidden_trends.json"
 META = DATA / "script_meta.json"  # per script: which brainstorm idea it came from
 STATUS = DATA / "status.json"
-CALENDAR = DATA / "calendar.json"  # per script: {"posted": "YYYY-MM-DD", "link": youtube url}
-STATUSES = ("written", "rendered", "animated", "posted")  # per script: "written" (default) or "rendered"
+# data/calendar.json (the old Week tab) is left on disk but no longer read
 # terms that are not advertiser-friendly for a kids/teen channel (insults, slurs, sexual, drugs); checked as whole words
 BLOCKED_TREND_WORDS = ["chud", "gyatt", "rizzler sex", "sigma male grindset", "goon", "gooning", "edging", "fanum tax sex",
                        "retard", "retarded", "simp", "incel", "porn", "nsfw", "sex", "sexy", "nude", "drug", "drugs", "weed",
@@ -803,9 +802,8 @@ class H(BaseHTTPRequestHandler):
             out = []
             for f in fs:
                 t = f.read_text()
-                cal = read_json(CALENDAR, {}).get(f.stem, {})
                 out.append({"id": f.stem, "title": title_of(t), "status": st.get(f.stem, "written"),
-                            "checks": len(script_check.check(t, ids)[0]), "posted": cal.get("posted", ""), "link": cal.get("link", "")})
+                            "checks": len(script_check.check(t, ids)[0])})
             return self.send(200, out)
         if p == "/api/sfx":
             ss = sounds()
@@ -941,23 +939,6 @@ class H(BaseHTTPRequestHandler):
                 items = [i for i in items if i["pinned"]] + [i for i in items if not i["pinned"]]
                 save_ideas(items)
             return self.send(200, it)
-        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/status", self.path)
-        if m and (SCRIPTS / f"{m.group(1)}.md").exists():
-            b = self.body()
-            if b.get("status") in STATUSES:
-                set_status(m.group(1), b["status"])
-            if "posted" in b or "link" in b:
-                cal = read_json(CALENDAR, {})
-                e = cal.setdefault(m.group(1), {})
-                if "posted" in b:
-                    e["posted"] = str(b["posted"] or "")[:10]
-                if "link" in b:
-                    link = str(b["link"] or "").strip()
-                    if link and not re.match(r"https?://", link):
-                        return self.send(400, {"error": "the link must start with http:// or https://"})
-                    e["link"] = link
-                CALENDAR.write_text(json.dumps(cal, indent=1))
-            return self.send(200, {"ok": True})
         m = re.fullmatch(r"/api/sfx/([a-z0-9_]+)", self.path)
         if m:
             b = self.body()
