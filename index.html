@@ -552,7 +552,7 @@ $("#script").oninput = () => {
   clearTimeout(saveT); $("#saved").textContent = "";
   saveT = setTimeout(async () => {
     saveT = null;
-    try { await post(`/api/scripts/${cur}`, { text: $("#script").value }, "PUT"); $("#saved").textContent = "· saved"; loadList(); validateNow(); }
+    try { await post(`/api/scripts/${cur}`, { text: $("#script").value }, "PUT"); $("#saved").textContent = "· saved"; await validateNow(); loadList(); }
     catch (e) { $("#saved").textContent = "· save failed"; $("#saved").title = e.message; }
   }, 700);
 };
