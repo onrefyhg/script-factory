@@ -395,10 +395,11 @@ def prop_set(props):
 
 
 def props_overlap(a, b):
-    """Two prop sets overlap when a prop matches or shares its head noun ('blue paint' ~ 'paint')."""
+    """Two prop sets overlap when a prop matches, or a one-word prop is the head noun of the other ('blue paint' ~ 'paint').
+    Two different compound props with the same head ('sleeping bag' / 'takeout bag') do not overlap."""
     for x in a:
         for y in b:
-            if x == y or x.split()[-1] == y.split()[-1]:
+            if x == y or (x.split()[-1] == y.split()[-1] and (" " not in x or " " not in y)):
                 return f"{x} ~ {y}"
     return None
 
@@ -474,7 +475,7 @@ def check_candidate(raw, ctx):
         r = same_payoff(c, h)
         if r:
             return None, f"payoff like “{h.get('title')}” ({r})"
-    for h in ctx["recent_props"]:
+    for h in ([] if ctx.get("relaxed") else ctx["recent_props"]):  # soft: relaxed on the last top-up pass
         r = props_overlap(set(c["props"]), set(h.get("props") or []))
         if r:
             return None, f"prop {r} used recently (“{h.get('title')}”)"
@@ -659,7 +660,7 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
             raw = [x for o in outs for x in json_array(o)]
         else:
             raw = json_array(model(gen_prompt(fmts, n, note)))
-        ctx["allowed"] = fmts
+        ctx["allowed"], ctx["relaxed"] = fmts, relaxed
         ok = []
         for r in raw:
             c, why = check_candidate(r, ctx)

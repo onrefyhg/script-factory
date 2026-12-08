@@ -1,3 +1,144 @@
+# Follow-up fixes: report (8 Dec 2026, evening)
+
+Seven commits, one per section (0 to 6), plus this report. Backups made before section 0:
+`../script-factory-data-backup-20261208b/` (data folder). The SFX folder backup in that step failed (wrong folder name, `sfx`
+instead of `sfx_library`), see section 6: the three sounds that were replaced are still in the earlier backup
+`../script-factory-sfx-backup-20261208/meme/`. No saved script, rule, pinned idea or trend setting was changed.
+
+## 0. The map is always Brookhaven (implied)
+- `script_check.MAP_RULE` goes into the writer prompt, the change prompt, the repair prompt and the brainstorm prompt:
+  never write "Brookhaven"; the Setting only describes the place inside the map.
+- `script_check.strip_map()` removes it from generated text ("Brookhaven house bedroom" → "house bedroom"): every draft,
+  change and repair, and every brainstorm field.
+- Check 14 in the gate (`no_map`). "Brookhaven" is never shown or used as a trend.
+- The two example files had "Setting: Brookhaven house bedroom"; fixed (they are no longer sent to the writer anyway, see 3).
+- The 3 older saved scripts that mention it were left as they are (your data); their badge shows it as a red check.
+
+## 1. Week tab removed
+Nav button, view, JS, the `PUT /api/scripts/:id/status` endpoint and the posted/link fields are gone. `data/calendar.json`
+stays on disk, unused. The written / rendered badges in Saved scripts stay.
+
+## 2. Quality gate (all green or no script)
+**Pipeline** (Write script and Change): draft → deterministic tidy (strip the map name, unknown/flagged sound ids → closest
+usable sound, "Video length" = end of the last scene) → all checks → if anything is red, the failed checks with their exact
+details go back to the model ("fix ONLY these") → up to 3 repair rounds → all green: saved and shown; still red: nothing is
+saved (Write) or the old version stays (Change), the scan window shows what failed with a **Try again** button. The red
+draft is kept in `data/failed/<time>.json` for debugging only (never in Saved scripts).
+
+**Checks**: one list, `CHECKS` in `script_check.py` (id, group, name, kind). The scan window, the list badge, the repair
+prompt and this table all read it. To add a check: add a row there and a function in `code_checks()` (kind "code") or a key in
+the judge's JSON (kind "model", `JUDGE_PROMPT` in `server.py`).
+
+| # | Group | Check | How (`id`) |
+|---|---|---|---|
+| 1 | Format & rules | Title: “POV:”, one emoji + hashtags, ≤ 100 chars | code (`title`) |
+| 2 | Format & rules | Description: no “POV:”, one emoji + hashtags | code (`description`) |
+| 3 | Format & rules | Total length ≤ 30 s | code (`length`) |
+| 4 | Format & rules | Scenes back to back (no gaps or overlaps) | code (`contiguous`) |
+| 5 | Format & rules | 4 to 8 scenes | code (`scene_count`) |
+| 6 | Format & rules | Scene 1 starts at 0.0 s with dialogue + sound + movement | code (`hook`) |
+| 7 | Format & rules | Every scene has a sound, a big one on the punchline | code (`scene_sounds`) |
+| 8 | Format & rules | Sounds exist in the SFX library and are not flagged | code (`sound_ids`) |
+| 9 | Format & rules | Audio track inside the video and matching the scene sounds | code (`audio_track`) |
+| 10 | Characters & dialogue | Noncha + 1 to 3 other characters | code (`cast_size`) |
+| 11 | Characters & dialogue | Speakers are in the Cast; cast matches the cast bible | code (`speakers`) |
+| 12 | Characters & dialogue | Dialogue fits its scene (~2.5 words/s + pauses) | code (`dialogue_fit`) |
+| 13 | Characters & dialogue | First line ≤ 6 words (hook) | code (`first_line`) |
+| 14 | Content | Never mentions “Brookhaven” | code (`no_map`) |
+| 15 | Content | No real brands or people; advertiser-friendly | code + model (`safe`) |
+| 16 | Content | Follows the idea: premise and punchline are there | model (`follows_idea`) |
+| 17 | Content | Structure follows the format's beat outline | code (`beats`) |
+| 18 | Content | Not a structural copy of the last 10 scripts | code (`not_copy`) |
+| 19 | Content | Joke check: clear punchline, a 12-year-old gets it, nothing explained after | model (`joke`) |
+| 20 | Content | Loop ending: last shot matches the first shot's framing | code (`loop`) |
+
+"Model" checks are one judge call per round (`JUDGE_PROMPT`): safe (also brands/people), follows the idea, joke (strict:
+clear without explanation, a 12-year-old gets it first time, nothing explained after the punchline). The same call writes a
+one-line premise and a payoff label for the script, which the brainstorm uses to avoid repeating it.
+A check that does not apply is shown as "–" and not counted: loop ending when the box was not ticked, follows-the-idea and
+beat outline for a free idea. So a script from an idea without loop is "✅ 19/19", with loop "✅ 20/20".
+
+**Scan window**: opens while writing; one row per check with ⏳ / ✅ / ❌ / 🔧 and a one-line detail on red, the round
+("repair round 2/3"), the history of the rounds, then a big green "All N checks passed" before the script is shown.
+Every saved script keeps its last scan (`data/scans/<id>.json`); the list shows "✅ 19/19" or "❌ 2" and a click opens the scan.
+
+**Manual edits**: autosave runs the code checks right away and shows the failing ones under the script; the badge turns red
+with the number of failing checks. The model checks are NOT re-run on every autosave (one model call per keystroke pause
+would be slow and costly): their last result is kept and marked "(before your edit)"; **Run full scan** in the scan window
+re-runs them. Decision to review.
+
+**Calibration**: the judge was tried on 2 saved scripts first (art teacher, badge/burger): both pass the model checks, so it
+is not a blocker for normal scripts. The structural-copy check was calibrated on the 4 saved scripts: tree lot vs badge =
+3 scene names and 5 scene sounds in order (red); every other pair ≤ 2 (green). Whoosh/pop/swish/tick/bed sounds and generic
+scene names ("Setup", "The Reveal", "Punchline") do not count.
+
+## 3. No fixed skeleton
+The cause: the writer prompt sent `example_sus.md` (the remote story: "Something's Off" / meme_huh_cat → "Innocent
+Explanation" / sfx_sparkle_1, "smiles way too wide" → red-light close-up / sfx_sting_1 → "Half Believing" / sfx_drip_1 →
+reveal / meme_vine_boom) AND `SUS_RULES` listed the same 7 steps as a recipe. In sus mode that recipe overrode the idea's
+format, so the badge idea came out as the tree-lot script.
+- The writer now gets `layout_template.md`: the layout with placeholders only, no story, no scene names, no sounds.
+- `SUS_RULES` keeps tone and kid-safety only ("follow the STRUCTURE of the idea's format, not a fixed recipe").
+- Every format in `idea_formats.json` has its own `beats` (4-5 beats, last one `punchline`), passed to the writer as
+  "STRUCTURE"; every scene gets a ` Beat: <id>` line. Check 17 verifies all beats are there in order; check 18 compares scene
+  names and sound order with the last 10 saved scripts.
+- `example.md` / `example_sus.md` stay in the folder for reference but are no longer used.
+
+## 4. Brainstorm repetition
+- **Rotation**: formats of the previous 2 batches are now hard-blocked (before: only the previous batch was blocked, and before that
+  fix server_empty showed up in two batches in a row: 4cb0b7 and 767995). `verify_ideas.py` checks 2 batches back.
+- **Payoff labels**: the old global "mechanic" list is replaced by 3-4 payoff labels per format (128 in total, all different),
+  e.g. lag: "things pile onto the frozen player" / "the lag snaps everyone into a silly pose" / "the lag accidentally saves him" /
+  "the big moment happens while he's frozen". The model writes the punchline first, then a free 3-6 word `payoff` and one
+  label of the chosen format; code rejects a label that does not belong to the format.
+- **Payoff dedupe**: a label used in the last 5 batches (or by a script's idea) is blocked; the payoff text and punchline are
+  compared (word overlap) with the last 5 batches and the saved scripts' payoffs. The two lag ideas would now share
+  "things pile onto the frozen player", the two badge ideas "a badge exposes someone's lie": the second one is rejected.
+- **Props**: lowercase + plural strip only ("christmas tree", "ceiling fan", "pudding cup", "boarding pass" stay whole).
+  Old history entries keep their old stems (cannot be recovered; they still work for overlap).
+- **Saved scripts**: their premise (from the scan judge, the idea, or description + setting) and payoff are in the dedupe;
+  a new code check blocks an idea with the same main character and the same key word as a saved script title (Little Brother +
+  "secret" now blocks "trade a secret for dessert"); the ranker also gets the saved scripts and recent ideas and must name a
+  `same_as` when an idea is the same situation in other words. Cast personalities are traits now (no "can't keep a secret",
+  no "overconfident at grilling", no "always has a weird plan"); you have no `data/cast.md`, so `cast.default.md` was edited.
+- **Sus vs normal**: 10 new sus-only formats (overheard out of context, caught mid-act, scary shadow, too quiet, message
+  preview, suspiciously nice, secret room, who did it, knock at night, weird request), each sus-capable format has a "Sus:" line,
+  sus mode uses only those (32 formats; time skip stays, callback loop / copycat / escalation etc. are pov-only now), every sus
+  idea must have a `sus_beat`, and the ranker scores "sus" 1-5 (below 3 = rejected). The old code borrowed pov formats in sus
+  mode when sus ones ran short; removed. Normal POV: 29 comedy formats (Roblox ones in both).
+- **Batch 1c541a (2 ideas)**: the cause was the old critic: 27 of its candidates were rejected because the critique sentence
+  contained a reject word, and there were only 2 passes. Now: up to 5 passes until there are 8; the last pass relaxes only the
+  soft filters (reject words in the critique sentence, title curiosity), never the hard rules; when a quota pass would leave
+  the batch short, the dropped ideas go back in.
+- Bug found on the way: the history stored `mode: null` for every idea (the mode sat under another key); fixed.
+
+## 5. Idea cards and titles
+- One indicator: ★ to ★★★ from the rank normalised within its batch (top third ★★★); old ideas use their 1-10 score; nothing
+  when there is neither.
+- The ranker now answers `title_spoils` and `title_clear` (1-5) with your three examples in the prompt; a spoiling title or
+  `title_clear` < 4 is rejected.
+
+## 6. Small fixes
+- `input[type=checkbox] { width:auto; flex:none; padding:0 }`: "loop ending" sits inline next to Write script again.
+- "Flagged" (meme sound < 0.4 s or > 5 s) is decided once on the server (`script_check.flagged`); the SFX page, the writer's
+  sound list and check 8 use it. Before a scan, a flagged id is swapped for the closest usable sound.
+
+**Search again** (up to 3 next results each; keep only 0.4-5 s; the original restored byte-identical otherwise):
+
+| Sound | Before | Tried | Result |
+|---|---|---|---|
+| meme_huh_cat | 0.30 s | #1: 5.795 s; #2: 2.016 s | kept result 2 (2.02 s) |
+| meme_oof | 0.35 s | #2: 0.262 s; #3: 0.37 s; #4: 0.845 s | kept result 4 (0.84 s) |
+| meme_discord_notification | 0.33 s | #1: 18.458 s; #2: 0.33 s; #3: 0.33 s | no result in 0.4-5 s: original restored (stays flagged, excluded from the writer) |
+| meme_pop | 0.24 s | #1: 0.141 s; #2: 0.29 s; #3: 1.323 s | kept result 3 (1.32 s) |
+
+Listen to the three new ones before using them: huh_cat is now a "confused cross-eyed kitten" meme (2.0 s), oof is a Minecraft-style "oof" (0.85 s), pop an anime pop (1.3 s). The originals are in `../script-factory-sfx-backup-20261208/meme/`. meme_discord_notification stays flagged and is never offered to the writer.
+
+TESTS
+
+
+---
+
 # Unattended run: report (8 Dec 2026)
 
 Everything below runs locally at http://127.0.0.1:7790. No new API keys or accounts. Model calls go through the local `claude` CLI as before.
