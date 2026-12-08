@@ -256,6 +256,72 @@
    ],
    "structure": "Building or Studio tools go wrong: a part that won't anchor, wrong scale, unanchored house.",
    "example": "POV: you forgot to anchor your house 🏠"
+  },
+  {
+   "id": "trade_scam",
+   "name": "Trade gone wrong",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "A trade that looks amazing turns out to be a trick, or Noncha out-tricks the scammer.",
+   "example": "POV: someone offers you their best pet for a stick 🦴"
+  },
+  {
+   "id": "chat_filter",
+   "name": "Chat filter",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "The chat filter turns a normal message into #### at the worst moment, and everyone reads it wrong.",
+   "example": "POV: the chat filter eats your apology ####"
+  },
+  {
+   "id": "vip_door",
+   "name": "VIP / game pass door",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "A VIP door or game-pass wall decides who gets in, with petty or absurd results.",
+   "example": "POV: your little brother has the VIP pass and you don't 🚪"
+  },
+  {
+   "id": "emote",
+   "name": "Emote at the wrong time",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "An emote or dance plays at the worst possible moment and can't be stopped.",
+   "example": "POV: your victory dance starts during the funeral scene 💃"
+  },
+  {
+   "id": "first_person",
+   "name": "Camera / first person glitch",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "The camera clips, zooms or flips to first person and shows something it shouldn't.",
+   "example": "POV: your camera clips through the wall during hide and seek 📷"
+  },
+  {
+   "id": "spawn_point",
+   "name": "Spawn point chaos",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "Where people spawn (or keep spawning) is the joke.",
+   "example": "POV: you spawn inside the teacher's desk 🪑"
   }
  ],
  "title_patterns": [
@@ -541,6 +607,11 @@
   "a sibling negotiation goes too far",
   "copying a video tutorial badly",
   "a talent show or performance goes wrong",
-  "the trade or deal is a trick"
+  "the trade or deal is a trick",
+  "a trade turns out to be a trick",
+  "a filtered or misread chat message",
+  "an emote that can't be stopped",
+  "the camera shows what it shouldn't",
+  "spawning in the wrong place"
  ]
 }

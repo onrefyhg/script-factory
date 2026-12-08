@@ -87,6 +87,14 @@ The order of the final three is pov → surprise → sus, not sus → pov → su
 - Checked **offline** with a fake model on the real history: none of the previous batch's formats were offered or chosen.
 - **Not re-run live**, because that would have been a 7th brainstorm run. Please run one sus batch and `python3 verify_ideas.py 3` to confirm.
 
+**Live follow-up (after the report, at your request): 7th run, sus, 8 ideas in 319 s, 3 passes**
+- **Rotation fix confirmed live:** the new batch shares no format with the batch before it. The remaining "server_empty" message is the old pair (surprise vs. the earlier sus batch), still inside the 3-batch window.
+- **New miss:** only 1 Roblox-native idea. Excluding the previous batch (5 Roblox formats) left only 3 Roblox formats, and the critic and mechanic checks took out the rest.
+  - Fixed: 6 more Roblox-native formats (14 in total; plus 5 matching mechanics): trade gone wrong, chat filter, VIP door, emote at the wrong time, camera/first-person glitch, spawn point chaos.
+  - When the Roblox quota is short, the refill pass now asks **only** for Roblox formats.
+  - Checked offline with a fake model whose first pass had 0 Roblox ideas: the refill offered only Roblox formats, and the batch ended with 4 Roblox-native ideas and none from the previous batch. **Not re-run live yet.**
+- **Verifier false positive fixed:** a script written from an idea is no longer counted as a duplicate of that idea (it flagged the Dad burger script).
+
 **Script from a clicked idea:** I clicked "POV: the badge pops up right as Dad flips the burger 🍔" (batch 3) and generated it with loop ending on (script `20261208-165529`):
 - premise kept: Dad claims "everything from scratch"
 - punchline kept: a badge pops up "Ordered Takeout" and the grill lid shows a takeout bag on the flames

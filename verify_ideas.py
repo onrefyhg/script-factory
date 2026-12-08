@@ -26,7 +26,11 @@ batches = batches[-n:]
 first = min(i["created"] for _, items in batches for i in items)
 ours = {i["id"] for _, items in batches for i in items}
 before = [h for h in b.history() if h.get("id") not in ours and (h.get("shown") or 0) < first]
-scripts = b.script_entries([APP / "data" / "scripts", APP / "data" / "trash"])
+meta = json.loads((APP / "data" / "script_meta.json").read_text()) if (APP / "data" / "script_meta.json").exists() else {}
+from_ideas = {m.get("idea_id") for m in meta.values()}
+titles_from_ideas = {i["title"] for i in ideas if i["id"] in from_ideas} | {h.get("title") for h in b.history() if h.get("id") in from_ideas}
+# a script written from one of these ideas is that idea, not a duplicate of it
+scripts = [s for s in b.script_entries([APP / "data" / "scripts", APP / "data" / "trash"]) if s["title"] not in titles_from_ideas]
 trends = json.loads((APP / "data" / "trends.json").read_text())["items"]
 
 hb = [items for _, items in b.batches(b.history()) if not {i.get("id") for i in items} & ours]

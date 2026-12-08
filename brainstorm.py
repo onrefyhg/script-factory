@@ -624,6 +624,8 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
       if len(chosen) < target or need_rb > 0 or need_tr > 0 or need_game > 0:
         used_f = {c["format"] for c in chosen}
         missing = [f for f in gen_fmts if f["id"] not in used_f] if not fixed_format else allowed
+        if need_rb > 0 and not fixed_format:  # Roblox quota short: this pass is Roblox-native only (stale ones too)
+            missing = [f for f in allowed if f.get("family") == "roblox" and f["id"] not in used_f] or missing
         if mode == "sus" and len(missing) < 4 and not fixed_format:
             missing += [f for f in cat["formats"] if f["id"] not in used_f and f not in missing]  # sus favoured, not exclusive
         asks = []
