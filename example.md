@@ -5,7 +5,7 @@ Cast:
  Noncha: white messy hair, black sunglasses pushed up on his head, blue UwU puffer sweater · voice: upbeat, cocky teen boy
  Friend: messy brown hair, red hoodie, headset around his neck · voice: loud, fast, overconfident
 Setting: Brookhaven house bedroom, two gaming chairs next to each other
- Maximum video length: 18 seconds
+ Video length: 18 seconds
  Mandatory Hook Rule: The video starts at 0.0s with sound + visual movement + dialogue immediately.
 🎥 Scene Breakdown
 Scene 1 - Instant War

@@ -29,15 +29,22 @@ before = [h for h in b.history() if h.get("id") not in ours and (h.get("shown") 
 scripts = b.script_entries([APP / "data" / "scripts", APP / "data" / "trash"])
 trends = json.loads((APP / "data" / "trends.json").read_text())["items"]
 
+hb = [items for _, items in b.batches(b.history()) if not {i.get("id") for i in items} & ours]
+prev_batch = hb[-1] if hb else []
 fails = []
-print("| # | batch | format | title pattern | trend | score | title |\n|---|---|---|---|---|---|---|")
+print("| # | batch | title | format | mechanic | trend | setting | rank | critique |\n|---|---|---|---|---|---|---|---|---|")
 k = 0
 for bi, (bid, items) in enumerate(batches, 1):
     for it in items:
         k += 1
         pat = b.pattern_of(it["title"], cat)["id"]
         it["_pat"], it["_den"] = pat, b.is_denial(it["title"])
-        print(f"| {k} | {bi} | {it.get('fmt_name', '?')} | {pat}{' (denial)' if it['_den'] else ''} | {it.get('trend') or '–'} | {it.get('score', '?')} | {it['title']} |")
+        tr = f"{it['trend']} ({it.get('trend_type', '')})" if it.get("trend") else "–"
+        print(f"| {k} | {bi} | {it['title']} | {it.get('fmt_name', '?')}{' 🟥' if it.get('family') == 'roblox' else ''} | "
+              f"{it.get('mechanic', '?')} | {tr} | {it.get('setting', '')} | {it.get('rank', '?')}/{it.get('rank_of', '?')} | "
+              f"{(it.get('critique') or '').replace('|', '/')} |")
+        if b.REJECT_WORDS.search(it.get("critique") or ""):
+            fails.append(f"critique with a reject word: {it['title']}")
     fm = [i.get("fmt") for i in items]
     pt = [i["_pat"] for i in items]
     if len(set(fm)) != len(fm):
@@ -49,8 +56,20 @@ for bi, (bid, items) in enumerate(batches, 1):
     tr = [i["trend"] for i in items if i.get("trend")]
     if len(set(tr)) != len(tr):
         fails.append(f"batch {bi}: a trend is used twice")
-    if len(tr) > len(items) // 2:
-        fails.append(f"batch {bi}: {len(tr)} of {len(items)} ideas use a trend")
+    if not 2 <= len(tr) <= 3:
+        fails.append(f"batch {bi}: {len(tr)} trend ideas (should be 2-3)")
+    if not any(i.get("trend_type") == "game" and i.get("setting") == i["trend"].lower() for i in items if i.get("trend")):
+        fails.append(f"batch {bi}: no trending game used as the setting")
+    if sum(1 for i in items if i.get("family") == "roblox") < 2:
+        fails.append(f"batch {bi}: fewer than 2 Roblox-native ideas")
+    st = [i.get("setting") for i in items]
+    if len(set(st)) != len(st):
+        fails.append(f"batch {bi}: a setting is repeated")
+    prev = batches[bi - 2][1] if bi > 1 else prev_batch
+    if bi > 1 or prev_batch:
+        again = sorted({i.get("fmt") for i in items} & {i.get("fmt") or i.get("format") for i in prev})
+        if again:
+            fails.append(f"batch {bi}: formats also in the batch before: {again}")
     for i in items:
         if len(b.strip_emoji(i["title"])) > b.TITLE_MAX:
             fails.append(f"too long: {i['title']}")
@@ -60,6 +79,12 @@ for bi, (bid, items) in enumerate(batches, 1):
                 fails.append(f"trend as speaker: {i['title']}")
 
 allc = [dict(i, format=i.get("fmt")) for _, items in batches for i in items]
+for a, c in itertools.combinations(allc, 2):
+    if a.get("mechanic") and a.get("mechanic") == c.get("mechanic"):
+        fails.append(f"mechanic repeated: {a['mechanic']} ({a['title']} / {c['title']})")
+    r = b.props_overlap(set(a.get("props") or []), set(c.get("props") or []))
+    if r:
+        fails.append(f"prop repeated: {r} ({a['title']} / {c['title']})")
 for a, c in itertools.combinations(allc, 2):
     r = b.too_similar(a, c, cat)
     if r:

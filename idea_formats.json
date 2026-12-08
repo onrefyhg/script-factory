@@ -1,89 +1,546 @@
 {
-  "_help": "Edit freely. formats: comedy formats the brainstorm picks from (each idea in a batch uses a different one). modes: 'sus' and/or 'pov'. title_patterns: checked top to bottom, the first regex that matches wins; 'fixed' = how many words after 'POV:' are fixed by the pattern (ignored in the duplicate check). settings / characters: closed lists so 'unique setting' and 'unique character' can be checked exactly.",
-  "formats": [
-    {"id": "innocent_explanation", "name": "Innocent explanation", "modes": ["sus"],
-     "structure": "Something is off, the other character explains it away a bit too calmly, the last shot proves the explanation can't be true.",
-     "example": "POV: sleeping at your homie's house gets weird 😭"},
-    {"id": "nobody_believes", "name": "Nobody believes me", "modes": ["sus", "pov"],
-     "structure": "Only Noncha notices something; everyone brushes him off; the last shot proves him right (or hilariously wrong).",
-     "example": "POV: you're the only one who sees the extra kid in the class photo 👀"},
-    {"id": "dont_open", "name": "Don't open that", "modes": ["sus"],
-     "structure": "Someone forbids Noncha one tiny thing (a drawer, a door, a box); he opens it anyway; we only see his face and one reveal detail.",
-     "example": "POV: grandma says never open the second freezer 🥶"},
-    {"id": "callback_loop", "name": "Callback / loop", "modes": ["sus", "pov"],
-     "structure": "The first shot comes back at the end with one detail changed, so the video loops into itself.",
-     "example": "POV: you finally fall asleep on the bus 🚌"},
-    {"id": "misheard", "name": "Misheard word", "modes": ["sus", "pov"],
-     "structure": "Noncha mishears one word and acts on it with total confidence; the reveal shows what was actually said.",
-     "example": "POV: you said 'yes chef' to the wrong question 😐"},
-    {"id": "narrator_problem", "name": "The narrator is the problem", "modes": ["sus", "pov"],
-     "structure": "Noncha complains about something weird; the last shot shows he is the weird one and never noticed.",
-     "example": "POV: you think everyone at the sleepover is acting strange 🤨"},
-    {"id": "time_skip", "name": "Time skip", "modes": ["sus", "pov"],
-     "structure": "A small, calm setup, then a card like '5 minutes later' shows only the damage; the viewer fills in what happened.",
-     "example": "POV: mom leaves you in charge for five minutes ⏰"},
-    {"id": "escalation", "name": "Escalation", "modes": ["pov"],
-     "structure": "A tiny problem gets worse step by step, each step bigger and more visual, until it is absurd.",
-     "example": "POV: you only wanted ONE cookie before dinner 🍪"},
-    {"id": "role_reversal", "name": "Role reversal", "modes": ["pov"],
-     "structure": "Two characters swap roles (kid acts like the parent, pet acts like the owner) and play it completely straight.",
-     "example": "POV: your dog grounds you 💀"},
-    {"id": "literal", "name": "Literal interpretation", "modes": ["pov"],
-     "structure": "Someone gives a normal instruction and Noncha (or someone else) follows it far too literally.",
-     "example": "POV: the teacher says 'take a seat' 🪑"},
-    {"id": "expectation_reality", "name": "Expectation vs reality", "modes": ["pov"],
-     "structure": "First the dream version of a moment, then the real version, side by side or back to back.",
-     "example": "POV: the first snow day of the year ❄️"},
-    {"id": "loophole", "name": "Loophole", "modes": ["pov"],
-     "structure": "Noncha follows a rule perfectly and still ruins everything.",
-     "example": "POV: dad says 'no screens at dinner' 📺"},
-    {"id": "unexpected_expert", "name": "Unexpected expert", "modes": ["pov"],
-     "structure": "The least likely person turns out to be a total pro at exactly the thing Noncha is failing at.",
-     "example": "POV: the lunch lady is secretly a pro gamer 🎮"},
-    {"id": "secret_out", "name": "Secret gets out", "modes": ["pov"],
-     "structure": "Someone promises to keep a secret; it leaks almost instantly; we see the consequences.",
-     "example": "POV: you ask your little brother to keep a secret 😭"},
-    {"id": "overconfidence", "name": "Overconfidence", "modes": ["pov"],
-     "structure": "Noncha brags that he is great at something; instant karma in the very next shot.",
-     "example": "POV: you tell everyone you're the best at ice skating ⛸️"},
-    {"id": "copycat", "name": "Copycat", "modes": ["pov"],
-     "structure": "Someone copies everything Noncha does, and ends up doing it way better (or way worse).",
-     "example": "POV: your little cousin copies everything you do 😑"},
-    {"id": "wrong_room", "name": "Wrong place, full commitment", "modes": ["sus", "pov"],
-     "structure": "Noncha walks into the wrong place or situation and, instead of leaving, commits to it completely.",
-     "example": "POV: you sit down at the wrong family's dinner table 🍝"},
-    {"id": "sound_in_dark", "name": "Sound in the dark", "modes": ["sus"],
-     "structure": "A strange sound or smell at night; every explanation gets less likely; the answer is only shown, never said.",
-     "example": "POV: it's 3am and the fridge is humming a song 🎵"}
-  ],
-  "title_patterns": [
-    {"id": "only_one", "name": "POV: you're the only one who…", "regex": "^POV:\\s+(?:you(?:'|’)re|you are) the only one\\b", "fixed": 5},
-    {"id": "finally", "name": "POV: you finally…", "regex": "^POV:\\s+you finally\\b", "fixed": 2},
-    {"id": "you_said", "name": "POV: you said '…'", "regex": "^POV:\\s+you said\\b", "fixed": 2},
-    {"id": "you_and", "name": "POV: you and your [person]…", "regex": "^POV:\\s+you and your\\b", "fixed": 3},
-    {"id": "nobody_told", "name": "POV: nobody told you…", "regex": "^POV:\\s+nobody (?:told|warned) you\\b", "fixed": 3},
-    {"id": "tries_to", "name": "POV: [person] tries to…", "regex": "^POV:\\s+[^.!?]{1,30}?\\btries to\\b", "fixed": 0},
-    {"id": "says", "name": "POV: [person] says…", "regex": "^POV:\\s+[^.!?]{1,30}?\\b(?:says|said|tells you|promises|swears)\\b", "fixed": 0},
-    {"id": "when", "name": "POV: when…", "regex": "^POV:\\s+when\\b", "fixed": 1},
-    {"id": "its_time", "name": "POV: it's [time] and…", "regex": "^POV:\\s+it(?:'|’)s\\b", "fixed": 1},
-    {"id": "day_n", "name": "POV: day N of…", "regex": "^POV:\\s+day\\s+\\d+", "fixed": 2},
-    {"id": "the_thing", "name": "POV: the [person/thing]…", "regex": "^POV:\\s+the\\b", "fixed": 1},
-    {"id": "your_person", "name": "POV: your [person]…", "regex": "^POV:\\s+your\\b", "fixed": 1},
-    {"id": "you_think", "name": "POV: you think / thought…", "regex": "^POV:\\s+you (?:think|thought)\\b", "fixed": 2},
-    {"id": "you", "name": "POV: you…", "regex": "^POV:\\s+you\\b", "fixed": 1},
-    {"id": "other", "name": "other", "regex": ".", "fixed": 0}
-  ],
-  "settings": ["bedroom", "living room", "kitchen", "dinner table", "bathroom", "backyard", "car", "school bus", "classroom",
-               "school hallway", "cafeteria", "gym class", "playground", "supermarket", "mall", "doctor's office", "dentist",
-               "sleepover", "birthday party", "beach", "pool", "park", "snow outside", "christmas market", "camping trip",
-               "airplane", "hotel", "restaurant", "cinema", "library", "inside a roblox game", "gaming setup", "theme park", "farm", "hospital"],
-  "characters": {
-    "dad": ["dad", "father", "papa"], "mom": ["mom", "mother", "mum", "mama"], "little brother": ["little brother", "baby brother", "brother"],
-    "little sister": ["little sister", "baby sister"], "big sister": ["big sister", "sister", "older sister"], "big brother": ["big brother", "older brother"],
-    "grandma": ["grandma", "granny", "nana"], "grandpa": ["grandpa", "grandad", "granddad"], "best friend": ["best friend", "bestie", "homie", "friend", "buddy"],
-    "teacher": ["teacher", "principal", "coach"], "classmate": ["classmate", "new kid", "class"], "doctor": ["doctor", "dentist", "nurse"],
-    "dog": ["dog", "puppy"], "cat": ["cat", "kitten"], "cousin": ["cousin"], "babysitter": ["babysitter"], "neighbor": ["neighbor", "neighbour"],
-    "stranger": ["stranger", "random guy", "random kid"], "lunch lady": ["lunch lady", "cafeteria lady"], "uncle": ["uncle"], "aunt": ["aunt"],
-    "santa": ["santa", "mall santa"], "cashier": ["cashier", "shop worker", "employee"], "bus driver": ["bus driver", "driver"]
+ "_help": "Edit freely. formats: comedy formats the brainstorm picks from (each idea in a batch uses a different one). modes: 'sus' and/or 'pov'. title_patterns: checked top to bottom, the first regex that matches wins; 'fixed' = how many words after 'POV:' are fixed by the pattern (ignored in the duplicate check). settings / characters: closed lists so 'unique setting' and 'unique character' can be checked exactly. family 'roblox' = jokes that only work inside Roblox (at least 2 per batch). mechanics: the closed list of core joke mechanics; no two ideas in a row of recent ideas share one.",
+ "formats": [
+  {
+   "id": "innocent_explanation",
+   "name": "Innocent explanation",
+   "modes": [
+    "sus"
+   ],
+   "structure": "Something is off, the other character explains it away a bit too calmly, the last shot proves the explanation can't be true.",
+   "example": "POV: sleeping at your homie's house gets weird 😭"
+  },
+  {
+   "id": "nobody_believes",
+   "name": "Nobody believes me",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "Only Noncha notices something; everyone brushes him off; the last shot proves him right (or hilariously wrong).",
+   "example": "POV: you're the only one who sees the extra kid in the class photo 👀"
+  },
+  {
+   "id": "dont_open",
+   "name": "Don't open that",
+   "modes": [
+    "sus"
+   ],
+   "structure": "Someone forbids Noncha one tiny thing (a drawer, a door, a box); he opens it anyway; we only see his face and one reveal detail.",
+   "example": "POV: grandma says never open the second freezer 🥶"
+  },
+  {
+   "id": "callback_loop",
+   "name": "Callback / loop",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "The first shot comes back at the end with one detail changed, so the video loops into itself.",
+   "example": "POV: you finally fall asleep on the bus 🚌"
+  },
+  {
+   "id": "misheard",
+   "name": "Misheard word",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "Noncha mishears one word and acts on it with total confidence; the reveal shows what was actually said.",
+   "example": "POV: you said 'yes chef' to the wrong question 😐"
+  },
+  {
+   "id": "narrator_problem",
+   "name": "The narrator is the problem",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "Noncha complains about something weird; the last shot shows he is the weird one and never noticed.",
+   "example": "POV: you think everyone at the sleepover is acting strange 🤨"
+  },
+  {
+   "id": "time_skip",
+   "name": "Time skip",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "A small, calm setup, then a card like '5 minutes later' shows only the damage; the viewer fills in what happened.",
+   "example": "POV: mom leaves you in charge for five minutes ⏰"
+  },
+  {
+   "id": "escalation",
+   "name": "Escalation",
+   "modes": [
+    "pov"
+   ],
+   "structure": "A tiny problem gets worse step by step, each step bigger and more visual, until it is absurd.",
+   "example": "POV: you only wanted ONE cookie before dinner 🍪"
+  },
+  {
+   "id": "role_reversal",
+   "name": "Role reversal",
+   "modes": [
+    "pov"
+   ],
+   "structure": "Two characters swap roles (kid acts like the parent, pet acts like the owner) and play it completely straight.",
+   "example": "POV: your dog grounds you 💀"
+  },
+  {
+   "id": "literal",
+   "name": "Literal interpretation",
+   "modes": [
+    "pov"
+   ],
+   "structure": "Someone gives a normal instruction and Noncha (or someone else) follows it far too literally.",
+   "example": "POV: the teacher says 'take a seat' 🪑"
+  },
+  {
+   "id": "expectation_reality",
+   "name": "Expectation vs reality",
+   "modes": [
+    "pov"
+   ],
+   "structure": "First the dream version of a moment, then the real version, side by side or back to back.",
+   "example": "POV: the first snow day of the year ❄️"
+  },
+  {
+   "id": "loophole",
+   "name": "Loophole",
+   "modes": [
+    "pov"
+   ],
+   "structure": "Noncha follows a rule perfectly and still ruins everything.",
+   "example": "POV: dad says 'no screens at dinner' 📺"
+  },
+  {
+   "id": "unexpected_expert",
+   "name": "Unexpected expert",
+   "modes": [
+    "pov"
+   ],
+   "structure": "The least likely person turns out to be a total pro at exactly the thing Noncha is failing at.",
+   "example": "POV: the lunch lady is secretly a pro gamer 🎮"
+  },
+  {
+   "id": "secret_out",
+   "name": "Secret gets out",
+   "modes": [
+    "pov"
+   ],
+   "structure": "Someone promises to keep a secret; it leaks almost instantly; we see the consequences.",
+   "example": "POV: you ask your little brother to keep a secret 😭"
+  },
+  {
+   "id": "overconfidence",
+   "name": "Overconfidence",
+   "modes": [
+    "pov"
+   ],
+   "structure": "Noncha brags that he is great at something; instant karma in the very next shot.",
+   "example": "POV: you tell everyone you're the best at ice skating ⛸️"
+  },
+  {
+   "id": "copycat",
+   "name": "Copycat",
+   "modes": [
+    "pov"
+   ],
+   "structure": "Someone copies everything Noncha does, and ends up doing it way better (or way worse).",
+   "example": "POV: your little cousin copies everything you do 😑"
+  },
+  {
+   "id": "wrong_room",
+   "name": "Wrong place, full commitment",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "Noncha walks into the wrong place or situation and, instead of leaving, commits to it completely.",
+   "example": "POV: you sit down at the wrong family's dinner table 🍝"
+  },
+  {
+   "id": "sound_in_dark",
+   "name": "Sound in the dark",
+   "modes": [
+    "sus"
+   ],
+   "structure": "A strange sound or smell at night; every explanation gets less likely; the answer is only shown, never said.",
+   "example": "POV: it's 3am and the fridge is humming a song 🎵"
+  },
+  {
+   "id": "respawn",
+   "name": "Respawn",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "Something goes fatally wrong, Noncha respawns, and the respawn itself makes it worse or funnier.",
+   "example": "POV: you respawn right back into the same lava 🌋"
+  },
+  {
+   "id": "lag",
+   "name": "Lag spike",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "The game lags or freezes at the worst possible moment and everything snaps into a ridiculous position.",
+   "example": "POV: the server lags during your big jump 🧊"
+  },
+  {
+   "id": "obby_fail",
+   "name": "Obby fail",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "An obby that looks easy; Noncha fails it in a way nobody saw coming.",
+   "example": "POV: the easiest obby stage in the world 🟥"
+  },
+  {
+   "id": "admin_commands",
+   "name": "Admin commands",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "Someone gets admin and abuses commands (fly, size, freeze, teleport) in a petty way.",
+   "example": "POV: your little brother gets admin for one minute 👑"
+  },
+  {
+   "id": "avatar_swap",
+   "name": "Avatar / outfit swap",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "An outfit or avatar change causes chaos or reveals something.",
+   "example": "POV: you change your avatar right before the family photo 📸"
+  },
+  {
+   "id": "server_empty",
+   "name": "Server emptying",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "Players leave the server one by one, and why they leave is the joke.",
+   "example": "POV: you tell one joke in the server 🦗"
+  },
+  {
+   "id": "badge_popup",
+   "name": "Badge pop-up",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "A badge or notification pops up and says the quiet part out loud.",
+   "example": "POV: the game gives you a badge for that 🏅"
+  },
+  {
+   "id": "build_tools",
+   "name": "Building tools",
+   "family": "roblox",
+   "modes": [
+    "sus",
+    "pov"
+   ],
+   "structure": "Building or Studio tools go wrong: a part that won't anchor, wrong scale, unanchored house.",
+   "example": "POV: you forgot to anchor your house 🏠"
   }
+ ],
+ "title_patterns": [
+  {
+   "id": "only_one",
+   "name": "POV: you're the only one who…",
+   "regex": "^POV:\\s+(?:you(?:'|’)re|you are) the only one\\b",
+   "fixed": 5
+  },
+  {
+   "id": "finally",
+   "name": "POV: you finally…",
+   "regex": "^POV:\\s+you finally\\b",
+   "fixed": 2
+  },
+  {
+   "id": "you_said",
+   "name": "POV: you said '…'",
+   "regex": "^POV:\\s+you said\\b",
+   "fixed": 2
+  },
+  {
+   "id": "you_and",
+   "name": "POV: you and your [person]…",
+   "regex": "^POV:\\s+you and your\\b",
+   "fixed": 3
+  },
+  {
+   "id": "nobody_told",
+   "name": "POV: nobody told you…",
+   "regex": "^POV:\\s+nobody (?:told|warned) you\\b",
+   "fixed": 3
+  },
+  {
+   "id": "tries_to",
+   "name": "POV: [person] tries to…",
+   "regex": "^POV:\\s+[^.!?]{1,30}?\\btries to\\b",
+   "fixed": 0
+  },
+  {
+   "id": "says",
+   "name": "POV: [person] says…",
+   "regex": "^POV:\\s+[^.!?]{1,30}?\\b(?:says|said|tells you|promises|swears)\\b",
+   "fixed": 0
+  },
+  {
+   "id": "when",
+   "name": "POV: when…",
+   "regex": "^POV:\\s+when\\b",
+   "fixed": 1
+  },
+  {
+   "id": "its_time",
+   "name": "POV: it's [time] and…",
+   "regex": "^POV:\\s+it(?:'|’)s\\b",
+   "fixed": 1
+  },
+  {
+   "id": "day_n",
+   "name": "POV: day N of…",
+   "regex": "^POV:\\s+day\\s+\\d+",
+   "fixed": 2
+  },
+  {
+   "id": "the_thing",
+   "name": "POV: the [person/thing]…",
+   "regex": "^POV:\\s+the\\b",
+   "fixed": 1
+  },
+  {
+   "id": "your_person",
+   "name": "POV: your [person]…",
+   "regex": "^POV:\\s+your\\b",
+   "fixed": 1
+  },
+  {
+   "id": "you_think",
+   "name": "POV: you think / thought…",
+   "regex": "^POV:\\s+you (?:think|thought)\\b",
+   "fixed": 2
+  },
+  {
+   "id": "you",
+   "name": "POV: you…",
+   "regex": "^POV:\\s+you\\b",
+   "fixed": 1
+  },
+  {
+   "id": "other",
+   "name": "other",
+   "regex": ".",
+   "fixed": 0
+  }
+ ],
+ "settings": [
+  "bedroom",
+  "living room",
+  "kitchen",
+  "dinner table",
+  "bathroom",
+  "backyard",
+  "car",
+  "school bus",
+  "classroom",
+  "school hallway",
+  "cafeteria",
+  "gym class",
+  "playground",
+  "supermarket",
+  "mall",
+  "doctor's office",
+  "dentist",
+  "sleepover",
+  "birthday party",
+  "beach",
+  "pool",
+  "park",
+  "snow outside",
+  "christmas market",
+  "camping trip",
+  "airplane",
+  "hotel",
+  "restaurant",
+  "cinema",
+  "library",
+  "inside a roblox game",
+  "gaming setup",
+  "theme park",
+  "farm",
+  "hospital"
+ ],
+ "characters": {
+  "dad": [
+   "dad",
+   "father",
+   "papa"
+  ],
+  "mom": [
+   "mom",
+   "mother",
+   "mum",
+   "mama"
+  ],
+  "little brother": [
+   "little brother",
+   "baby brother",
+   "brother"
+  ],
+  "little sister": [
+   "little sister",
+   "baby sister"
+  ],
+  "big sister": [
+   "big sister",
+   "sister",
+   "older sister"
+  ],
+  "big brother": [
+   "big brother",
+   "older brother"
+  ],
+  "grandma": [
+   "grandma",
+   "granny",
+   "nana"
+  ],
+  "grandpa": [
+   "grandpa",
+   "grandad",
+   "granddad"
+  ],
+  "best friend": [
+   "best friend",
+   "bestie",
+   "homie",
+   "friend",
+   "buddy"
+  ],
+  "teacher": [
+   "teacher",
+   "principal",
+   "coach"
+  ],
+  "classmate": [
+   "classmate",
+   "new kid",
+   "class"
+  ],
+  "doctor": [
+   "doctor",
+   "dentist",
+   "nurse"
+  ],
+  "dog": [
+   "dog",
+   "puppy"
+  ],
+  "cat": [
+   "cat",
+   "kitten"
+  ],
+  "cousin": [
+   "cousin"
+  ],
+  "babysitter": [
+   "babysitter"
+  ],
+  "neighbor": [
+   "neighbor",
+   "neighbour"
+  ],
+  "stranger": [
+   "stranger",
+   "random guy",
+   "random kid"
+  ],
+  "lunch lady": [
+   "lunch lady",
+   "cafeteria lady"
+  ],
+  "uncle": [
+   "uncle"
+  ],
+  "aunt": [
+   "aunt"
+  ],
+  "santa": [
+   "santa",
+   "mall santa"
+  ],
+  "cashier": [
+   "cashier",
+   "shop worker",
+   "employee"
+  ],
+  "bus driver": [
+   "bus driver",
+   "driver"
+  ]
+ },
+ "mechanics": [
+  "mishearing a word",
+  "following an instruction too literally",
+  "aftermath after a time skip",
+  "calm explanation that can't be true",
+  "something hidden gets revealed",
+  "small problem escalating step by step",
+  "two roles swapped",
+  "a secret leaks instantly",
+  "bragging then instant karma",
+  "someone copies Noncha",
+  "unlikely person is secretly an expert",
+  "rule followed perfectly but ruins everything",
+  "ending loops back to the start",
+  "only Noncha notices something",
+  "Noncha is the weird one and doesn't know",
+  "committing to the wrong place or role",
+  "a sound or smell nobody can explain",
+  "dream version vs real version",
+  "a forbidden thing gets opened",
+  "glitch or lag freezes the moment",
+  "respawning into the same mistake",
+  "abusing power or admin",
+  "a disguise or outfit change backfires",
+  "everyone leaves one by one",
+  "an on-screen notification says the truth",
+  "a build or object falls apart",
+  "overreacting to something tiny",
+  "a fake-out: calm then chaos",
+  "a prank backfires on the prankster",
+  "an animal acts like a human",
+  "a parent tries to be cool",
+  "a countdown or timer runs out",
+  "the wrong person gets the blame",
+  "a plan that works too well",
+  "a tiny object becomes a huge deal",
+  "a message sent to the wrong person",
+  "pretending to be asleep or busy",
+  "a game rule leaks into real life",
+  "being stuck in an awkward pose or spot",
+  "the quiet kid has the best line",
+  "a shortcut that takes way longer",
+  "a sibling negotiation goes too far",
+  "copying a video tutorial badly",
+  "a talent show or performance goes wrong",
+  "the trade or deal is a trick"
+ ]
 }

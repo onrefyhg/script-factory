@@ -25,12 +25,15 @@ TRENDS = DATA / "trends.json"
 IDEAS = DATA / "ideas.json"
 HIDDEN_TRENDS = DATA / "hidden_trends.json"
 META = DATA / "script_meta.json"  # per script: which brainstorm idea it came from
-STATUS = DATA / "status.json"  # per script: "written" (default) or "rendered"
+STATUS = DATA / "status.json"
+CALENDAR = DATA / "calendar.json"  # per script: {"posted": "YYYY-MM-DD", "link": youtube url}
+STATUSES = ("written", "rendered", "animated", "posted")  # per script: "written" (default) or "rendered"
 # terms that are not advertiser-friendly for a kids/teen channel (insults, slurs, sexual, drugs); checked as whole words
 BLOCKED_TREND_WORDS = ["chud", "gyatt", "rizzler sex", "sigma male grindset", "goon", "gooning", "edging", "fanum tax sex",
                        "retard", "retarded", "simp", "incel", "porn", "nsfw", "sex", "sexy", "nude", "drug", "drugs", "weed",
                        "vape", "vaping", "bop", "bops", "cocaine", "kys", "suicide", "skibidi toilet rizz sex"]
 RULES = DATA / "rules.md"
+CAST = DATA / "cast.md"  # the recurring cast ("character bible"); empty = cast.default.md
 CLAUDE = shutil.which("claude") or str(Path.home() / ".local/bin/claude")
 PORT = 7790
 TRENDS_MAX_AGE = 3 * 86400  # refresh automatically when older than 3 days
@@ -44,6 +47,8 @@ The rules every video must follow:
 {format_rules}
 {layout}
 
+{cast}
+
 {sound}
 
 Example of the layout and the humour (do not copy the story):
@@ -53,7 +58,15 @@ Example of the layout and the humour (do not copy the story):
 
 {trend}The idea:
 {idea}
-"""
+{loop}
+{extras}"""
+
+EXTRAS_RULES = """AFTER the script, write one line with exactly ===EXTRAS=== and then ONE JSON object (no other text after it):
+{"hooks": [3 alternative openings, each different from your Scene 1: {"speaker": cast name, "line": "max 6 words", "shot": "camera + action of the first shot"}],
+ "titles": [3 title options in different styles (a question, a bold claim, a situation): {"style": "...", "title": "POV: ... <one emoji> #roblox #robloxanimation"}]}"""
+
+LOOP_RULE = """LOOP ENDING: the last shot must cut seamlessly back into the first shot: end on the same framing, position, lighting and sound
+that Scene 1 starts with, so the video loops without a visible cut. Describe that match in the last scene's Camera line."""
 
 SOUND_RULES = """SOUND: sound effects make these videos fun for kids. You may ONLY use these sound ids (id [tags] length):
 {library}
@@ -67,6 +80,7 @@ End the script with this block, one cue per line, t = seconds from the start of 
 LAYOUT = """Use EXACTLY the layout of the example (same headings, same order):
 - Short Overview has a "Cast:" block: one indented line per character, "Name: one-line look · voice: voice description".
   Noncha is always in it. Every character who speaks must be in the Cast.
+- The overview line " Video length: <n> seconds" is the ACTUAL length: exactly the end time of the last scene.
 - Every scene has " Time: <start>-<end>s" right under the heading. Scenes are back to back from 0.0s with no gaps or overlaps.
 - Every dialogue line names the speaker: " Dialogue (Noncha): “...”" or " Dialogue (Dad): “...”". A silent scene: " Dialogue: (none)".
   If two characters talk in one scene, write two Dialogue lines.
@@ -157,7 +171,7 @@ def json_array(text):
     i, j = text.find("["), text.rfind("]")
     if i == -1 or j <= i:
         raise ValueError("Claude gave no list back")
-    return json.loads(text[i:j + 1])
+    return json.loads(text[i:j + 1], strict=False)  # models sometimes put raw newlines in strings
 
 
 def job(fn, key=None):
@@ -167,12 +181,20 @@ def job(fn, key=None):
     JOBS[jid] = {"state": "running", "key": key}
 
     def run():
+        threading.current_thread().jid = jid  # lets job_update() find this job
         try:
             JOBS[jid] = {"state": "done", "key": key, "id": fn()}
         except Exception as e:  # noqa: BLE001
             JOBS[jid] = {"state": "error", "key": key, "error": str(e)}
     threading.Thread(target=run, daemon=True).start()
     return jid
+
+
+def job_update(**kw):
+    """From inside a job: publish progress text or partial results to the polling page."""
+    jid = getattr(threading.current_thread(), "jid", None)
+    if jid in JOBS and JOBS[jid]["state"] == "running":
+        JOBS[jid].update(kw)
 
 
 def refresh_trends():
@@ -201,7 +223,7 @@ def trends_state():
     t = read_json(TRENDS, {"updated": 0, "items": []})
     t["items"] = visible_trends()
     running = next((k for k, j in JOBS.items() if j.get("key") == "trends" and j["state"] == "running"), None)
-    return {"items": t["items"], "updated": time.strftime("%d %b", time.localtime(t["updated"])) if t["updated"] else None, "job": running}
+    return {"items": [dict(x, group=brainstorm.trend_type(x)) for x in t["items"]], "hidden": sorted(hidden_trends()), "updated": time.strftime("%d %b", time.localtime(t["updated"])) if t["updated"] else None, "job": running}
 
 
 def visible_trend_names():
@@ -218,21 +240,44 @@ def make_ideas(extra, format_name="pov", like_id=None, surprise=False):
         like = next((i for i in ideas() if i["id"] == like_id), None) if like_id else None
     if like_id and not (like and like.get("fmt")):
         raise ValueError("this idea has no format tag (it is from before the format catalog)")
+    meta = read_json(META, {})
+    hist = {h.get("id"): h for h in brainstorm.history()}
+    script_ideas = [hist[m["idea_id"]] for m in meta.values() if m.get("idea_id") in hist]  # ideas that became scripts
+    now, batch = time.time(), uuid.uuid4().hex[:6]
+    names = {f["id"]: f["name"] for f in brainstorm.catalog()["formats"]}
+
+    def as_idea(c):
+        return {"id": c.setdefault("idea_id", uuid.uuid4().hex[:8]), "title": c["title"], "noncha": c["noncha"],
+                "premise": c["premise"], "punchline": c["punchline"], "fmt": c["format"],
+                "fmt_name": c.get("fmt_name") or names.get(c["format"], c["format"]), "family": c["family"],
+                "pattern": c["pattern"], "mechanic": c["mechanic"], "props": c["props"], "trend": c["trend"],
+                "trend_type": c["trend_type"], "setting": c["setting"], "other": c["other"], "rank": c["rank"],
+                "rank_of": c["rank_of"], "curiosity": c["curiosity"], "critique": c["critique"],
+                "format": format_name, "created": now, "pinned": False, "batch": batch}
+    partial = []
+
+    def picked(c):  # show it right away: saved now, the final save below tidies up
+        it = as_idea(c)
+        partial.append(it["id"])
+        with ILOCK:
+            items = ideas()
+            pinned = [i for i in items if i.get("pinned")]
+            save_ideas(pinned + [it] + [i for i in items if not i.get("pinned")])
+        job_update(picked=len(partial))
+
     chosen, report = brainstorm.run(claude, format_name, visible_trends(), extra, [SCRIPTS, DATA / "trash"],
-                                    like=like, surprise=surprise)
+                                    like=like, surprise=surprise, cast=cast_for_brainstorm(),
+                                    progress=lambda t: job_update(progress=t), on_pick=picked, script_ideas=script_ideas)
     if not chosen:
         raise RuntimeError("no idea survived the checks; try again or change the direction")
-    now, batch = time.time(), uuid.uuid4().hex[:6]
-    new = [{"id": uuid.uuid4().hex[:8], "title": c["title"], "noncha": c["noncha"], "premise": c["premise"],
-            "punchline": c["punchline"], "fmt": c["format"], "fmt_name": c["fmt_name"], "pattern": c["pattern"],
-            "trend": c["trend"], "setting": c["setting"], "other": c["other"], "score": c["score"], "reason": c["reason"],
-            "format": format_name, "created": now, "pinned": False, "batch": batch} for c in chosen]
+    new = [as_idea(c) for c in chosen]
     with ILOCK:
         brainstorm.remember(new)
         old = ideas()
         pinned = [i for i in old if i.get("pinned")]
-        rest = [i for i in old if not i.get("pinned")]
-        save_ideas(pinned + new + rest[:40])  # pinned first, then the new batch, then older ones (capped)
+        pin_ids = {i["id"] for i in pinned}
+        rest = [i for i in old if not i.get("pinned") and i.get("batch") != batch]  # drops picks that were replaced later
+        save_ideas(pinned + [i for i in new if i["id"] not in pin_ids] + rest[:40])  # pinned, new batch, older (capped)
     return "ideas"
 
 
@@ -279,7 +324,8 @@ def sounds():
 
 
 def sound_list_for_prompt():
-    return "\n".join(f"- {s['id']} [{','.join(t for t in s['tags'] if t != 'meme')}] {s['duration']:.1f}s" for s in sounds()) or "(library is empty)"
+    return "\n".join(f"- {s['id']} [{','.join(t for t in s['tags'] if t != 'meme')}] {s['duration']:.1f}s" + (f" ({s['note']})" if s.get("note") else "")
+                     for s in sounds()) or "(library is empty)"
 
 
 def closest_sound(bad_id, lib):
@@ -334,13 +380,13 @@ def video_length(text, cues):
     ends = [float(x) for x in re.findall(r"Time:\s*[\d.]+\s*[-–]\s*([\d.]+)", text)]
     if ends:
         return max(ends)  # the last scene's end is the real length
-    m = re.search(r"Maximum video length:\s*([\d.]+)", text)
+    m = re.search(r"(?:Maximum )?[Vv]ideo length:\s*([\d.]+)", text)
     if m:
         return float(m.group(1))
     return max((c["t"] for c in cues), default=0) + 2
 
 
-def render_track(sid):
+def render_track(sid, mark=True, out=None):
     text = (SCRIPTS / f"{sid}.md").read_text()
     cues = parse_cues(text)
     lib = {s["id"]: s for s in sounds()}
@@ -348,7 +394,7 @@ def render_track(sid):
     if not cues:
         raise ValueError("this script has no audio track cues from the library")
     length = video_length(text, cues)
-    out = DATA / "renders" / f"{sid}_sfx_track.wav"
+    out = out or DATA / "renders" / f"{sid}_sfx_track.wav"
     out.parent.mkdir(parents=True, exist_ok=True)
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
     parts = []
@@ -371,10 +417,88 @@ def render_track(sid):
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
         raise RuntimeError("ffmpeg failed: " + (p.stderr or "").strip()[-300:])
-    st = read_json(STATUS, {})
-    st[sid] = "rendered"
-    STATUS.write_text(json.dumps(st, indent=1))
+    if mark:
+        set_status(sid, "rendered")
     return sid
+
+
+VOICE_PREFS = {"female": ["Flo (English (US))", "Sandy (English (US))", "Shelley (English (US))", "Samantha"],
+               "male": ["Eddy (English (US))", "Reed (English (US))", "Rocko (English (US))", "Fred", "Albert"],
+               "grandma": ["Grandma (English (US))"], "grandpa": ["Grandpa (English (US))"]}
+
+
+def pick_voices(speakers):
+    """One local macOS voice per speaker, guessed from the name (mom/sister = female...)."""
+    out = subprocess.run(["say", "-v", "?"], capture_output=True, text=True).stdout
+    have = {l.split("  ")[0].strip() for l in out.splitlines() if "en_" in l}
+    used, voices = set(), {}
+    for sp in speakers:
+        low = sp.lower()
+        kind = ("grandma" if "grandma" in low else "grandpa" if "grandpa" in low else
+                "female" if re.search(r"mom|mum|sister|girl|lady|aunt|teacher|grandma|she", low) else "male")
+        pool = [v for v in VOICE_PREFS[kind] + VOICE_PREFS["male"] + VOICE_PREFS["female"] if v in have]
+        v = next((v for v in pool if v not in used), pool[0] if pool else None)
+        if v:
+            used.add(v)
+        voices[sp] = v
+    return voices
+
+
+def preview_track(sid):
+    """The SFX track with every dialogue line spoken by a local macOS voice at its scene time, to check timing by ear."""
+    if not shutil.which("say"):
+        raise RuntimeError("no local text-to-speech found (the macOS 'say' command); preview is not available")
+    import tempfile
+    text = (SCRIPTS / f"{sid}.md").read_text()
+    sc = script_check.scenes(text)
+    lines = []
+    for s in sc:
+        body_lines = [d for d in script_check.DIALOGUE.finditer(s["body"])
+                      if d.group(2).strip() and not d.group(2).strip().lower().startswith("(none")]
+        for d in body_lines:
+            said = re.sub(r"\([^)]*\)", " ", d.group(2)).strip().strip("“”\" ")
+            lines.append({"t": s["start"] or 0, "speaker": (d.group(1) or "Noncha").strip(), "text": said})
+    if not lines:
+        raise ValueError("this script has no dialogue to speak")
+    voices = pick_voices(list(dict.fromkeys(l["speaker"] for l in lines)))
+    out = DATA / "renders" / f"{sid}_preview.wav"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        bed = tmp / "sfx.wav"
+        try:
+            render_track(sid, mark=False, out=bed)
+        except ValueError:
+            bed = None  # no sound cues: voices only
+        cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
+        parts, n, at = [], 0, {}
+        if bed:
+            cmd += ["-i", str(bed)]
+            parts.append("[0:a]volume=0.8[a0]")
+            n = 1
+        for i, l in enumerate(lines):
+            f = tmp / f"line{i}.aiff"
+            v = voices.get(l["speaker"])
+            subprocess.run(["say", "-r", "150", "-o", str(f)] + (["-v", v] if v else []) + [l["text"]], check=True)
+            start = max(l["t"], at.get(l["t"], l["t"]))  # two lines in one scene: the second starts after the first
+            at[l["t"]] = start + sfx_import.duration(f) + 0.1
+            cmd += ["-i", str(f)]
+            parts.append(f"[{n}:a]aformat=sample_rates=48000:channel_layouts=stereo,adelay={int(start * 1000)}:all=1[a{n}]")
+            l["voice"], l["start"] = v, round(start, 2)
+            n += 1
+        parts.append("".join(f"[a{i}]" for i in range(n)) + f"amix=inputs={n}:normalize=0:dropout_transition=0[out]")
+        cmd += ["-filter_complex", ";".join(parts), "-map", "[out]", "-ar", "48000", "-c:a", "pcm_s16le", str(out)]
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        if p.returncode != 0:
+            raise RuntimeError("ffmpeg failed: " + (p.stderr or "").strip()[-300:])
+    late = [l for l in lines if any(s["start"] is not None and s["start"] <= l["t"] < s["end"] and
+                                    l["start"] + 0.01 > s["end"] for s in sc)]
+    return {"sid": sid, "voices": voices, "late": [f"{l['speaker']}: “{l['text']}” starts after its scene ends" for l in late]}
+
+
+def set_status(sid, status):
+    st = read_json(STATUS, {})
+    st[sid] = status
+    STATUS.write_text(json.dumps(st, indent=1))
 
 
 def sfx_add(line):
@@ -439,10 +563,32 @@ def sfx_trim(sid):
             raise KeyError(sid)
         f = sfx_import.LIB_DIR / s["file"]
         before = s["duration"]
+        orig = f.with_name(f"{f.stem}.orig{f.suffix}")
+        if not orig.exists():  # keep the untouched file once, for "undo trim"
+            shutil.copy2(f, orig)
         sfx_import.trim_silence(f)
         s["duration"] = sfx_import.duration(f)
+        s["trimmed"] = True
         sfx_import.save_manifest(m)
         return {**s, "before": before}
+
+
+def sfx_untrim(sid):
+    with MLOCK:
+        m = sfx_import.load_manifest()
+        s = next((x for x in m["sounds"] if x["id"] == sid), None)
+        if not s:
+            raise KeyError(sid)
+        f = sfx_import.LIB_DIR / s["file"]
+        orig = f.with_name(f"{f.stem}.orig{f.suffix}")
+        if not orig.exists():
+            raise ValueError("there is no original to go back to")
+        shutil.copy2(orig, f)
+        orig.unlink()
+        s["duration"] = sfx_import.duration(f)
+        s.pop("trimmed", None)
+        sfx_import.save_manifest(m)
+        return s
 
 
 def sfx_delete(sid):
@@ -456,6 +602,11 @@ def sfx_delete(sid):
         sfx_import.save_manifest(m)
 
 # ------------------------------------------------------------------ scripts
+
+
+def validate(text):
+    """The validator on its own (no model calls): the same checks generate/change run."""
+    return script_check.check(text, [s["id"] for s in sounds()])[0]
 
 
 def finish(text):
@@ -473,6 +624,38 @@ def finish(text):
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Auto-repair failed: {e}")
     return text, sound_fixes + warnings
+
+
+def cast_text():
+    return CAST.read_text() if CAST.exists() else (APP / "cast.default.md").read_text()
+
+
+def cast_members():
+    """[{name, look, voice, personality, catchphrase}] from the cast file (a name line, then '- key: value' lines)."""
+    out = []
+    for line in cast_text().splitlines():
+        if not line.strip():
+            continue
+        m = re.match(r"\s*-\s*(\w+)\s*:\s*(.+)", line)
+        if m and out:
+            out[-1][m.group(1).lower()] = m.group(2).strip()
+        elif not m:
+            out.append({"name": line.strip().rstrip(":")})
+    return out
+
+
+def cast_for_brainstorm():
+    return "\n".join(f"- {c['name']}: {c.get('personality', '')}" for c in cast_members()) or "- Noncha"
+
+
+def cast_for_script():
+    rows = [f" {c['name']}: {c.get('look', '')} · voice: {c.get('voice', '')}" +
+            (f"   (personality: {c['personality']}" + (f"; catchphrase {c['catchphrase']}" if c.get("catchphrase") else "") + ")"
+             if c.get("personality") else "") for c in cast_members()]
+    return ("RECURRING CAST: when one of these characters is in the video, copy their look and voice EXACTLY into the Cast block "
+            "(the part in brackets is only for you, do not copy it). Only invent a new character when the idea needs one, and mark it "
+            "with \"(new)\" after the name in the Cast block, e.g. \" Lunch Lady (new): ...\". Dialogue lines use the name without \"(new)\".\n"
+            + "\n".join(rows))
 
 
 def find_idea(idea_id):
@@ -506,17 +689,50 @@ def idea_brief(it):
     return "THE IDEA FROM THE BRAINSTORM (keep this premise and end on this punchline):\n" + "\n".join("- " + r for r in rows) + "\n\n"
 
 
-def generate(idea, trend, format_name="pov", idea_id=None):
+EXTRAS = DATA / "extras"  # per script: alternative hooks and titles
+
+
+def split_extras(text):
+    """Script text and the extras JSON after ===EXTRAS=== (or {} when the model left it out)."""
+    head, sep, tail = text.partition("===EXTRAS===")
+    if not sep:
+        return text.strip(), {}
+    try:
+        i, j = tail.find("{"), tail.rfind("}")
+        ex = json.loads(tail[i:j + 1], strict=False)
+    except Exception:
+        ex = {}
+    return head.strip(), ex if isinstance(ex, dict) else {}
+
+
+def title_problems(t):
+    tmp = f"Title: {t}\nDescription: x 💀 #roblox #robloxanimation\n"
+    return [w for w in script_check.check(tmp, [])[0] if w.startswith("Title")]
+
+
+def load_extras(sid):
+    ex = read_json(EXTRAS / f"{sid}.json", {})
+    for t in ex.get("titles", []):
+        t["problems"] = title_problems(t.get("title", ""))
+    return ex
+
+
+def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
     f = fmt(format_name)
     brief = idea_brief(find_idea(idea_id))
-    text = claude(SCRIPT_PROMPT.format(rules=rules(), example=(APP / f["example"]).read_text(), format_rules=f["rules"], layout=LAYOUT,
+    text = claude(SCRIPT_PROMPT.format(rules=rules(), cast=cast_for_script(), example=(APP / f["example"]).read_text(), format_rules=f["rules"], layout=LAYOUT,
                                        sound=SOUND_RULES.format(library=sound_list_for_prompt()),
                                        idea=brief + (("Notes from the user:\n" if brief else "") + idea.strip() if idea.strip() else
                                                      ("" if brief else "(pick something funny around the trend)")),
-                                       trend=f"Trend to use: {trend}\n" if trend else ""))
+                                       trend=f"Trend to use: {trend}\n" if trend else "",
+                                       loop=LOOP_RULE if loop else "", extras=EXTRAS_RULES))
+    text, extras = split_extras(text)
     text, warnings = finish(text)
     sid = time.strftime("%Y%m%d-%H%M%S")
     save(sid, text)
+    if extras:
+        EXTRAS.mkdir(exist_ok=True)
+        (EXTRAS / f"{sid}.json").write_text(json.dumps(extras, ensure_ascii=False, indent=1))
     if idea_id:
         meta = read_json(META, {})
         meta[sid] = {"idea_id": idea_id}
@@ -576,10 +792,19 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, items)
         if p == "/api/rules":
             return self.send(200, rules(), "text/plain")
+        if p == "/api/cast":
+            return self.send(200, cast_text(), "text/plain")
         if p == "/api/scripts":
             fs = sorted(SCRIPTS.glob("*.md"), reverse=True)
             st = read_json(STATUS, {})
-            return self.send(200, [{"id": f.stem, "title": title_of(f.read_text()), "status": st.get(f.stem, "written")} for f in fs])
+            ids = [x["id"] for x in sounds()]
+            out = []
+            for f in fs:
+                t = f.read_text()
+                cal = read_json(CALENDAR, {}).get(f.stem, {})
+                out.append({"id": f.stem, "title": title_of(t), "status": st.get(f.stem, "written"),
+                            "checks": len(script_check.check(t, ids)[0]), "posted": cal.get("posted", ""), "link": cal.get("link", "")})
+            return self.send(200, out)
         if p == "/api/sfx":
             ss = sounds()
             return self.send(200, {"sounds": ss, "tags": sorted({t for x in ss for t in x["tags"]})})
@@ -588,17 +813,27 @@ class H(BaseHTTPRequestHandler):
             if sfx_import.LIB_DIR.resolve() not in f.parents or not f.is_file():
                 return self.send(404, {})
             return self.send(200, f.read_bytes(), "audio/mpeg")
-        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/track", p.split("?")[0])
-        if m and (DATA / "renders" / f"{m.group(1)}_sfx_track.wav").exists():
-            data = (DATA / "renders" / f"{m.group(1)}_sfx_track.wav").read_bytes()
+        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/(track|preview)", p.split("?")[0])
+        wav = DATA / "renders" / (f"{m.group(1)}_sfx_track.wav" if m and m.group(2) == "track" else f"{m.group(1) if m else ''}_preview.wav")
+        if m and wav.exists():
+            data = wav.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "audio/wav")
             self.send_header("Cache-Control", "no-store")
             if "inline=1" not in p:
-                self.send_header("Content-Disposition", f'attachment; filename="{m.group(1)}_sfx_track.wav"')
+                self.send_header("Content-Disposition", f'attachment; filename="{wav.name}"')
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             return self.wfile.write(data)
+        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/extras", p)
+        if m:
+            return self.send(200, load_extras(m.group(1)))
+        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/export", p)
+        if m and (SCRIPTS / f"{m.group(1)}.md").exists():
+            try:
+                return self.send(200, script_check.export((SCRIPTS / f"{m.group(1)}.md").read_text()))
+            except ValueError as e:
+                return self.send(422, {"error": "The script can't be parsed cleanly", "problems": e.args[0]})
         if p.startswith("/api/jobs/"):
             return self.send(200, JOBS.get(p.rsplit("/", 1)[1], {"state": "error", "error": "unknown job"}))
         sid = self.sid()
@@ -611,9 +846,15 @@ class H(BaseHTTPRequestHandler):
             return self.send(403, {})
         b, p = self.body(), self.path
         if p == "/api/generate":
-            return self.send(200, {"job": job(lambda: generate(b.get("idea", ""), b.get("trend", ""), b.get("format", "pov"), b.get("idea_id")))})
+            return self.send(200, {"job": job(lambda: generate(b.get("idea", ""), b.get("trend", ""), b.get("format", "pov"), b.get("idea_id"),
+                                                                  bool(b.get("loop"))))})
         if p == "/api/trends":
             return self.send(200, {"job": job(refresh_trends, "trends")})
+        if p == "/api/trends/unhide":
+            name = (b.get("name") or "").strip()
+            h = {x for x in hidden_trends() if x.lower() != name.lower()}
+            HIDDEN_TRENDS.write_text(json.dumps(sorted(h), ensure_ascii=False, indent=1))
+            return self.send(200, trends_state())
         if p == "/api/trends/hide":
             name = (b.get("name") or "").strip()
             if not name:
@@ -635,6 +876,14 @@ class H(BaseHTTPRequestHandler):
             if not line:
                 return self.send(400, {"error": "empty"})
             return self.send(200, {"job": job(lambda: sfx_add(line))})
+        m = re.fullmatch(r"/api/sfx/([a-z0-9_]+)/untrim", p)
+        if m:
+            try:
+                return self.send(200, sfx_untrim(m.group(1)))
+            except KeyError:
+                return self.send(404, {"error": "unknown sound"})
+            except Exception as e:
+                return self.send(400, {"error": str(e)})
         m = re.fullmatch(r"/api/sfx/([a-z0-9_]+)/trim", p)
         if m:
             try:
@@ -646,6 +895,13 @@ class H(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/sfx/([a-z0-9_]+)/research", p)
         if m:
             return self.send(200, {"job": job(lambda: sfx_research(m.group(1)))})
+        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/validate", p)
+        if m and (SCRIPTS / f"{m.group(1)}.md").exists():
+            text = b.get("text") or (SCRIPTS / f"{m.group(1)}.md").read_text()
+            return self.send(200, {"warnings": validate(text)})
+        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/preview", p)
+        if m and (SCRIPTS / f"{m.group(1)}.md").exists():
+            return self.send(200, {"job": job(lambda: preview_track(m.group(1)))})
         m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/render", p)
         if m and (SCRIPTS / f"{m.group(1)}.md").exists():
             return self.send(200, {"job": job(lambda: render_track(m.group(1)))})
@@ -657,6 +913,13 @@ class H(BaseHTTPRequestHandler):
     def do_PUT(self):
         if not self.ok_host():
             return self.send(403, {})
+        if self.path == "/api/cast":
+            text = self.body().get("text", "").strip()
+            if text:
+                CAST.write_text(text + "\n")
+            elif CAST.exists():
+                CAST.unlink()  # empty = back to the default cast
+            return self.send(200, cast_text(), "text/plain")
         if self.path == "/api/rules":
             text = self.body().get("text", "").strip()
             if text:
@@ -676,6 +939,23 @@ class H(BaseHTTPRequestHandler):
                 items = [i for i in items if i["pinned"]] + [i for i in items if not i["pinned"]]
                 save_ideas(items)
             return self.send(200, it)
+        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/status", self.path)
+        if m and (SCRIPTS / f"{m.group(1)}.md").exists():
+            b = self.body()
+            if b.get("status") in STATUSES:
+                set_status(m.group(1), b["status"])
+            if "posted" in b or "link" in b:
+                cal = read_json(CALENDAR, {})
+                e = cal.setdefault(m.group(1), {})
+                if "posted" in b:
+                    e["posted"] = str(b["posted"] or "")[:10]
+                if "link" in b:
+                    link = str(b["link"] or "").strip()
+                    if link and not re.match(r"https?://", link):
+                        return self.send(400, {"error": "the link must start with http:// or https://"})
+                    e["link"] = link
+                CALENDAR.write_text(json.dumps(cal, indent=1))
+            return self.send(200, {"ok": True})
         m = re.fullmatch(r"/api/sfx/([a-z0-9_]+)", self.path)
         if m:
             b = self.body()

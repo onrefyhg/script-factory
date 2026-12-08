@@ -50,7 +50,7 @@ def cast_names(text):
         return []
     names = []
     for line in m.group(1).splitlines():
-        n = line.strip().split(":", 1)[0].strip()
+        n = re.sub(r"\s*\(new\)\s*$", "", line.strip().split(":", 1)[0].strip(), flags=re.I)
         if n:
             names.append(n)
     return names
@@ -129,6 +129,11 @@ def check(text, library_ids):
         if s["end"] <= s["start"]:
             w.append(f"Scene {s['n']} has no length ({s['start']:g}-{s['end']:g}s)")
 
+    # the stated length is the real length
+    stated = re.search(r"^\s*(?:Maximum )?[Vv]ideo length:\s*([\d.]+)", text, re.M)
+    if stated and length is not None and abs(float(stated.group(1)) - length) > 0.5:
+        w.append(f"Video length says {float(stated.group(1)):g}s but the scenes end at {length:g}s")
+
     # scene count
     if not (MIN_SCENES <= len(sc) <= MAX_SCENES):
         w.append(f"{len(sc)} scenes; it should be {MIN_SCENES} to {MAX_SCENES}")
@@ -192,3 +197,60 @@ def check(text, library_ids):
     if not cl:
         w.append("No 🔊 Audio track block")
     return w, fit
+
+
+def _line(body, key):
+    m = re.search(rf"^\s*{key}:\s*(.*)$", body, re.M)
+    return m.group(1).strip() if m else ""
+
+
+def export(text):
+    """Parse a script into the JSON the Roblox Studio engine reads. Raises ValueError with a list of problems."""
+    problems = []
+    cast = []
+    m = re.search(r"^Cast:\s*\n((?:[ \t]+.+\n?)+)", text, re.M)
+    for line in (m.group(1).splitlines() if m else []):
+        name, _, rest = line.strip().partition(":")
+        look, _, voice = rest.partition("· voice:")
+        new = bool(re.search(r"\(new\)", name, re.I))
+        cast.append({"name": re.sub(r"\s*\(new\)\s*", "", name, flags=re.I).strip(), "look": look.strip(" ·"), "voice": voice.strip(),
+                     "new": new})
+    if not cast:
+        problems.append("no Cast block")
+    out_scenes = []
+    marks = list(SCENE.finditer(text))
+    for i, mk in enumerate(marks):
+        end_at = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        body = text[mk.end():end_at]
+        cut = body.find("🔊")
+        body = body[:cut] if cut != -1 else body
+        heading = re.match(r"^Scene\s+\d+\s*[-–:]?\s*(.*)$", mk.group(0))
+        t = TIME.search(body)
+        if not t:
+            problems.append(f"scene {mk.group(1)} has no Time line")
+        fov = _line(body, "FOV")
+        tone = _line(body, "Tone")
+        lines = []
+        for d in DIALOGUE.finditer(body):
+            said = d.group(2).strip()
+            if not said or said.lower().startswith("(none"):
+                continue
+            if not d.group(1):
+                problems.append(f"scene {mk.group(1)}: a Dialogue line has no speaker")
+            lines.append({"speaker": (d.group(1) or "").strip(), "text": said.strip("“”\" "), "tone": tone})
+        camera = _line(body, "Camera")
+        if not camera:
+            problems.append(f"scene {mk.group(1)} has no Camera line")
+        sound = _line(body, "Sound")
+        out_scenes.append({
+            "n": int(mk.group(1)), "name": (heading.group(1) if heading else "").strip(),
+            "t0": float(t.group(1)) if t else None, "t1": float(t.group(2)) if t else None,
+            "camera": camera, "fov": float(fov) if re.fullmatch(r"[\d.]+", fov or "") else None,
+            "action": _line(body, "Character"), "lines": lines, "sounds": SFX_ID.findall(sound)})
+    if not out_scenes:
+        problems.append("no scenes")
+    if problems:
+        raise ValueError(problems)
+    title = field(text, "Title") or ""
+    return {"title": title, "description": field(text, "Description") or "", "cast": cast,
+            "setting": field(text, "Setting") or "", "scenes": out_scenes, "audio_track": cues(text)}
