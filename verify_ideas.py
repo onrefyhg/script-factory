@@ -34,9 +34,9 @@ scripts = [s for s in b.script_entries([APP / "data" / "scripts", APP / "data" /
 trends = json.loads((APP / "data" / "trends.json").read_text())["items"]
 
 hb = [items for _, items in b.batches(b.history()) if not {i.get("id") for i in items} & ours]
-prev_batch = hb[-1] if hb else []
+fmts = {f["id"]: f for f in cat["formats"]}
 fails = []
-print("| # | batch | title | format | mechanic | trend | setting | rank | critique |\n|---|---|---|---|---|---|---|---|---|")
+print("| # | batch | title | format | mechanic (payoff type) | payoff | trend | setting | ★ |\n|---|---|---|---|---|---|---|---|---|")
 k = 0
 for bi, (bid, items) in enumerate(batches, 1):
     for it in items:
@@ -44,9 +44,16 @@ for bi, (bid, items) in enumerate(batches, 1):
         pat = b.pattern_of(it["title"], cat)["id"]
         it["_pat"], it["_den"] = pat, b.is_denial(it["title"])
         tr = f"{it['trend']} ({it.get('trend_type', '')})" if it.get("trend") else "–"
-        print(f"| {k} | {bi} | {it['title']} | {it.get('fmt_name', '?')}{' 🟥' if it.get('family') == 'roblox' else ''} | "
-              f"{it.get('mechanic', '?')} | {tr} | {it.get('setting', '')} | {it.get('rank', '?')}/{it.get('rank_of', '?')} | "
-              f"{(it.get('critique') or '').replace('|', '/')} |")
+        stars = "★" * (1 + (it.get("rank_of", 1) > 1) * round(2 * (1 - (it.get("rank", 1) - 1) / max(1, it.get("rank_of", 1) - 1)))) if it.get("rank") else "?"
+        print(f"| {k} | {bi} {it.get('format', '')} | {it['title']} | {it.get('fmt_name', '?')}{' 🟥' if it.get('family') == 'roblox' else ''} | "
+              f"{it.get('mechanic', '?')} | {it.get('payoff') or '–'} | {tr} | {it.get('setting', '')} | {stars} |")
+        f = fmts.get(it.get("fmt"), {})
+        if it.get("mechanic") not in f.get("mechanics", []):
+            fails.append(f"payoff type “{it.get('mechanic')}” does not belong to {it.get('fmt')}: {it['title']}")
+        if it.get("format") == "sus" and (len(it.get("sus_beat") or "") < 8 or "sus" not in f.get("modes", [])):
+            fails.append(f"sus batch idea without a sus moment or with a non-sus format: {it['title']}")
+        if re.search(r"brookhaven", json.dumps(it, ensure_ascii=False), re.I):
+            fails.append(f"mentions Brookhaven: {it['title']}")
         if b.REJECT_WORDS.search(it.get("critique") or ""):
             fails.append(f"critique with a reject word: {it['title']}")
     fm = [i.get("fmt") for i in items]
@@ -69,11 +76,13 @@ for bi, (bid, items) in enumerate(batches, 1):
     st = [i.get("setting") for i in items]
     if len(set(st)) != len(st):
         fails.append(f"batch {bi}: a setting is repeated")
-    prev = batches[bi - 2][1] if bi > 1 else prev_batch
-    if bi > 1 or prev_batch:
-        again = sorted({i.get("fmt") for i in items} & {i.get("fmt") or i.get("format") for i in prev})
-        if again:
-            fails.append(f"batch {bi}: formats also in the batch before: {again}")
+    if len(items) != b.BATCH:
+        fails.append(f"batch {bi}: {len(items)} ideas (should be {b.BATCH})")
+    before2 = ([x for _, it2 in batches[max(0, bi - 3):bi - 1] for x in it2] +
+               [x for it2 in hb[len(hb) - max(0, 3 - bi):] for x in it2] if bi < 3 else [x for _, it2 in batches[bi - 3:bi - 1] for x in it2])
+    again = sorted({i.get("fmt") for i in items} & {i.get("fmt") or i.get("format") for i in before2})
+    if again:
+        fails.append(f"batch {bi}: formats also in the 2 batches before: {again}")
     for i in items:
         if len(b.strip_emoji(i["title"])) > b.TITLE_MAX:
             fails.append(f"too long: {i['title']}")
@@ -83,12 +92,23 @@ for bi, (bid, items) in enumerate(batches, 1):
                 fails.append(f"trend as speaker: {i['title']}")
 
 allc = [dict(i, format=i.get("fmt")) for _, items in batches for i in items]
+recent = [x for it2 in hb[-b.PAYOFF_BATCHES:] for x in it2]
+for a in allc:
+    for h in recent + [x for x in scripts if x.get("payoff")]:
+        r = b.same_payoff(a, h)
+        if r:
+            fails.append(f"payoff like an earlier one: {a['title']} ~ {h.get('title')} ({r})")
+        if a.get("mechanic") and a.get("mechanic") == h.get("mechanic"):
+            fails.append(f"payoff type repeated from the last {b.PAYOFF_BATCHES} batches: {a['mechanic']} ({a['title']} / {h.get('title')})")
 for a, c in itertools.combinations(allc, 2):
     if a.get("mechanic") and a.get("mechanic") == c.get("mechanic"):
         fails.append(f"mechanic repeated: {a['mechanic']} ({a['title']} / {c['title']})")
     r = b.props_overlap(set(a.get("props") or []), set(c.get("props") or []))
     if r:
         fails.append(f"prop repeated: {r} ({a['title']} / {c['title']})")
+    r = b.same_payoff(a, c)
+    if r:
+        fails.append(f"same payoff: {a['title']} / {c['title']} ({r})")
 for a, c in itertools.combinations(allc, 2):
     r = b.too_similar(a, c, cat)
     if r:

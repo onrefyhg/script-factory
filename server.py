@@ -268,7 +268,8 @@ def make_ideas(extra, format_name="pov", like_id=None, surprise=False):
 
     def as_idea(c):
         return {"id": c.setdefault("idea_id", uuid.uuid4().hex[:8]), "title": c["title"], "noncha": c["noncha"],
-                "premise": c["premise"], "punchline": c["punchline"], "fmt": c["format"],
+                "premise": c["premise"], "punchline": c["punchline"], "payoff": c.get("payoff", ""), "sus_beat": c.get("sus_beat", ""),
+                "fmt": c["format"],
                 "fmt_name": c.get("fmt_name") or names.get(c["format"], c["format"]), "family": c["family"],
                 "pattern": c["pattern"], "mechanic": c["mechanic"], "props": c["props"], "trend": c["trend"],
                 "trend_type": c["trend_type"], "setting": c["setting"], "other": c["other"], "rank": c["rank"],
@@ -834,7 +835,7 @@ def idea_brief(it):
     rows = [f"Title: {it.get('title', '')}"]
     if f:
         rows.append(f"Comedy format: {f['name']}: {f['structure']}")
-    for key, label in (("premise", "Premise"), ("punchline", "Punchline (the LAST shot must deliver exactly this; do not swap it for another joke)"),
+    for key, label in (("premise", "Premise"), ("sus_beat", "The sus/creepy moment"), ("punchline", "Punchline (the LAST shot must deliver exactly this; do not swap it for another joke)"),
                        ("noncha", "Noncha's role"), ("setting", "Setting"), ("other", "Main other character"), ("cast", "Cast")):
         if it.get(key):
             rows.append(f"{label}: {it[key] if isinstance(it[key], str) else ', '.join(it[key])}")

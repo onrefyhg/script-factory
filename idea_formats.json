@@ -1,5 +1,5 @@
 {
- "_help": "Edit freely. formats: comedy formats the brainstorm picks from (each idea in a batch uses a different one). modes: 'sus' and/or 'pov'. title_patterns: checked top to bottom, the first regex that matches wins; 'fixed' = how many words after 'POV:' are fixed by the pattern (ignored in the duplicate check). settings / characters: closed lists so 'unique setting' and 'unique character' can be checked exactly. family 'roblox' = jokes that only work inside Roblox (at least 2 per batch). mechanics: the closed list of core joke mechanics; no two ideas in a row of recent ideas share one.",
+ "_help": "Edit freely. formats: comedy formats the brainstorm picks from (each idea in a batch uses a different one). modes: 'sus' and/or 'pov'. title_patterns: checked top to bottom, the first regex that matches wins; 'fixed' = how many words after 'POV:' are fixed by the pattern (ignored in the duplicate check). settings / characters: closed lists so 'unique setting' and 'unique character' can be checked exactly. family 'roblox' = jokes that only work inside Roblox (at least 2 per batch). mechanics (per format): the payoff types that format can end on; the model names one AFTER writing the punchline and it must be in the chosen format's list. The top-level mechanics list is the union (generated). beats: the scene structure the writer follows. sus: how the format plays in sus mode (only formats with 'sus' in modes are used there).",
  "formats": [
   {
    "id": "innocent_explanation",
@@ -30,6 +30,11 @@
      "id": "punchline",
      "say": "one shot proves the explanation is impossible; nobody says it"
     }
+   ],
+   "mechanics": [
+    "the proof is in the last shot",
+    "the explainer gets caught red-handed",
+    "the explanation was true but worse"
    ]
   },
   {
@@ -58,7 +63,13 @@
      "id": "punchline",
      "say": "the moment everyone turns away, it happens again, bigger, or it turns out Noncha caused it"
     }
-   ]
+   ],
+   "mechanics": [
+    "it happens again the moment they look away",
+    "Noncha turns out to be the cause",
+    "everyone else was in on it"
+   ],
+   "sus": "the thing only Noncha notices looks creepy; the truth is dumb"
   },
   {
    "id": "dont_open",
@@ -85,13 +96,17 @@
      "id": "punchline",
      "say": "one reveal shot of what's inside (dumb, not scary); hard cut"
     }
+   ],
+   "mechanics": [
+    "what's inside is dumb, not scary",
+    "opening it sets off something worse",
+    "the forbidden thing is Noncha's own stuff"
    ]
   },
   {
    "id": "callback_loop",
    "name": "Callback / loop",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "The first shot comes back at the end with one detail changed, so the video loops into itself.",
@@ -113,6 +128,11 @@
      "id": "punchline",
      "say": "the changed detail is the joke, and the last frame matches the first so it loops"
     }
+   ],
+   "mechanics": [
+    "one changed detail in the repeat",
+    "the repeat catches someone in the act",
+    "the loop traps Noncha"
    ]
   },
   {
@@ -141,7 +161,13 @@
      "id": "punchline",
      "say": "the reveal of what was really said next to what he did"
     }
-   ]
+   ],
+   "mechanics": [
+    "the misheard word comes true",
+    "the real meaning was worse",
+    "everyone joins the misunderstanding"
+   ],
+   "sus": "the misheard word sounds sus or creepy; what was really said is harmless"
   },
   {
    "id": "narrator_problem",
@@ -169,7 +195,13 @@
      "id": "punchline",
      "say": "the wide shot shows Noncha doing something far weirder, and he has no idea"
     }
-   ]
+   ],
+   "mechanics": [
+    "the complainer is the weird one",
+    "the camera shows Noncha's own habit",
+    "the person he mocks walks in on him"
+   ],
+   "sus": "Noncha thinks someone is acting sus; the last shot shows he's the sus one"
   },
   {
    "id": "time_skip",
@@ -201,7 +233,13 @@
      "id": "punchline",
      "say": "one last detail in the aftermath that tops it"
     }
-   ]
+   ],
+   "mechanics": [
+    "the aftermath is bigger than the setup",
+    "one tiny detail in the aftermath tops it",
+    "the aftermath is the opposite of the promise"
+   ],
+   "sus": "something looks sus right before the card; the aftermath has a dumb explanation"
   },
   {
    "id": "escalation",
@@ -232,6 +270,11 @@
      "id": "punchline",
      "say": "the final picture, one beat of silence"
     }
+   ],
+   "mechanics": [
+    "each fix makes it bigger",
+    "the escalation lands on someone else",
+    "it ends where it started, but worse"
    ]
   },
   {
@@ -259,6 +302,11 @@
      "id": "punchline",
      "say": "the original authority figure reacts, or gets treated the same way"
     }
+   ],
+   "mechanics": [
+    "the swap is played completely straight",
+    "the authority figure gets the same treatment",
+    "the swap never switches back"
    ]
   },
   {
@@ -286,6 +334,11 @@
      "id": "punchline",
      "say": "the giver sees the result; Noncha is proud"
     }
+   ],
+   "mechanics": [
+    "the instruction is followed perfectly and ruins it",
+    "the literal version beats the real one",
+    "the instruction is repeated and it gets worse"
    ]
   },
   {
@@ -313,6 +366,11 @@
      "id": "punchline",
      "say": "one detail in reality is worse than anyone guessed"
     }
+   ],
+   "mechanics": [
+    "reality is the dream's exact opposite",
+    "reality has one surprise detail",
+    "the dream was someone else's"
    ]
   },
   {
@@ -340,6 +398,11 @@
      "id": "punchline",
      "say": "everything is ruined and technically he did nothing wrong"
     }
+   ],
+   "mechanics": [
+    "rule followed, everything ruined",
+    "the loophole gets used back on Noncha",
+    "the rule-maker adds a new rule too late"
    ]
   },
   {
@@ -367,6 +430,11 @@
      "id": "punchline",
      "say": "Noncha's face, or the expert's one tiny flex"
     }
+   ],
+   "mechanics": [
+    "the least likely person is a pro",
+    "the expert does it without looking",
+    "Noncha learns from the wrong teacher"
    ]
   },
   {
@@ -394,6 +462,11 @@
      "id": "punchline",
      "say": "the consequence lands on Noncha"
     }
+   ],
+   "mechanics": [
+    "the secret leaks in the dumbest way",
+    "the keeper tells it without words",
+    "the secret was never a secret"
    ]
   },
   {
@@ -421,6 +494,11 @@
      "id": "punchline",
      "say": "instant karma in the very next shot"
     }
+   ],
+   "mechanics": [
+    "bragging then instant karma",
+    "the brag comes true in the worst way",
+    "someone smaller does it better"
    ]
   },
   {
@@ -448,6 +526,11 @@
      "id": "punchline",
      "say": "the copy does it way better (or way worse) and gets the credit"
     }
+   ],
+   "mechanics": [
+    "the copy does it better",
+    "the copy does it worse and gets the credit",
+    "the copying goes one step too far"
    ]
   },
   {
@@ -476,7 +559,13 @@
      "id": "punchline",
      "say": "he's now better at it than everyone, or it ends him"
     }
-   ]
+   ],
+   "mechanics": [
+    "committing to the wrong place",
+    "he's better at the wrong thing",
+    "nobody notices he doesn't belong"
+   ],
+   "sus": "he walks into a room where something looks very wrong, commits anyway, and it was dumb"
   },
   {
    "id": "sound_in_dark",
@@ -507,6 +596,11 @@
      "id": "punchline",
      "say": "the answer is only shown, never said"
     }
+   ],
+   "mechanics": [
+    "the noise is something dumb",
+    "every explanation gets less likely",
+    "the noise was Noncha all along"
    ]
   },
   {
@@ -536,7 +630,13 @@
      "id": "punchline",
      "say": "the respawn itself is the joke"
     }
-   ]
+   ],
+   "mechanics": [
+    "respawning into the same mistake",
+    "the respawn makes it worse",
+    "respawning somewhere ridiculous"
+   ],
+   "sus": "he respawns somewhere he really shouldn't be"
   },
   {
    "id": "lag",
@@ -565,7 +665,14 @@
      "id": "punchline",
      "say": "the result of the lag is worse (or better) than the moment itself"
     }
-   ]
+   ],
+   "mechanics": [
+    "things pile onto the frozen player",
+    "the lag snaps everyone into a silly pose",
+    "the lag accidentally saves him",
+    "the big moment happens while he's frozen"
+   ],
+   "sus": "the lag freezes everyone in a sus-looking moment; the unfrozen truth is dumb"
   },
   {
    "id": "obby_fail",
@@ -594,7 +701,13 @@
      "id": "punchline",
      "say": "he fails in a way nobody saw coming"
     }
-   ]
+   ],
+   "mechanics": [
+    "fails at the easiest part",
+    "the obby fights back",
+    "someone wins by doing nothing"
+   ],
+   "sus": "the fail leaves him in a sus-looking spot or pose"
   },
   {
    "id": "admin_commands",
@@ -623,7 +736,13 @@
      "id": "punchline",
      "say": "the last command backfires or is the pettiest of all"
     }
-   ]
+   ],
+   "mechanics": [
+    "petty admin revenge",
+    "the admin command backfires",
+    "admin used for something tiny and dumb"
+   ],
+   "sus": "someone uses admin to do something creepy; the reason is dumb"
   },
   {
    "id": "avatar_swap",
@@ -652,7 +771,13 @@
      "id": "punchline",
      "say": "the look reveals something or swaps back at the worst moment"
     }
-   ]
+   ],
+   "mechanics": [
+    "the outfit backfires",
+    "the avatar gives the secret away",
+    "everyone copies the bad outfit"
+   ],
+   "sus": "the new avatar looks creepy or sus; the reason is dumb"
   },
   {
    "id": "server_empty",
@@ -681,7 +806,13 @@
      "id": "punchline",
      "say": "why the last one leaves is the joke"
     }
-   ]
+   ],
+   "mechanics": [
+    "everyone leaves for a petty reason",
+    "the last player to leave is the joke",
+    "the server fills up for the wrong reason"
+   ],
+   "sus": "players leave because something looks sus; it isn't"
   },
   {
    "id": "badge_popup",
@@ -710,7 +841,14 @@
      "id": "punchline",
      "say": "it says the quiet part out loud"
     }
-   ]
+   ],
+   "mechanics": [
+    "a badge exposes someone's lie",
+    "a badge reveals Noncha's embarrassing stat",
+    "a badge rewards the wrong thing",
+    "a notification arrives at the worst moment"
+   ],
+   "sus": "a badge says something sus out loud; the truth is dumb"
   },
   {
    "id": "build_tools",
@@ -739,7 +877,13 @@
      "id": "punchline",
      "say": "the build fails in a Roblox way (unanchored, wrong scale)"
     }
-   ]
+   ],
+   "mechanics": [
+    "the build falls apart",
+    "the build is the wrong scale",
+    "the build works too well"
+   ],
+   "sus": "the build looks creepy or sus from one angle; the full view is dumb"
   },
   {
    "id": "trade_scam",
@@ -768,7 +912,13 @@
      "id": "punchline",
      "say": "the trick is revealed, or Noncha out-tricks them"
     }
-   ]
+   ],
+   "mechanics": [
+    "the trade is a trick",
+    "Noncha out-tricks the scammer",
+    "the trade is fair but useless"
+   ],
+   "sus": "the trade offer is creepily specific; the reason is dumb"
   },
   {
    "id": "chat_filter",
@@ -797,7 +947,13 @@
      "id": "punchline",
      "say": "the reaction to the #### message"
     }
-   ]
+   ],
+   "mechanics": [
+    "the filter makes it sound worse",
+    "everyone reads #### the wrong way",
+    "the filter blocks the one important word"
+   ],
+   "sus": "the #### makes a normal message look sus"
   },
   {
    "id": "vip_door",
@@ -826,7 +982,13 @@
      "id": "punchline",
      "say": "a petty or absurd result at the door"
     }
-   ]
+   ],
+   "mechanics": [
+    "the door lets in the wrong person",
+    "Noncha finds a petty way in",
+    "what's behind the door is a letdown"
+   ],
+   "sus": "something sus seems to happen behind the VIP door; it's dumb"
   },
   {
    "id": "emote",
@@ -855,7 +1017,13 @@
      "id": "punchline",
      "say": "the emote finishes at the worst possible time"
     }
-   ]
+   ],
+   "mechanics": [
+    "an emote that can't be stopped",
+    "the emote spreads to everyone",
+    "the emote happens at a serious moment"
+   ],
+   "sus": "the emote makes a normal moment look sus"
   },
   {
    "id": "first_person",
@@ -884,7 +1052,13 @@
      "id": "punchline",
      "say": "the camera snaps back; everyone pretends nothing happened"
     }
-   ]
+   ],
+   "mechanics": [
+    "the camera shows what it shouldn't",
+    "the camera gets stuck in a bad spot",
+    "first person reveals Noncha's own mess"
+   ],
+   "sus": "the camera shows something that looks sus; it's dumb"
   },
   {
    "id": "spawn_point",
@@ -913,6 +1087,332 @@
      "id": "punchline",
      "say": "where the next one spawns is the joke"
     }
+   ],
+   "mechanics": [
+    "spawning in the wrong place",
+    "everyone spawns on one spot",
+    "the spawn point moves at the worst time"
+   ],
+   "sus": "people keep spawning somewhere creepy; the reason is dumb"
+  },
+  {
+   "id": "out_of_context",
+   "name": "Overheard out of context",
+   "modes": [
+    "sus"
+   ],
+   "structure": "Noncha overhears half a sentence through a door that sounds terrible; the full context is dumb.",
+   "example": "POV: you hear Mom say 'we have to get rid of him' 🚪",
+   "beats": [
+    {
+     "id": "overhear",
+     "say": "through a door: half a sentence that sounds terrible"
+    },
+    {
+     "id": "panic",
+     "say": "Noncha's face; he imagines the worst"
+    },
+    {
+     "id": "listens_more",
+     "say": "he leans closer; one more word makes it worse"
+    },
+    {
+     "id": "punchline",
+     "say": "the door opens: the full context is dumb"
+    }
+   ],
+   "mechanics": [
+    "the full sentence is harmless and dumb",
+    "the context is even weirder",
+    "Noncha's reaction gets overheard too"
+   ]
+  },
+  {
+   "id": "caught_mid_act",
+   "name": "Caught mid-act",
+   "modes": [
+    "sus"
+   ],
+   "structure": "Noncha walks in on someone doing something that looks very wrong; the real reason is dumb.",
+   "example": "POV: you catch Grandpa licking the TV remote 📺",
+   "beats": [
+    {
+     "id": "walk_in",
+     "say": "Noncha opens a door at the wrong moment"
+    },
+    {
+     "id": "looks_wrong",
+     "say": "what he sees looks very wrong; both freeze"
+    },
+    {
+     "id": "excuse",
+     "say": "a stammered excuse that doesn't help"
+    },
+    {
+     "id": "punchline",
+     "say": "the real reason is shown, and it's dumb"
+    }
+   ],
+   "mechanics": [
+    "the real reason is dumb",
+    "Noncha gets caught doing the same thing",
+    "the excuse is worse than the act"
+   ]
+  },
+  {
+   "id": "shadow_shape",
+   "name": "Scary shadow",
+   "modes": [
+    "sus"
+   ],
+   "structure": "A scary shadow or silhouette grows on the wall; the thing making it is tiny and dumb.",
+   "example": "POV: there's a shadow with claws on your wall at 2am 🌙",
+   "beats": [
+    {
+     "id": "quiet_room",
+     "say": "a quiet room, one lamp"
+    },
+    {
+     "id": "shadow",
+     "say": "a huge, scary shadow slides across the wall"
+    },
+    {
+     "id": "closer",
+     "say": "it gets closer; Noncha grabs something to defend himself"
+    },
+    {
+     "id": "punchline",
+     "say": "the light flips: the shadow is something tiny and dumb"
+    }
+   ],
+   "mechanics": [
+    "the scary shape is something tiny",
+    "the shadow is Noncha's own",
+    "the shadow does something its owner doesn't"
+   ]
+  },
+  {
+   "id": "too_quiet",
+   "name": "Too quiet",
+   "modes": [
+    "sus"
+   ],
+   "structure": "The house is suspiciously quiet; Noncha creeps around; the reveal of what everyone is doing is dumb.",
+   "example": "POV: the house has been silent for 10 minutes 🤫",
+   "beats": [
+    {
+     "id": "silence",
+     "say": "everything is silent; that's never good"
+    },
+    {
+     "id": "search",
+     "say": "Noncha creeps from room to room; each one empty"
+    },
+    {
+     "id": "clue",
+     "say": "one clue that makes it worse"
+    },
+    {
+     "id": "punchline",
+     "say": "he finds everyone, and what they're doing is dumb"
+    }
+   ],
+   "mechanics": [
+    "everyone is doing something dumb together",
+    "the quiet was a surprise for the wrong person",
+    "the quietest one was guilty"
+   ]
+  },
+  {
+   "id": "creepy_message",
+   "name": "Message preview",
+   "modes": [
+    "sus"
+   ],
+   "structure": "A message preview cuts off at the worst word and sounds creepy; the full message is dumb.",
+   "example": "POV: your phone says 'I know what you did' from an unknown number 📱",
+   "beats": [
+    {
+     "id": "buzz",
+     "say": "a phone buzzes at the worst time"
+    },
+    {
+     "id": "preview",
+     "say": "the preview cuts off at the creepiest word"
+    },
+    {
+     "id": "dread",
+     "say": "Noncha imagines what it means"
+    },
+    {
+     "id": "punchline",
+     "say": "the full message opens: it's dumb"
+    }
+   ],
+   "mechanics": [
+    "the full message is harmless",
+    "the message was meant for someone else",
+    "the sender is the last person you'd guess"
+   ]
+  },
+  {
+   "id": "too_nice",
+   "name": "Suspiciously nice",
+   "modes": [
+    "sus"
+   ],
+   "structure": "Someone is suspiciously nice or helpful; Noncha gets nervous; the reason is dumb.",
+   "example": "POV: your sister makes you breakfast for no reason 🍳",
+   "beats": [
+    {
+     "id": "nice",
+     "say": "someone does something way too nice"
+    },
+    {
+     "id": "suspicion",
+     "say": "Noncha checks for traps"
+    },
+    {
+     "id": "nicer",
+     "say": "they get even nicer; he gets more nervous"
+    },
+    {
+     "id": "punchline",
+     "say": "the reason is revealed, and it's dumb"
+    }
+   ],
+   "mechanics": [
+    "the reason for being nice is dumb",
+    "the niceness was a trap after all",
+    "the nice one wants something tiny"
+   ]
+  },
+  {
+   "id": "secret_room",
+   "name": "Secret room",
+   "modes": [
+    "sus"
+   ],
+   "structure": "Noncha finds a hidden door or room; the build-up is creepy; inside is something dumb.",
+   "example": "POV: you find a door behind your closet 🚪",
+   "beats": [
+    {
+     "id": "find",
+     "say": "Noncha finds a hidden door"
+    },
+    {
+     "id": "creep",
+     "say": "dark corridor, creepy sounds"
+    },
+    {
+     "id": "almost",
+     "say": "a shape in the dark, a slow push-in"
+    },
+    {
+     "id": "punchline",
+     "say": "the light turns on: the secret room is dumb"
+    }
+   ],
+   "mechanics": [
+    "the secret room is mundane",
+    "someone has been living in the secret room",
+    "the secret room belongs to Noncha"
+   ]
+  },
+  {
+   "id": "whodunit",
+   "name": "Who did it",
+   "modes": [
+    "sus"
+   ],
+   "structure": "Something is missing or broken; everyone looks guilty; the culprit is the dumbest choice.",
+   "example": "POV: someone ate the last slice and nobody is talking 🍕",
+   "beats": [
+    {
+     "id": "crime",
+     "say": "something is missing or broken"
+    },
+    {
+     "id": "lineup",
+     "say": "everyone looks guilty, one by one"
+    },
+    {
+     "id": "clue",
+     "say": "one clue points somewhere wrong"
+    },
+    {
+     "id": "punchline",
+     "say": "the real culprit is the dumbest choice"
+    }
+   ],
+   "mechanics": [
+    "the culprit is the least likely one",
+    "everyone did it",
+    "the evidence was on Noncha"
+   ]
+  },
+  {
+   "id": "door_at_night",
+   "name": "Knock at night",
+   "modes": [
+    "sus"
+   ],
+   "structure": "Someone stands at the door or the bedside in the middle of the night; what they want is dumb.",
+   "example": "POV: Little Brother is standing at your bed at 3am 🛏️",
+   "beats": [
+    {
+     "id": "asleep",
+     "say": "Noncha is asleep"
+    },
+    {
+     "id": "presence",
+     "say": "he wakes up: someone is standing there, staring"
+    },
+    {
+     "id": "tension",
+     "say": "nobody says anything; the clock ticks"
+    },
+    {
+     "id": "punchline",
+     "say": "what they want is dumb"
+    }
+   ],
+   "mechanics": [
+    "they want something tiny",
+    "they've been standing there for hours",
+    "it was a sleepwalker"
+   ]
+  },
+  {
+   "id": "weird_request",
+   "name": "Weird request",
+   "modes": [
+    "sus"
+   ],
+   "structure": "Someone asks for something oddly specific; the reveal of why is dumb.",
+   "example": "POV: Dad asks you for 40 spoons and won't say why 🥄",
+   "beats": [
+    {
+     "id": "request",
+     "say": "someone asks for something oddly specific"
+    },
+    {
+     "id": "questions",
+     "say": "Noncha asks why; no answer"
+    },
+    {
+     "id": "more",
+     "say": "the request gets bigger or weirder"
+    },
+    {
+     "id": "punchline",
+     "say": "the reason is shown, and it's dumb"
+    }
+   ],
+   "mechanics": [
+    "the reason is dumb",
+    "the request was for Noncha's surprise",
+    "the request never stops"
    ]
   }
  ],
@@ -1155,55 +1655,133 @@
   ]
  },
  "mechanics": [
-  "mishearing a word",
-  "following an instruction too literally",
-  "aftermath after a time skip",
-  "calm explanation that can't be true",
-  "something hidden gets revealed",
-  "small problem escalating step by step",
-  "two roles swapped",
-  "a secret leaks instantly",
+  "the proof is in the last shot",
+  "the explainer gets caught red-handed",
+  "the explanation was true but worse",
+  "it happens again the moment they look away",
+  "Noncha turns out to be the cause",
+  "everyone else was in on it",
+  "what's inside is dumb, not scary",
+  "opening it sets off something worse",
+  "the forbidden thing is Noncha's own stuff",
+  "one changed detail in the repeat",
+  "the repeat catches someone in the act",
+  "the loop traps Noncha",
+  "the misheard word comes true",
+  "the real meaning was worse",
+  "everyone joins the misunderstanding",
+  "the complainer is the weird one",
+  "the camera shows Noncha's own habit",
+  "the person he mocks walks in on him",
+  "the aftermath is bigger than the setup",
+  "one tiny detail in the aftermath tops it",
+  "the aftermath is the opposite of the promise",
+  "each fix makes it bigger",
+  "the escalation lands on someone else",
+  "it ends where it started, but worse",
+  "the swap is played completely straight",
+  "the authority figure gets the same treatment",
+  "the swap never switches back",
+  "the instruction is followed perfectly and ruins it",
+  "the literal version beats the real one",
+  "the instruction is repeated and it gets worse",
+  "reality is the dream's exact opposite",
+  "reality has one surprise detail",
+  "the dream was someone else's",
+  "rule followed, everything ruined",
+  "the loophole gets used back on Noncha",
+  "the rule-maker adds a new rule too late",
+  "the least likely person is a pro",
+  "the expert does it without looking",
+  "Noncha learns from the wrong teacher",
+  "the secret leaks in the dumbest way",
+  "the keeper tells it without words",
+  "the secret was never a secret",
   "bragging then instant karma",
-  "someone copies Noncha",
-  "unlikely person is secretly an expert",
-  "rule followed perfectly but ruins everything",
-  "ending loops back to the start",
-  "only Noncha notices something",
-  "Noncha is the weird one and doesn't know",
-  "committing to the wrong place or role",
-  "a sound or smell nobody can explain",
-  "dream version vs real version",
-  "a forbidden thing gets opened",
-  "glitch or lag freezes the moment",
+  "the brag comes true in the worst way",
+  "someone smaller does it better",
+  "the copy does it better",
+  "the copy does it worse and gets the credit",
+  "the copying goes one step too far",
+  "committing to the wrong place",
+  "he's better at the wrong thing",
+  "nobody notices he doesn't belong",
+  "the noise is something dumb",
+  "every explanation gets less likely",
+  "the noise was Noncha all along",
   "respawning into the same mistake",
-  "abusing power or admin",
-  "a disguise or outfit change backfires",
-  "everyone leaves one by one",
-  "an on-screen notification says the truth",
-  "a build or object falls apart",
-  "overreacting to something tiny",
-  "a fake-out: calm then chaos",
-  "a prank backfires on the prankster",
-  "an animal acts like a human",
-  "a parent tries to be cool",
-  "a countdown or timer runs out",
-  "the wrong person gets the blame",
-  "a plan that works too well",
-  "a tiny object becomes a huge deal",
-  "a message sent to the wrong person",
-  "pretending to be asleep or busy",
-  "a game rule leaks into real life",
-  "being stuck in an awkward pose or spot",
-  "the quiet kid has the best line",
-  "a shortcut that takes way longer",
-  "a sibling negotiation goes too far",
-  "copying a video tutorial badly",
-  "a talent show or performance goes wrong",
-  "the trade or deal is a trick",
-  "a trade turns out to be a trick",
-  "a filtered or misread chat message",
+  "the respawn makes it worse",
+  "respawning somewhere ridiculous",
+  "things pile onto the frozen player",
+  "the lag snaps everyone into a silly pose",
+  "the lag accidentally saves him",
+  "the big moment happens while he's frozen",
+  "fails at the easiest part",
+  "the obby fights back",
+  "someone wins by doing nothing",
+  "petty admin revenge",
+  "the admin command backfires",
+  "admin used for something tiny and dumb",
+  "the outfit backfires",
+  "the avatar gives the secret away",
+  "everyone copies the bad outfit",
+  "everyone leaves for a petty reason",
+  "the last player to leave is the joke",
+  "the server fills up for the wrong reason",
+  "a badge exposes someone's lie",
+  "a badge reveals Noncha's embarrassing stat",
+  "a badge rewards the wrong thing",
+  "a notification arrives at the worst moment",
+  "the build falls apart",
+  "the build is the wrong scale",
+  "the build works too well",
+  "the trade is a trick",
+  "Noncha out-tricks the scammer",
+  "the trade is fair but useless",
+  "the filter makes it sound worse",
+  "everyone reads #### the wrong way",
+  "the filter blocks the one important word",
+  "the door lets in the wrong person",
+  "Noncha finds a petty way in",
+  "what's behind the door is a letdown",
   "an emote that can't be stopped",
+  "the emote spreads to everyone",
+  "the emote happens at a serious moment",
   "the camera shows what it shouldn't",
-  "spawning in the wrong place"
+  "the camera gets stuck in a bad spot",
+  "first person reveals Noncha's own mess",
+  "spawning in the wrong place",
+  "everyone spawns on one spot",
+  "the spawn point moves at the worst time",
+  "the full sentence is harmless and dumb",
+  "the context is even weirder",
+  "Noncha's reaction gets overheard too",
+  "the real reason is dumb",
+  "Noncha gets caught doing the same thing",
+  "the excuse is worse than the act",
+  "the scary shape is something tiny",
+  "the shadow is Noncha's own",
+  "the shadow does something its owner doesn't",
+  "everyone is doing something dumb together",
+  "the quiet was a surprise for the wrong person",
+  "the quietest one was guilty",
+  "the full message is harmless",
+  "the message was meant for someone else",
+  "the sender is the last person you'd guess",
+  "the reason for being nice is dumb",
+  "the niceness was a trap after all",
+  "the nice one wants something tiny",
+  "the secret room is mundane",
+  "someone has been living in the secret room",
+  "the secret room belongs to Noncha",
+  "the culprit is the least likely one",
+  "everyone did it",
+  "the evidence was on Noncha",
+  "they want something tiny",
+  "they've been standing there for hours",
+  "it was a sleepwalker",
+  "the reason is dumb",
+  "the request was for Noncha's surprise",
+  "the request never stops"
  ]
 }

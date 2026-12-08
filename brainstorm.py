@@ -28,6 +28,10 @@ TITLE_MAX = 70          # characters, without hashtags
 SIM = 0.5               # Jaccard on content words: near-duplicate
 SIM_DISMISSED = 0.35    # dismissed ideas: "never anything like this again"
 SIM_PREMISE = 0.4       # premises are longer, so a lower overlap already means "same idea"
+SIM_PAYOFF = 0.4        # payoff labels (3-6 words) of the last PAYOFF_BATCHES batches and saved scripts
+SIM_PUNCH = 0.3         # punchline sentences
+PAYOFF_BATCHES = 5
+MAX_PASSES = 5          # generate + up to 4 top-up passes: a batch always ends with BATCH ideas if at all possible
 MIN_SENSE, MIN_TOTAL = 4, 18
 PREMISES_TO_MODEL = 60
 
@@ -180,8 +184,10 @@ def remember(items, dismissed=False):
                 e["dismissed"] = True
             continue
         e = {k: it.get(k) for k in ("id", "title", "premise", "fmt", "setting", "trend", "other", "mode", "batch", "mechanic", "props",
-                                    "family", "punchline")}
+                                    "family", "punchline", "payoff", "sus_beat")}
         e["format"] = e.pop("fmt")
+        if not e["mode"] and it.get("format") in ("sus", "pov"):  # ideas keep the mode under "format"
+            e["mode"] = it["format"]
         e["premise"] = e["premise"] or it.get("noncha", "")
         e["shown"] = it.get("created", time.time())
         e["dismissed"] = dismissed
@@ -192,14 +198,29 @@ def remember(items, dismissed=False):
 
 
 def script_entries(scripts_dirs):
+    """Saved scripts as dedupe entries: title, premise (from the scan or idea, else description + setting), payoff."""
+    meta = read_json(APP / "data" / "script_meta.json", {})
+    hist = {h.get("id"): h for h in history()}
     out = []
     for d in scripts_dirs:
         for f in sorted(Path(d).glob("*.md")):
             t = f.read_text()
             m = re.search(r"^\s*Title:\s*(.+)$", t, re.M)
+            if not m:
+                continue
             dsc = re.search(r"^\s*Description:\s*(.+)$", t, re.M)
-            if m:
-                out.append({"title": clean_title(m.group(1)), "premise": clean_title(dsc.group(1)) if dsc else "", "source": "script"})
+            st = re.search(r"^\s*Setting:\s*(.+)$", t, re.M)
+            info = read_json(APP / "data" / "scans" / f"{f.stem}.json", {}).get("info") or {}
+            mt = meta.get(f.stem, {})
+            idea = hist.get(mt.get("idea_id")) or {}
+            last = re.findall(r"^\s*Character:\s*(.+)$", t, re.M)
+            cast = [n.strip() for n in re.findall(r"^[ \t]+([^:\n]+?)\s*(?:\(new\))?:.*·\s*voice:", t, re.M) if n.strip().lower() != "noncha"]
+            out.append({"title": clean_title(m.group(1)), "source": "script", "id": f.stem,
+                        "premise": mt.get("premise") or info.get("premise") or idea.get("premise") or
+                        " ".join(x for x in (clean_title(dsc.group(1)) if dsc else "", st.group(1) if st else "") if x),
+                        "payoff": mt.get("payoff") or info.get("payoff") or "", "punchline": idea.get("punchline") or (last[-1] if last else ""),
+                        "format": idea.get("format"), "mechanic": idea.get("mechanic"),
+                        "other": idea.get("other") or (norm_character(cast[0], catalog()) if cast else None)})
     return out
 
 
@@ -244,11 +265,13 @@ TRENDS THIS WEEK (name · type). Rules:
 
 FORMATS: use ONLY these format ids. {format_rule}
 {formats}
-At least {n_roblox} candidates must use a Roblox-native format (respawn, lag, obby_fail, admin_commands, avatar_swap, server_empty,
-badge_popup, build_tools), if those ids are in the list above.
+At least {n_roblox} candidates must use a Roblox-native format (marked "Roblox-native" above), if any are in the list.
 
-MECHANIC: name the core joke mechanic of each idea with EXACTLY one label from this list, and use a different mechanic for every candidate:
-{mechanics}
+PAYOFF: write the punchline FIRST. Then describe what it pays off:
+- "payoff": 3-6 words of what the last shot shows (e.g. "Dad exposed by a badge", "class painted blue").
+- "mechanic": EXACTLY one of the payoff labels listed under the chosen format (the one that matches the punchline you wrote).
+Every candidate ends on a different kind of payoff. These payoffs were used recently, so do NOT end on anything like them:
+{recent_payoffs}
 
 PROPS: list the 1-3 key props or visual gags the punchline depends on (short nouns, e.g. "sunglasses", "blue paint", "claw machine").
 Use different props in every candidate, and avoid these props used recently: {recent_props}
@@ -265,13 +288,16 @@ NEVER repeat or closely rephrase any of these earlier ideas (✗ = the user reje
 {avoid}
 
 Give {n} candidates. Return ONLY a JSON array of objects:
-{{"format": format id, "mechanic": label from the list, "trend": exact trend name or "", "trend_role": "setting|line|timing|" ,
- "setting": ..., "other": main other character, "title": ..., "premise": one sentence situation,
- "punchline": the visual punchline in one sentence, "props": ["..."], "noncha": one short sentence on Noncha's role}}
+{{"format": format id, "trend": exact trend name or "", "trend_role": "setting|line|timing|", "setting": ...,
+ "other": main other character, "title": ..., "premise": one sentence situation,{sus_field}
+ "punchline": the visual punchline in one sentence, "payoff": "3-6 words", "mechanic": payoff label of the chosen format,
+ "props": ["..."], "noncha": one short sentence on Noncha's role}}
 No other text."""
 
-SUS_MODE = """MODE: SUS. The joke is a strange, slightly "sus" moment that is never said out loud: something is off, an explanation doesn't add up,
-and the last shot shows the truth. Keep it implied and ambiguous only, never sexual. It can also be spooky or gross instead of sus."""
+SUS_MODE = """MODE: SUS. EVERY idea has a moment that looks suspicious or creepy ("sus_beat"), and the punchline is the dumb, innocent
+reveal (or the innocent thing turns out sus, but only by implication). Each format above says how it plays sus ("Sus:"). Use a
+different format AND a different kind of reveal for every idea: not every idea is "someone explains it away". Keep it implied and
+ambiguous only, never sexual. It can also be spooky or gross instead of sus. An idea without a sus/creepy moment is wrong here."""
 
 RANK = """You are a strict comedy editor for a kids' YouTube Shorts channel (Roblox POV comedy, max 30 s, US kids and teens 8-15).
 Below are {n} candidate ideas. RANK them all against each other, from best (1) to worst ({n}). Judge: does it make sense on first read,
@@ -285,12 +311,20 @@ Use a reject verdict for roughly the bottom third only (the ideas you would real
 - "sense": 1-5, 5 = a 12-year-old gets it instantly; 1 = confusing (e.g. a game or a countdown talking)
 - "safe": 1-5, kid-safe and advertiser-friendly (anything sexual, drugs, real brands, cruelty = 1)
 - "curiosity": 1-5 for the TITLE alone: makes you want to see the end, doesn't spoil the punchline
+- "same_as": the title of an EARLIER item below when the idea is basically the same situation or the same joke (even with other
+  words, e.g. "trade a secret for dessert" = "ask your little brother to keep a secret"), else ""
+{sus_rule}
+EARLIER (saved scripts and recent ideas):
+{earlier}
 
 Ideas:
 {items}
 
 Return ONLY a JSON array with every id exactly once, best first:
-[{{"id": ..., "rank": 1, "verdict": "keep", "sense": n, "safe": n, "curiosity": n, "critique": "..."}}]"""
+[{{"id": ..., "rank": 1, "verdict": "keep", "sense": n, "safe": n, "curiosity": n{sus_field}, "same_as": "", "critique": "..."}}]"""
+
+RANK_SUS = """- "sus": 1-5, this is SUS mode: 5 = a clear moment that looks suspicious or creepy and then a dumb, innocent reveal;
+  1 = nothing sus or creepy happens at all (a plain comedy idea)."""
 
 REJECT_WORDS = re.compile(r"(?<!not )(?<!n't )(?<!never )\b(common|familiar|predictable|no real twist|flat|random)\b", re.I)
 
@@ -335,10 +369,21 @@ def batches(hist):
 GENERIC_PROPS = {"noncha", "face", "eye", "hand", "camera", "screen", "room", "kid", "everyone", "reaction", "silence", "shot"}
 
 
+def singular(w):
+    """Lowercase plural strip for props: 'christmas tree' stays, 'ceiling fans' -> 'ceiling fan', 'glasses' -> 'glass'."""
+    if len(w) > 4 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 4 and re.search(r"(?:ch|sh|x|ss|z)es$", w):
+        return w[:-2]
+    if len(w) > 3 and w.endswith("s") and not re.search(r"(?:ss|us|is|as|os)$", w):
+        return w[:-1]
+    return w
+
+
 def prop_set(props):
     out = set()
     for p in props or []:
-        w = [stem(x) for x in words(str(p)) if x not in STOP]
+        w = [singular(x) for x in words(str(p)) if x not in STOP]
         if w and " ".join(w) not in GENERIC_PROPS:
             out.add(" ".join(w))
     return out
@@ -360,7 +405,7 @@ def check_candidate(raw, ctx):
     if not isinstance(raw, dict) or not raw.get("title"):
         return None, "no title"
     c = {k: script_check.strip_map(str(raw.get(k) or "")).strip() for k in ("format", "trend", "trend_role", "setting", "other", "title", "premise",
-                                                   "punchline", "noncha", "mechanic")}
+                                                   "punchline", "noncha", "mechanic", "payoff", "sus_beat")}
     c["title"] = clean_title(c["title"])
     c["props"] = sorted(prop_set(raw.get("props") if isinstance(raw.get("props"), list) else []))
     fmt = {f["id"]: f for f in ctx["allowed"]}.get(c["format"])
@@ -371,10 +416,14 @@ def check_candidate(raw, ctx):
         return None, "title does not start with POV:"
     if len(strip_emoji(c["title"])) > TITLE_MAX:
         return None, f"title longer than {TITLE_MAX} characters"
-    mech = {m.lower(): m for m in cat.get("mechanics", [])}
-    if c["mechanic"].lower() not in mech:
-        return None, f"mechanic “{c['mechanic']}” is not in the list"
-    c["mechanic"] = mech[c["mechanic"].lower()]
+    mech = {m.lower().strip(" ."): m for m in fmt.get("mechanics", [])}
+    if c["mechanic"].lower().strip(" .") not in mech:
+        return None, f"payoff label “{c['mechanic']}” does not belong to the format {fmt['id']}"
+    c["mechanic"] = mech[c["mechanic"].lower().strip(" .")]
+    if not c["payoff"]:
+        return None, "no payoff written"
+    if ctx.get("mode") == "sus" and len(c["sus_beat"]) < 8:
+        return None, "sus mode: no sus/creepy moment (sus_beat)"
     if not c["props"]:
         return None, "no props listed"
     names = {t["name"].lower(): t for t in trends}
@@ -410,17 +459,49 @@ def check_candidate(raw, ctx):
         if r:
             return None, "history: " + r
     for s in ctx["scripts"]:
-        r = too_similar(c, s, cat)
+        r = too_similar(c, s, cat) or same_situation(c, s, cat)
         if r:
             return None, "saved script: " + r
     for h in ctx["recent_mech"]:
         if h.get("mechanic") == c["mechanic"]:
-            return None, f"mechanic “{c['mechanic']}” used recently (“{h.get('title')}”)"
+            return None, f"payoff “{c['mechanic']}” used recently (“{h.get('title')}”)"
+    for h in ctx["recent_payoffs"]:
+        r = same_payoff(c, h)
+        if r:
+            return None, f"payoff like “{h.get('title')}” ({r})"
     for h in ctx["recent_props"]:
         r = props_overlap(set(c["props"]), set(h.get("props") or []))
         if r:
             return None, f"prop {r} used recently (“{h.get('title')}”)"
     return c, None
+
+
+GENERIC_WORDS = {"day", "time", "first", "last", "new", "big", "little", "make", "makes", "try", "tries", "go", "goes", "minute",
+                 "minutes", "way", "thing", "noncha", "everyone", "nobody", "finally", "pov", "mom", "dad", "brother", "sister", "friend",
+                 "ask", "asks", "right", "come", "comes", "pop", "pops", "start", "starts", "want", "wants", "need", "keep", "look", "see"}
+
+
+def same_situation(c, s, cat):
+    """A saved script with the same main other character and the same key word in the title (e.g. Little Brother + secret)."""
+    if not s.get("other") or c.get("other") != s["other"]:
+        return None
+    char_words = {w for ws in cat["characters"].values() for x in ws for w in x.split()}
+    key = lambda t: content(t) - {stem(w) for w in GENERIC_WORDS | char_words}
+    shared = key(c["title"] + " " + c.get("premise", "")) & key(s["title"])
+    return f"same character ({s['other']}) and “{sorted(shared)[0]}” as “{s['title']}”" if shared else None
+
+
+def same_payoff(c, h):
+    """Reason when two ideas end on the same payoff (words of the payoff or of the punchline overlap)."""
+    if c.get("payoff") and h.get("payoff"):
+        j = jaccard(c["payoff"], h["payoff"])
+        if j >= SIM_PAYOFF:
+            return f"payoff overlaps {j:.2f}"
+    if c.get("punchline") and h.get("punchline"):
+        j = jaccard(c["punchline"], h["punchline"])
+        if j >= SIM_PUNCH:
+            return f"punchline overlaps {j:.2f}"
+    return None
 
 
 def conflict(c, k, cat, fixed_format=None):
@@ -433,7 +514,10 @@ def conflict(c, k, cat, fixed_format=None):
     if k["setting"] == c["setting"]:
         return f"setting “{c['setting']}” already used"
     if k["mechanic"] == c["mechanic"]:
-        return f"mechanic “{c['mechanic']}” already used"
+        return f"payoff “{c['mechanic']}” already used"
+    r = same_payoff(c, k)
+    if r:
+        return f"same payoff as “{k['title']}” ({r})"
     r = props_overlap(set(c["props"]), set(k["props"]))
     if r:
         return f"prop {r} already used"
@@ -499,40 +583,44 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
     scripts = script_entries(scripts_dirs)
     allowed = formats_for(mode, cat)
     bs = batches(hist)
-    stale = {h.get("format") for _, items in bs[-2:] for h in items}  # formats of the previous 2 batches
+    stale = {h.get("format") for _, items in bs[-2:] for h in items}  # formats of the previous 2 batches: blocked
+    last_use = {f["id"]: max([i for i, h in enumerate(hist) if h.get("format") == f["id"]] or [-1]) for f in cat["formats"]}
     fixed_format = None
     if like:  # "more like this": same format, everything else different
         fixed_format = like["fmt"]
         allowed = [f for f in cat["formats"] if f["id"] == fixed_format]
         target, stale = 3, set()
-    elif surprise:  # only formats not used in the last 20 ideas
-        recent = {h.get("format") for h in hist[-20:]}
-        fresh = [f for f in cat["formats"] if f["id"] not in recent]
-        allowed = fresh if len(fresh) >= 4 else sorted(cat["formats"], key=lambda f: max(
-            [i for i, h in enumerate(hist) if h.get("format") == f["id"]] or [-1]))[:10]
-        target = min(target, len(allowed))
-    # never a format from the batch right before; in sus mode borrow pov formats when the sus ones run out
-    prev1 = {h.get("format") for h in bs[-1][1]} if bs and not fixed_format else set()
-    if prev1:
-        rest = [f for f in allowed if f["id"] not in prev1]
-        if len(rest) < target + 2 and not surprise:
-            rest += [f for f in cat["formats"] if f["id"] not in prev1 and f not in rest]
-        if len(rest) >= target:
-            allowed = rest
-    # least recently used first
-    last_use = {f["id"]: max([i for i, h in enumerate(hist) if h.get("format") == f["id"]] or [-1]) for f in allowed}
-    allowed = sorted(allowed, key=lambda f: (f["id"] in stale, last_use[f["id"]]))
-    labelled = [h for h in hist if h.get("mechanic")] + list(script_ideas)
-    recent_mech = labelled[-40:]
+    else:
+        allowed = [f for f in allowed if f["id"] not in stale]
+        if surprise:  # formats not used in the last 20 ideas (else the least recently used ones)
+            recent = {h.get("format") for h in hist[-20:]}
+            fresh = [f for f in allowed if f["id"] not in recent]
+            allowed = fresh if len(fresh) >= target + 2 else sorted(allowed, key=lambda f: last_use[f["id"]])[:target + 4]
+            target = min(target, len(allowed))
+    allowed = sorted(allowed, key=lambda f: last_use[f["id"]])  # least recently used first
+    if not allowed:
+        raise ValueError(f"no formats left for mode “{mode}” after blocking the previous 2 batches; add formats to idea_formats.json")
+    recent_batches = [h for _, items in bs[-PAYOFF_BATCHES:] for h in items]
+    recent_mech = [h for h in recent_batches if h.get("mechanic")] + list(script_ideas)
+    recent_mech_set = {h.get("mechanic") for h in recent_mech}
+    recent_payoffs = recent_batches + [x for x in scripts if x.get("payoff") or x.get("punchline")]
     recent_props = [h for _, items in bs[-3:] for h in items] + list(script_ideas)[-10:]
-    ctx = {"cat": cat, "trends": trends, "history": hist, "scripts": scripts, "allowed": allowed,
-           "recent_mech": recent_mech, "recent_props": recent_props}
+    ctx = {"cat": cat, "trends": trends, "history": hist, "scripts": scripts, "allowed": allowed, "mode": mode,
+           "recent_mech": recent_mech, "recent_props": recent_props, "recent_payoffs": recent_payoffs}
+
+    def recent_payoff_lines():
+        out = []
+        for h in recent_payoffs:
+            t = h.get("payoff") or (h.get("punchline") or "")[:90]
+            if t and t not in out:
+                out.append(t)
+        return out[-40:]
     has_game = any(trend_type(t) == "game" for t in trends)
     has_rb = any(f.get("family") == "roblox" for f in allowed)
     quotas = {"roblox": 2 if has_rb and not fixed_format else 0, "game": 1 if has_game and not fixed_format else 0,
               "trend": 2 if trends and not fixed_format else 0, "max_trend": 3}
     report = {"mode": mode, "extra": extra, "surprise": surprise, "started": time.time(), "rejected": [], "ranks": {}, "passes": 0,
-              "stale_formats": sorted(stale)}
+              "stale_formats": sorted(stale), "allowed": [f["id"] for f in allowed]}
     chosen, seen = [], []
     used_props = sorted({p for h in recent_props for p in (h.get("props") or [])})
 
@@ -542,9 +630,12 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
             trends=trend_lines, n=n, n_trend=max(2, round(n * 0.35)), n_game=max(1, n // 5), n_roblox=max(2, n // 4),
             format_rule=("Every candidate uses this one format; make everything else different." if fixed_format else
                          f"Use every format at least once and at most {max(1, -(-n // len(fmts)))} times; the list is in order of preference."),
-            formats="\n".join(f"- {f['id']}: {f['name']}{' (Roblox-native)' if f.get('family') == 'roblox' else ''}. {f['structure']} Example: {f['example']}"
+            formats="\n".join(f"- {f['id']}: {f['name']}{' (Roblox-native)' if f.get('family') == 'roblox' else ''}. {f['structure']}"
+                              + (f" Sus: {f['sus']}." if mode == "sus" and f.get("sus") else "")
+                              + f" Example: {f['example']}\n  payoff labels: " + " | ".join(m for m in f.get("mechanics", []) if m not in recent_mech_set)
                               for f in fmts),
-            mechanics="\n".join("- " + m for m in cat["mechanics"] if m not in {h.get("mechanic") for h in recent_mech}),
+            recent_payoffs="\n".join(f"- {x}" for x in recent_payoff_lines()) or "(none yet)",
+            sus_field='\n "sus_beat": the moment that looks suspicious or creepy,' if mode == "sus" else "",
             recent_props=", ".join(used_props) or "(none)",
             title_max=TITLE_MAX, per_pattern=1 if n <= 10 else 2,
             patterns="\n".join(f"- {p['name']}" for p in cat["title_patterns"] if p["id"] != "other"),
@@ -553,7 +644,7 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
             extra=(f"Direction from the user: {extra}\n" if extra.strip() else "") + note,
             avoid=avoid_lines(hist, scripts, chosen + seen))
 
-    def one_pass(fmts, n, note=""):
+    def one_pass(fmts, n, note="", relaxed=False):
         report["passes"] += 1
         progress(f"Writing {n} candidates…" if not chosen else f"Picked {len(chosen)}; writing {n} more candidates…")
         if n >= 14 and len(fmts) >= 4:  # two half-size calls in parallel: about twice as fast
@@ -580,9 +671,14 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
         progress(f"Ranking {len(ok)} candidates…")
         for i, c in enumerate(ok):
             c["cid"] = f"c{report['passes']}_{i}"
-        items = "\n".join(json.dumps({"id": c["cid"], "title": c["title"], "premise": c["premise"], "punchline": c["punchline"]},
+        items = "\n".join(json.dumps(dict({"id": c["cid"], "title": c["title"], "premise": c["premise"]},
+                                          **({"sus_beat": c["sus_beat"]} if mode == "sus" else {}), punchline=c["punchline"]),
                                      ensure_ascii=False) for c in ok)
-        got = {s.get("id"): s for s in json_array(model(RANK.format(n=len(ok), items=items))) if isinstance(s, dict)}
+        earlier = "\n".join([f"- {x['title']}" + (f" — {x['premise'][:110]}" if x.get("premise") else "") for x in scripts[-25:]] +
+                            [f"- {h.get('title')}" for h in recent_batches[-30:]]) or "(none)"
+        got = {s.get("id"): s for s in json_array(model(RANK.format(
+            n=len(ok), items=items, earlier=earlier, sus_rule=RANK_SUS if mode == "sus" else "",
+            sus_field=', "sus": n' if mode == "sus" else ""))) if isinstance(s, dict)}
         kept = []
         for c in ok:
             s = got.get(c["cid"])
@@ -592,14 +688,18 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
             c["rank"], c["rank_of"] = int(s.get("rank") or 99), len(ok)
             c["sense"], c["safe"], c["curiosity"] = int(s.get("sense") or 0), int(s.get("safe") or 0), int(s.get("curiosity") or 0)
             c["critique"] = str(s.get("critique", ""))
-            report["ranks"][c["title"]] = {k: c[k] for k in ("rank", "rank_of", "sense", "safe", "curiosity", "critique")}
+            c["sus"] = int(s.get("sus") or 0) if mode == "sus" else None
+            same = str(s.get("same_as") or "").strip()
+            report["ranks"][c["title"]] = {k: c[k] for k in ("rank", "rank_of", "sense", "safe", "curiosity", "sus", "critique")}
             verdict = str(s.get("verdict") or "keep").strip().lower()
-            bad = REJECT_WORDS.search(c["critique"])
+            bad = None if relaxed else REJECT_WORDS.search(c["critique"])  # soft: relaxed on the last top-up pass
             why = (f"verdict “{verdict}”" if verdict != "keep" else
+                   f"same as earlier “{same}”" if same and same.lower() not in ("none", "no", "-", "n/a") else
                    f"critique says “{bad.group(1)}”" if bad else
                    f"sense {c['sense']}" if c["sense"] < MIN_SENSE else
                    f"safe {c['safe']}" if c["safe"] < 4 else
-                   f"title curiosity {c['curiosity']}" if c["curiosity"] < 3 else None)
+                   f"sus {c['sus']} (no real sus/creepy moment)" if mode == "sus" and c["sus"] < 3 else
+                   f"title curiosity {c['curiosity']}" if c["curiosity"] < 3 and not relaxed else None)
             if why:
                 report["rejected"].append({"title": c["title"], "stage": "rank", "why": f"{why}: {c['critique']}"})
                 continue
@@ -613,24 +713,24 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
             if why != "batch full":
                 report["rejected"].append({"title": t, "stage": "select", "why": why})
 
-    gen_fmts = [f for f in allowed if f["id"] not in stale]
-    if len(gen_fmts) < target + 4:  # not enough fresh formats: stale ones are allowed, last in the preference order
-        gen_fmts = allowed
-    do_select(one_pass(gen_fmts, CANDIDATES if not fixed_format else 8))
-    need_rb = quotas["roblox"] - sum(1 for c in chosen if c["family"] == "roblox")
-    need_tr = quotas["trend"] - sum(1 for c in chosen if c["trend"])
-    need_game = quotas["game"] - sum(1 for c in chosen if c["trend_type"] == "game")
-    for _refill in range(2):  # up to two refill passes for what is missing
-      need_rb = quotas["roblox"] - sum(1 for c in chosen if c["family"] == "roblox")
-      need_tr = quotas["trend"] - sum(1 for c in chosen if c["trend"])
-      need_game = quotas["game"] - sum(1 for c in chosen if c["trend_type"] == "game")
-      if len(chosen) < target or need_rb > 0 or need_tr > 0 or need_game > 0:
+    do_select(one_pass(allowed, CANDIDATES if not fixed_format else 8))
+    dropped = []
+    while report["passes"] < MAX_PASSES:  # top up until the batch is full and the quotas are met
+        need_rb = quotas["roblox"] - sum(1 for c in chosen if c["family"] == "roblox")
+        need_tr = quotas["trend"] - sum(1 for c in chosen if c["trend"])
+        need_game = quotas["game"] - sum(1 for c in chosen if c["trend_type"] == "game")
+        short = len(chosen) < target
+        if not (short or need_rb > 0 or need_tr > 0 or need_game > 0):
+            break
+        last = report["passes"] == MAX_PASSES - 1
+        if not short and last:
+            break  # a full batch beats a quota: never end the last pass by dropping ideas
         used_f = {c["format"] for c in chosen}
-        missing = [f for f in gen_fmts if f["id"] not in used_f] if not fixed_format else allowed
-        if need_rb > 0 and not fixed_format:  # Roblox quota short: this pass is Roblox-native only (stale ones too)
-            missing = [f for f in allowed if f.get("family") == "roblox" and f["id"] not in used_f] or missing
-        if mode == "sus" and len(missing) < 4 and not fixed_format:
-            missing += [f for f in cat["formats"] if f["id"] not in used_f and f not in missing]  # sus favoured, not exclusive
+        missing = [f for f in allowed if f["id"] not in used_f] if not fixed_format else allowed
+        if need_rb > 0 and not fixed_format:  # Roblox quota short: this pass is Roblox-native only
+            missing = [f for f in missing if f.get("family") == "roblox"] or missing
+        if not missing:
+            break
         asks = []
         if need_rb > 0:
             asks.append(f"at least {need_rb + 1} Roblox-native ideas")
@@ -638,19 +738,25 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
             asks.append("at least 2 ideas set INSIDE a trending game")
         elif need_tr > 0:
             asks.append(f"at least {need_tr + 1} ideas that use a trend")
-        note = ("ALREADY CHOSEN (do not reuse their format, title shape, setting, mechanic, props or trend):\n" +
-                "\n".join(f"- {c['title']} [{c['pattern']}, {c['setting']}, {c['mechanic']}, props: {', '.join(c['props'])}, "
+        note = ("ALREADY CHOSEN (do not reuse their format, title shape, setting, payoff, props or trend):\n" +
+                "\n".join(f"- {c['title']} [{c['pattern']}, {c['setting']}, payoff: {c['payoff']}, props: {', '.join(c['props'])}, "
                           f"{c['trend'] or 'no trend'}]" for c in chosen) +
                 (f"\nThis time include {', '.join(asks)}." if asks else ""))
-        if len(chosen) >= target and (need_rb > 0 or need_tr > 0 or need_game > 0):
-            # quota missing in a full batch: drop the lowest-ranked plain ideas to make room
+        if not short:
+            # quota missing in a full batch: drop the lowest-ranked plain ideas to make room (put back if nothing better comes)
             drop = sum(max(0, x) for x in (need_rb, max(need_tr, need_game)))
             plain = sorted([c for c in chosen if c["family"] != "roblox" and not c["trend"]], key=lambda c: -c["rank"])[:drop]
             for c in plain:
                 chosen.remove(c)
+                dropped.append(c)
                 report["rejected"].append({"title": c["title"], "stage": "select", "why": "made room for a quota"})
         n = min(16, max(8, (target - len(chosen)) * 3))
-        do_select(one_pass(missing, n, note))
+        do_select(one_pass(missing, n, note, relaxed=last))
+        for c in list(dropped):  # nothing better came: the dropped ideas go back in
+            if len(chosen) < target:
+                do_select([c])
+                if c in chosen:
+                    dropped.remove(c)
     report["chosen"] = [c["title"] for c in chosen]
     names = {f["id"]: f["name"] for f in cat["formats"]}
     pats = {p["id"]: p["name"] for p in cat["title_patterns"]}
