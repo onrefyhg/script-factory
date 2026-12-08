@@ -51,10 +51,11 @@ The rules every video must follow:
 
 {sound}
 
-Example of the layout and the humour (do not copy the story):
+The layout (everything in <> is a placeholder: fill in your own story, scene names and sounds):
 ---
 {example}
 ---
+{beats}
 
 {trend}The idea:
 {idea}
@@ -77,11 +78,11 @@ End the script with this block, one cue per line, t = seconds from the start of 
 {{"t": 0.0, "sfx": "sfx_whoosh_1", "vol": 0.8, "note": "camera bump"}}
 {{"t": 1.2, "sfx": "meme_vine_boom", "vol": 1.0, "note": "punchline"}}"""
 
-LAYOUT = """Use EXACTLY the layout of the example (same headings, same order):
+LAYOUT = """Use EXACTLY this layout (same headings, same order):
 - Short Overview has a "Cast:" block: one indented line per character, "Name: one-line look · voice: voice description".
   Noncha is always in it. Every character who speaks must be in the Cast.
 - The overview line " Video length: <n> seconds" is the ACTUAL length: exactly the end time of the last scene.
-- Every scene has " Time: <start>-<end>s" right under the heading. Scenes are back to back from 0.0s with no gaps or overlaps.
+- Every scene has " Time: <start>-<end>s" right under the heading, then " Beat: <beat id>" when a STRUCTURE is given. Scenes are back to back from 0.0s with no gaps or overlaps.
 - Every dialogue line names the speaker: " Dialogue (Noncha): “...”" or " Dialogue (Dad): “...”". A silent scene: " Dialogue: (none)".
   If two characters talk in one scene, write two Dialogue lines.
 - Timing: people speak about 2.5 words per second. Give every scene enough time for its words (plus any pause it describes).
@@ -146,25 +147,16 @@ Only keep terms that are advertiser-friendly for a channel watched by kids and t
 (for example "chud"), anything sexual or suggestive, drugs, vaping, self-harm, violence and real-person drama.
 Return ONLY a JSON array of max 15 objects {{"name": short name, "type": "game|meme|slang|event|moment"}}. No other text."""
 
-SUS_RULES = """FORMAT: SUS REVEAL (this overrides the length and scene count above).
-An innocent, relatable situation turns a little weird. The other character gives an innocent explanation that does not quite add up,
-and the last shot PROVES it does not add up. The joke is never said out loud: the viewer fills it in, rewatches and comments.
-Structure, 10-15 seconds, 6-7 scenes:
-1. Setup (0-2 s): something everyday and innocent (sleepover, gaming, couch, class, car ride...).
-2. Something is off (2-4 s): Noncha feels, hears or sees something strange. "Wait... what is that?"
-3. Innocent explanation (4-5 s): the other character, smile way too wide: "It's just the remote."
-4. Escalation (5-7 s): "Don't worry about it." Extreme close-up, lighting snaps to red, creepy pause.
-5. Doubt (7-8 s): Noncha half believes it: "The remote? ...okay."
-6. Visual reveal (8-10 s): a wide shot shows the explanation cannot be true (the remote is on the nightstand). Nobody explains it.
-7. Hard cut on Noncha's reaction, no answer, so the video loops back to the start.
-Copy the STRUCTURE, not the lines: write fresh dialogue for each new situation (not "Don't worry about it" every time).
-Style: close-ups with big expressions, a colour shift to red on the turning point, a silence before the reveal, the answer only in the picture.
+SUS_RULES = """MODE: SUS (shorter: 10-15 seconds, 5-7 scenes).
+Something looks suspicious or creepy for a moment, and the reveal is dumb and innocent (or the other way round). The joke is never
+said out loud: the viewer fills it in, rewatches and comments. Follow the STRUCTURE of the idea's format below, not a fixed recipe:
+every sus video should look and sound different (different shots, different sounds, a different kind of reveal).
 Keep it ambiguous: "sus" only by implication. Never say or show anything sexual; it must stay fine for kids and advertisers.
-The strangeness can also be spooky or gross instead: a sound under the blanket, "don't open that drawer", a smell that is "just the dog" with no dog."""
+The strangeness can also be spooky or gross instead of sus."""
 
 FORMATS = {
-    "pov": {"example": "example.md", "rules": ""},
-    "sus": {"example": "example_sus.md", "rules": SUS_RULES},
+    "pov": {"example": "layout_template.md", "rules": ""},
+    "sus": {"example": "layout_template.md", "rules": SUS_RULES},
 }
 
 
@@ -891,6 +883,7 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
     def draft():
         return claude(SCRIPT_PROMPT.format(rules=rules(), map_rule=script_check.MAP_RULE, cast=cast_for_script(),
                                            example=(APP / f["example"]).read_text(), format_rules=f["rules"], layout=LAYOUT,
+                                           beats=beat_outline(ctx.get("fmt")),
                                            sound=SOUND_RULES.format(library=sound_list_for_prompt()),
                                            idea=brief + (("Notes from the user:\n" if brief else "") + idea.strip() if idea.strip() else
                                                          ("" if brief else "(pick something funny around the trend)")),

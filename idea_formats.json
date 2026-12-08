@@ -8,7 +8,29 @@
     "sus"
    ],
    "structure": "Something is off, the other character explains it away a bit too calmly, the last shot proves the explanation can't be true.",
-   "example": "POV: sleeping at your homie's house gets weird 😭"
+   "example": "POV: sleeping at your homie's house gets weird 😭",
+   "beats": [
+    {
+     "id": "normal",
+     "say": "an everyday moment, Noncha relaxed"
+    },
+    {
+     "id": "odd_detail",
+     "say": "one small thing is off (a sound, a shape, a smell)"
+    },
+    {
+     "id": "explanation",
+     "say": "the other character explains it away, a little too fast"
+    },
+    {
+     "id": "doubt",
+     "say": "Noncha tests the explanation once; it almost holds"
+    },
+    {
+     "id": "punchline",
+     "say": "one shot proves the explanation is impossible; nobody says it"
+    }
+   ]
   },
   {
    "id": "nobody_believes",
@@ -18,7 +40,25 @@
     "pov"
    ],
    "structure": "Only Noncha notices something; everyone brushes him off; the last shot proves him right (or hilariously wrong).",
-   "example": "POV: you're the only one who sees the extra kid in the class photo 👀"
+   "example": "POV: you're the only one who sees the extra kid in the class photo 👀",
+   "beats": [
+    {
+     "id": "notice",
+     "say": "only Noncha sees the strange thing"
+    },
+    {
+     "id": "brushed_off",
+     "say": "he tells someone; they don't even look up"
+    },
+    {
+     "id": "proof_attempt",
+     "say": "he tries to show them; it hides or stops right then"
+    },
+    {
+     "id": "punchline",
+     "say": "the moment everyone turns away, it happens again, bigger, or it turns out Noncha caused it"
+    }
+   ]
   },
   {
    "id": "dont_open",
@@ -27,7 +67,25 @@
     "sus"
    ],
    "structure": "Someone forbids Noncha one tiny thing (a drawer, a door, a box); he opens it anyway; we only see his face and one reveal detail.",
-   "example": "POV: grandma says never open the second freezer 🥶"
+   "example": "POV: grandma says never open the second freezer 🥶",
+   "beats": [
+    {
+     "id": "rule",
+     "say": "someone forbids one small thing: \"don't open that\""
+    },
+    {
+     "id": "temptation",
+     "say": "Noncha alone with it; it makes a tiny noise or moves"
+    },
+    {
+     "id": "opens",
+     "say": "he opens it slowly, we only see his face"
+    },
+    {
+     "id": "punchline",
+     "say": "one reveal shot of what's inside (dumb, not scary); hard cut"
+    }
+   ]
   },
   {
    "id": "callback_loop",
@@ -37,7 +95,25 @@
     "pov"
    ],
    "structure": "The first shot comes back at the end with one detail changed, so the video loops into itself.",
-   "example": "POV: you finally fall asleep on the bus 🚌"
+   "example": "POV: you finally fall asleep on the bus 🚌",
+   "beats": [
+    {
+     "id": "opening_shot",
+     "say": "a memorable first shot and line"
+    },
+    {
+     "id": "detour",
+     "say": "what happens in between, quick"
+    },
+    {
+     "id": "almost_same",
+     "say": "the opening comes back, one detail different"
+    },
+    {
+     "id": "punchline",
+     "say": "the changed detail is the joke, and the last frame matches the first so it loops"
+    }
+   ]
   },
   {
    "id": "misheard",
@@ -47,7 +123,25 @@
     "pov"
    ],
    "structure": "Noncha mishears one word and acts on it with total confidence; the reveal shows what was actually said.",
-   "example": "POV: you said 'yes chef' to the wrong question 😐"
+   "example": "POV: you said 'yes chef' to the wrong question 😐",
+   "beats": [
+    {
+     "id": "instruction",
+     "say": "someone says one sentence, half drowned out"
+    },
+    {
+     "id": "hears",
+     "say": "Noncha's face: we hear the word he heard"
+    },
+    {
+     "id": "commits",
+     "say": "he acts on it with total confidence, step by step"
+    },
+    {
+     "id": "punchline",
+     "say": "the reveal of what was really said next to what he did"
+    }
+   ]
   },
   {
    "id": "narrator_problem",
@@ -57,7 +151,25 @@
     "pov"
    ],
    "structure": "Noncha complains about something weird; the last shot shows he is the weird one and never noticed.",
-   "example": "POV: you think everyone at the sleepover is acting strange 🤨"
+   "example": "POV: you think everyone at the sleepover is acting strange 🤨",
+   "beats": [
+    {
+     "id": "complaint",
+     "say": "Noncha complains to camera about someone weird"
+    },
+    {
+     "id": "evidence",
+     "say": "he lists one or two of their \"weird\" habits"
+    },
+    {
+     "id": "turn",
+     "say": "the camera pulls back a little"
+    },
+    {
+     "id": "punchline",
+     "say": "the wide shot shows Noncha doing something far weirder, and he has no idea"
+    }
+   ]
   },
   {
    "id": "time_skip",
@@ -67,7 +179,29 @@
     "pov"
    ],
    "structure": "A small, calm setup, then a card like '5 minutes later' shows only the damage; the viewer fills in what happened.",
-   "example": "POV: mom leaves you in charge for five minutes ⏰"
+   "example": "POV: mom leaves you in charge for five minutes ⏰",
+   "beats": [
+    {
+     "id": "calm_setup",
+     "say": "a calm, tiny setup with one risky detail"
+    },
+    {
+     "id": "promise",
+     "say": "\"I'll be careful\" or \"what could go wrong\""
+    },
+    {
+     "id": "card",
+     "say": "a title card: \"5 minutes later\""
+    },
+    {
+     "id": "aftermath",
+     "say": "only the damage, slow pan"
+    },
+    {
+     "id": "punchline",
+     "say": "one last detail in the aftermath that tops it"
+    }
+   ]
   },
   {
    "id": "escalation",
@@ -76,7 +210,29 @@
     "pov"
    ],
    "structure": "A tiny problem gets worse step by step, each step bigger and more visual, until it is absurd.",
-   "example": "POV: you only wanted ONE cookie before dinner 🍪"
+   "example": "POV: you only wanted ONE cookie before dinner 🍪",
+   "beats": [
+    {
+     "id": "tiny_problem",
+     "say": "a tiny problem"
+    },
+    {
+     "id": "fix_1",
+     "say": "the first fix makes it a bit worse"
+    },
+    {
+     "id": "fix_2",
+     "say": "the second fix makes it much worse"
+    },
+    {
+     "id": "absurd",
+     "say": "it becomes absurdly big"
+    },
+    {
+     "id": "punchline",
+     "say": "the final picture, one beat of silence"
+    }
+   ]
   },
   {
    "id": "role_reversal",
@@ -85,7 +241,25 @@
     "pov"
    ],
    "structure": "Two characters swap roles (kid acts like the parent, pet acts like the owner) and play it completely straight.",
-   "example": "POV: your dog grounds you 💀"
+   "example": "POV: your dog grounds you 💀",
+   "beats": [
+    {
+     "id": "swap_shown",
+     "say": "the swapped roles appear in the first shot (kid is the parent)"
+    },
+    {
+     "id": "played_straight",
+     "say": "the swap is played completely straight, with the usual lines"
+    },
+    {
+     "id": "push",
+     "say": "it goes one step further than expected"
+    },
+    {
+     "id": "punchline",
+     "say": "the original authority figure reacts, or gets treated the same way"
+    }
+   ]
   },
   {
    "id": "literal",
@@ -94,7 +268,25 @@
     "pov"
    ],
    "structure": "Someone gives a normal instruction and Noncha (or someone else) follows it far too literally.",
-   "example": "POV: the teacher says 'take a seat' 🪑"
+   "example": "POV: the teacher says 'take a seat' 🪑",
+   "beats": [
+    {
+     "id": "instruction",
+     "say": "someone gives a normal instruction"
+    },
+    {
+     "id": "literal_start",
+     "say": "Noncha starts doing it exactly as said"
+    },
+    {
+     "id": "literal_more",
+     "say": "it goes further, still technically correct"
+    },
+    {
+     "id": "punchline",
+     "say": "the giver sees the result; Noncha is proud"
+    }
+   ]
   },
   {
    "id": "expectation_reality",
@@ -103,7 +295,25 @@
     "pov"
    ],
    "structure": "First the dream version of a moment, then the real version, side by side or back to back.",
-   "example": "POV: the first snow day of the year ❄️"
+   "example": "POV: the first snow day of the year ❄️",
+   "beats": [
+    {
+     "id": "expectation",
+     "say": "the dream version: shiny, perfect, slow motion"
+    },
+    {
+     "id": "cut",
+     "say": "a hard cut, colours drop"
+    },
+    {
+     "id": "reality",
+     "say": "the real version, same framing"
+    },
+    {
+     "id": "punchline",
+     "say": "one detail in reality is worse than anyone guessed"
+    }
+   ]
   },
   {
    "id": "loophole",
@@ -112,7 +322,25 @@
     "pov"
    ],
    "structure": "Noncha follows a rule perfectly and still ruins everything.",
-   "example": "POV: dad says 'no screens at dinner' 📺"
+   "example": "POV: dad says 'no screens at dinner' 📺",
+   "beats": [
+    {
+     "id": "rule",
+     "say": "a clear rule is set"
+    },
+    {
+     "id": "loophole_found",
+     "say": "Noncha spots the loophole, smug face"
+    },
+    {
+     "id": "follows",
+     "say": "he follows the rule to the letter"
+    },
+    {
+     "id": "punchline",
+     "say": "everything is ruined and technically he did nothing wrong"
+    }
+   ]
   },
   {
    "id": "unexpected_expert",
@@ -121,7 +349,25 @@
     "pov"
    ],
    "structure": "The least likely person turns out to be a total pro at exactly the thing Noncha is failing at.",
-   "example": "POV: the lunch lady is secretly a pro gamer 🎮"
+   "example": "POV: the lunch lady is secretly a pro gamer 🎮",
+   "beats": [
+    {
+     "id": "struggle",
+     "say": "Noncha fails at something and blames everything"
+    },
+    {
+     "id": "unlikely",
+     "say": "the least likely person steps in"
+    },
+    {
+     "id": "pro_move",
+     "say": "they do it like a total pro, no effort"
+    },
+    {
+     "id": "punchline",
+     "say": "Noncha's face, or the expert's one tiny flex"
+    }
+   ]
   },
   {
    "id": "secret_out",
@@ -130,7 +376,25 @@
     "pov"
    ],
    "structure": "Someone promises to keep a secret; it leaks almost instantly; we see the consequences.",
-   "example": "POV: you ask your little brother to keep a secret 😭"
+   "example": "POV: you ask your little brother to keep a secret 😭",
+   "beats": [
+    {
+     "id": "secret",
+     "say": "Noncha tells someone something and asks them to keep quiet"
+    },
+    {
+     "id": "promise",
+     "say": "they swear on everything"
+    },
+    {
+     "id": "leak",
+     "say": "the very next shot: it leaks in the dumbest way"
+    },
+    {
+     "id": "punchline",
+     "say": "the consequence lands on Noncha"
+    }
+   ]
   },
   {
    "id": "overconfidence",
@@ -139,7 +403,25 @@
     "pov"
    ],
    "structure": "Noncha brags that he is great at something; instant karma in the very next shot.",
-   "example": "POV: you tell everyone you're the best at ice skating ⛸️"
+   "example": "POV: you tell everyone you're the best at ice skating ⛸️",
+   "beats": [
+    {
+     "id": "brag",
+     "say": "Noncha brags he is great at something"
+    },
+    {
+     "id": "setup",
+     "say": "he sets up to prove it, full confidence"
+    },
+    {
+     "id": "attempt",
+     "say": "the attempt starts well"
+    },
+    {
+     "id": "punchline",
+     "say": "instant karma in the very next shot"
+    }
+   ]
   },
   {
    "id": "copycat",
@@ -148,7 +430,25 @@
     "pov"
    ],
    "structure": "Someone copies everything Noncha does, and ends up doing it way better (or way worse).",
-   "example": "POV: your little cousin copies everything you do 😑"
+   "example": "POV: your little cousin copies everything you do 😑",
+   "beats": [
+    {
+     "id": "noncha_does",
+     "say": "Noncha does something"
+    },
+    {
+     "id": "copied",
+     "say": "someone copies it exactly"
+    },
+    {
+     "id": "copied_again",
+     "say": "he tries to shake them, they copy that too"
+    },
+    {
+     "id": "punchline",
+     "say": "the copy does it way better (or way worse) and gets the credit"
+    }
+   ]
   },
   {
    "id": "wrong_room",
@@ -158,7 +458,25 @@
     "pov"
    ],
    "structure": "Noncha walks into the wrong place or situation and, instead of leaving, commits to it completely.",
-   "example": "POV: you sit down at the wrong family's dinner table 🍝"
+   "example": "POV: you sit down at the wrong family's dinner table 🍝",
+   "beats": [
+    {
+     "id": "walks_in",
+     "say": "Noncha walks into the wrong place or situation"
+    },
+    {
+     "id": "realises",
+     "say": "he realises, everyone looks at him"
+    },
+    {
+     "id": "commits",
+     "say": "instead of leaving, he commits completely"
+    },
+    {
+     "id": "punchline",
+     "say": "he's now better at it than everyone, or it ends him"
+    }
+   ]
   },
   {
    "id": "sound_in_dark",
@@ -167,7 +485,29 @@
     "sus"
    ],
    "structure": "A strange sound or smell at night; every explanation gets less likely; the answer is only shown, never said.",
-   "example": "POV: it's 3am and the fridge is humming a song 🎵"
+   "example": "POV: it's 3am and the fridge is humming a song 🎵",
+   "beats": [
+    {
+     "id": "night",
+     "say": "night, lights off, quiet"
+    },
+    {
+     "id": "sound",
+     "say": "a strange sound or smell"
+    },
+    {
+     "id": "explanation_1",
+     "say": "the first explanation, believable"
+    },
+    {
+     "id": "explanation_2",
+     "say": "the next one is less likely"
+    },
+    {
+     "id": "punchline",
+     "say": "the answer is only shown, never said"
+    }
+   ]
   },
   {
    "id": "respawn",
@@ -178,7 +518,25 @@
     "pov"
    ],
    "structure": "Something goes fatally wrong, Noncha respawns, and the respawn itself makes it worse or funnier.",
-   "example": "POV: you respawn right back into the same lava 🌋"
+   "example": "POV: you respawn right back into the same lava 🌋",
+   "beats": [
+    {
+     "id": "goes_wrong",
+     "say": "something goes fatally wrong (in Roblox style)"
+    },
+    {
+     "id": "respawn",
+     "say": "Noncha respawns, relieved"
+    },
+    {
+     "id": "again",
+     "say": "the respawn puts him right back into it"
+    },
+    {
+     "id": "punchline",
+     "say": "the respawn itself is the joke"
+    }
+   ]
   },
   {
    "id": "lag",
@@ -189,7 +547,25 @@
     "pov"
    ],
    "structure": "The game lags or freezes at the worst possible moment and everything snaps into a ridiculous position.",
-   "example": "POV: the server lags during your big jump 🧊"
+   "example": "POV: the server lags during your big jump 🧊",
+   "beats": [
+    {
+     "id": "big_moment",
+     "say": "a big moment is about to happen"
+    },
+    {
+     "id": "freeze",
+     "say": "the game freezes, a loading circle"
+    },
+    {
+     "id": "snap",
+     "say": "everything snaps into a ridiculous position"
+    },
+    {
+     "id": "punchline",
+     "say": "the result of the lag is worse (or better) than the moment itself"
+    }
+   ]
   },
   {
    "id": "obby_fail",
@@ -200,7 +576,25 @@
     "pov"
    ],
    "structure": "An obby that looks easy; Noncha fails it in a way nobody saw coming.",
-   "example": "POV: the easiest obby stage in the world 🟥"
+   "example": "POV: the easiest obby stage in the world 🟥",
+   "beats": [
+    {
+     "id": "easy_obby",
+     "say": "an obby that looks easy"
+    },
+    {
+     "id": "confidence",
+     "say": "Noncha says it's easy"
+    },
+    {
+     "id": "progress",
+     "say": "he gets far, almost there"
+    },
+    {
+     "id": "punchline",
+     "say": "he fails in a way nobody saw coming"
+    }
+   ]
   },
   {
    "id": "admin_commands",
@@ -211,7 +605,25 @@
     "pov"
    ],
    "structure": "Someone gets admin and abuses commands (fly, size, freeze, teleport) in a petty way.",
-   "example": "POV: your little brother gets admin for one minute 👑"
+   "example": "POV: your little brother gets admin for one minute 👑",
+   "beats": [
+    {
+     "id": "gets_admin",
+     "say": "someone gets admin"
+    },
+    {
+     "id": "first_command",
+     "say": "one small petty command"
+    },
+    {
+     "id": "abuse",
+     "say": "the commands get pettier and bigger"
+    },
+    {
+     "id": "punchline",
+     "say": "the last command backfires or is the pettiest of all"
+    }
+   ]
   },
   {
    "id": "avatar_swap",
@@ -222,7 +634,25 @@
     "pov"
    ],
    "structure": "An outfit or avatar change causes chaos or reveals something.",
-   "example": "POV: you change your avatar right before the family photo 📸"
+   "example": "POV: you change your avatar right before the family photo 📸",
+   "beats": [
+    {
+     "id": "outfit",
+     "say": "an outfit or avatar change"
+    },
+    {
+     "id": "first_reaction",
+     "say": "the first reaction to the new look"
+    },
+    {
+     "id": "chaos",
+     "say": "the new look causes a problem"
+    },
+    {
+     "id": "punchline",
+     "say": "the look reveals something or swaps back at the worst moment"
+    }
+   ]
   },
   {
    "id": "server_empty",
@@ -233,7 +663,25 @@
     "pov"
    ],
    "structure": "Players leave the server one by one, and why they leave is the joke.",
-   "example": "POV: you tell one joke in the server 🦗"
+   "example": "POV: you tell one joke in the server 🦗",
+   "beats": [
+    {
+     "id": "full_server",
+     "say": "a busy server, Noncha is happy"
+    },
+    {
+     "id": "first_leaves",
+     "say": "one player leaves, with a reason we see"
+    },
+    {
+     "id": "more_leave",
+     "say": "more leave, each reason pettier"
+    },
+    {
+     "id": "punchline",
+     "say": "why the last one leaves is the joke"
+    }
+   ]
   },
   {
    "id": "badge_popup",
@@ -244,7 +692,25 @@
     "pov"
    ],
    "structure": "A badge or notification pops up and says the quiet part out loud.",
-   "example": "POV: the game gives you a badge for that 🏅"
+   "example": "POV: the game gives you a badge for that 🏅",
+   "beats": [
+    {
+     "id": "action",
+     "say": "Noncha does something he thinks is cool"
+    },
+    {
+     "id": "hiding",
+     "say": "he hides or plays it down"
+    },
+    {
+     "id": "badge",
+     "say": "a badge or notification pops up"
+    },
+    {
+     "id": "punchline",
+     "say": "it says the quiet part out loud"
+    }
+   ]
   },
   {
    "id": "build_tools",
@@ -255,7 +721,25 @@
     "pov"
    ],
    "structure": "Building or Studio tools go wrong: a part that won't anchor, wrong scale, unanchored house.",
-   "example": "POV: you forgot to anchor your house 🏠"
+   "example": "POV: you forgot to anchor your house 🏠",
+   "beats": [
+    {
+     "id": "plan",
+     "say": "Noncha plans a build"
+    },
+    {
+     "id": "building",
+     "say": "quick building montage"
+    },
+    {
+     "id": "proud",
+     "say": "he shows it off proudly"
+    },
+    {
+     "id": "punchline",
+     "say": "the build fails in a Roblox way (unanchored, wrong scale)"
+    }
+   ]
   },
   {
    "id": "trade_scam",
@@ -266,7 +750,25 @@
     "pov"
    ],
    "structure": "A trade that looks amazing turns out to be a trick, or Noncha out-tricks the scammer.",
-   "example": "POV: someone offers you their best pet for a stick 🦴"
+   "example": "POV: someone offers you their best pet for a stick 🦴",
+   "beats": [
+    {
+     "id": "offer",
+     "say": "a trade that looks amazing"
+    },
+    {
+     "id": "accepts",
+     "say": "Noncha accepts, excited"
+    },
+    {
+     "id": "catch",
+     "say": "the catch shows"
+    },
+    {
+     "id": "punchline",
+     "say": "the trick is revealed, or Noncha out-tricks them"
+    }
+   ]
   },
   {
    "id": "chat_filter",
@@ -277,7 +779,25 @@
     "pov"
    ],
    "structure": "The chat filter turns a normal message into #### at the worst moment, and everyone reads it wrong.",
-   "example": "POV: the chat filter eats your apology ####"
+   "example": "POV: the chat filter eats your apology ####",
+   "beats": [
+    {
+     "id": "normal_message",
+     "say": "Noncha types a normal message"
+    },
+    {
+     "id": "filtered",
+     "say": "the chat filter turns it into ####"
+    },
+    {
+     "id": "misread",
+     "say": "everyone reads it the worst way"
+    },
+    {
+     "id": "punchline",
+     "say": "the reaction to the #### message"
+    }
+   ]
   },
   {
    "id": "vip_door",
@@ -288,7 +808,25 @@
     "pov"
    ],
    "structure": "A VIP door or game-pass wall decides who gets in, with petty or absurd results.",
-   "example": "POV: your little brother has the VIP pass and you don't 🚪"
+   "example": "POV: your little brother has the VIP pass and you don't 🚪",
+   "beats": [
+    {
+     "id": "door",
+     "say": "a VIP door or game-pass wall"
+    },
+    {
+     "id": "try",
+     "say": "Noncha tries to get in"
+    },
+    {
+     "id": "decides",
+     "say": "the door decides who gets in"
+    },
+    {
+     "id": "punchline",
+     "say": "a petty or absurd result at the door"
+    }
+   ]
   },
   {
    "id": "emote",
@@ -299,7 +837,25 @@
     "pov"
    ],
    "structure": "An emote or dance plays at the worst possible moment and can't be stopped.",
-   "example": "POV: your victory dance starts during the funeral scene 💃"
+   "example": "POV: your victory dance starts during the funeral scene 💃",
+   "beats": [
+    {
+     "id": "serious_moment",
+     "say": "a serious or quiet moment"
+    },
+    {
+     "id": "emote_starts",
+     "say": "an emote starts by accident"
+    },
+    {
+     "id": "cant_stop",
+     "say": "Noncha can't stop it"
+    },
+    {
+     "id": "punchline",
+     "say": "the emote finishes at the worst possible time"
+    }
+   ]
   },
   {
    "id": "first_person",
@@ -310,7 +866,25 @@
     "pov"
    ],
    "structure": "The camera clips, zooms or flips to first person and shows something it shouldn't.",
-   "example": "POV: your camera clips through the wall during hide and seek 📷"
+   "example": "POV: your camera clips through the wall during hide and seek 📷",
+   "beats": [
+    {
+     "id": "normal_view",
+     "say": "a normal third-person moment"
+    },
+    {
+     "id": "camera_glitch",
+     "say": "the camera clips, zooms or flips to first person"
+    },
+    {
+     "id": "sees",
+     "say": "we see what the camera shouldn't show"
+    },
+    {
+     "id": "punchline",
+     "say": "the camera snaps back; everyone pretends nothing happened"
+    }
+   ]
   },
   {
    "id": "spawn_point",
@@ -321,7 +895,25 @@
     "pov"
    ],
    "structure": "Where people spawn (or keep spawning) is the joke.",
-   "example": "POV: you spawn inside the teacher's desk 🪑"
+   "example": "POV: you spawn inside the teacher's desk 🪑",
+   "beats": [
+    {
+     "id": "spawn",
+     "say": "players spawn in"
+    },
+    {
+     "id": "spot",
+     "say": "the spawn spot is a problem"
+    },
+    {
+     "id": "keeps_spawning",
+     "say": "more keep spawning there"
+    },
+    {
+     "id": "punchline",
+     "say": "where the next one spawns is the joke"
+    }
+   ]
   }
  ],
  "title_patterns": [

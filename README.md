@@ -2,7 +2,7 @@
 
 One page, three parts:
 - **Left: Ideas.** Brainstorm 8 POV ideas that mix this week's trends with relatable situations. Each idea is a title plus Noncha's role. Click one to put it in the idea box.
-- **Middle: Write.** Trends of this week (click one to use it), your idea, then **Write script**. You get one script in the house format (`example.md`): one title, one description, the setting and scenes with Camera, FOV, Character, Dialogue, Tone and Sound. You can edit the script on the page (it saves itself), or ask for a change.
+- **Middle: Write.** Trends of this week (click one to use it), your idea, then **Write script**. You get one script in the house format (`layout_template.md`, placeholders only, so no story gets copied): one title, one description, the setting and scenes with Time, Beat, Camera, FOV, Character, Dialogue, Tone and Sound. The scene structure comes from the idea's format (its `beats` in `idea_formats.json`). You can edit the script on the page (it saves itself), or ask for a change.
 - **Right: Rules.** The rules every video must follow, such as the 30-second maximum. Edit them and click **Save rules**; **reset** goes back to `rules.default.md`.
 
 Start: double-click `start.command` (or `python3 server.py`) → http://127.0.0.1:7790
@@ -21,7 +21,7 @@ Data lives in `data/` (not in git): `scripts/*.md`, `trends.json`, `ideas.json`,
 - **Render SFX track** writes `data/renders/<script>_sfx_track.wav` (48 kHz, exactly as long as the video) to put under the video in your editor.
 
 ## Formats
-Above the idea box, choose **Sus reveal** (the default: 10-15 s, an innocent explanation and a visual reveal that disproves it; example in `example_sus.md`) or **Normal POV** (`example.md`). The brainstorm follows the chosen format.
+Above the idea box, choose **Sus reveal** (the default: 10-15 s, something looks sus or creepy and the reveal is dumb; every sus idea uses its own format and payoff) or **Normal POV** (the comedy formats). `example.md` / `example_sus.md` are kept for reference but no longer sent to the writer. The brainstorm follows the chosen format.
 
 ## Brainstorm, cast and tools (Dec 2026)
 - Brainstorm: `brainstorm.py` writes ~20 candidates, ranks them (forced ranking + verdicts) and selects 8 in code: unique format / title shape / setting / mechanic / props, 2-3 trend ideas (≥1 trending game as the setting), ≥2 Roblox-native, no format from the previous batch. Edit formats, mechanics, title shapes and settings in `idea_formats.json`. Check the last 3 batches with `python3 verify_ideas.py 3`.
