@@ -7,7 +7,8 @@ import re
 import unicodedata
 
 WORDS_PER_SEC = 2.5
-MAX_SECONDS = 30
+RULES_VERSION = 2  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
+MAX_SECONDS = 22  # hard maximum; aim for 10-18 s
 MIN_SCENES, MAX_SCENES = 4, 8
 HASHTAGS = "#roblox #robloxanimation"
 TOL = 0.05  # seconds of slack for float timings
@@ -283,7 +284,7 @@ CHECKS = [
     # id, group, name, kind
     ("title", "Format & rules", "Title: “POV:”, one emoji + hashtags, ≤ 100 chars", "code"),
     ("description", "Format & rules", "Description: no “POV:”, one emoji + hashtags", "code"),
-    ("length", "Format & rules", "Total length ≤ 30 s", "code"),
+    ("length", "Format & rules", "Total length ≤ 22 s (aim 10-18 s)", "code"),
     ("contiguous", "Format & rules", "Scenes back to back (no gaps or overlaps)", "code"),
     ("scene_count", "Format & rules", "4 to 8 scenes", "code"),
     ("hook", "Format & rules", "Scene 1 starts at 0.0 s with dialogue + sound + movement", "code"),
@@ -318,6 +319,23 @@ GENERIC_SCENES = {"setup", "the setup", "intro", "hook", "the hook", "punchline"
                   "ending", "the end", "reaction", "the reaction", "aftermath"}
 BIG_TAGS = {"punchline", "shock", "fail", "win", "hit_big", "crash", "thunder"}
 BEAT = re.compile(r"^\s*Beat:\s*(.+)$", re.M)
+
+
+def dialogue_lines(text):
+    """[(scene n, speaker, line)] in order, stage directions in brackets removed."""
+    out = []
+    for s in scenes(text):
+        for d in DIALOGUE.finditer(s["body"]):
+            line = d.group(2).strip()
+            if line and not line.lower().startswith("(none"):
+                out.append((s["n"], (d.group(1) or "").strip(), re.sub(r"\([^)]*\)", " ", line).strip()))
+    return out
+
+
+def catchphrase_uses(text, phrases):
+    """How often any cast catchphrase is spoken (punctuation and case ignored)."""
+    said = " | ".join(norm(l) for _, _, l in dialogue_lines(text))
+    return sum(len(re.findall(rf"(?<![a-z0-9]){re.escape(norm(p))}(?![a-z0-9])", said)) for p in phrases if norm(p))
 
 
 def flagged(s):

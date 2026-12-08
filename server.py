@@ -44,6 +44,7 @@ Noncha is a boy (he/him).
 The rules every video must follow:
 {rules}
 {map_rule}
+{writing}
 {format_rules}
 {layout}
 
@@ -62,6 +63,17 @@ The layout (everything in <> is a placeholder: fill in your own story, scene nam
 {loop}
 {extras}"""
 
+WRITING_RULES = """WRITING RULES (they win over anything above that says otherwise, e.g. a longer maximum length):
+- LENGTH: aim for 10-18 seconds. Hard maximum: 22 seconds. Cut setup, never the payoff.
+- The joke must NOT be guessable before the last 30% of the video: the first half only builds the wrong picture.
+- At most 5 dialogue lines before the reveal/punchline. Every line pushes the misunderstanding or the reveal: no random lines,
+  no side jokes, no small talk ("I'm just here for the ham" is a random line).
+- AFTER the punchline: at most ONE short line, and it never explains what happened ("You took the machine." explains: cut it).
+  In sus mode that one line is the re-sus ending.
+- TITLE: never gives away the mechanic or the reveal. A sus title quotes the sus line WITHOUT the answer, e.g.
+  "POV: Mom says 'he has to go tonight' 👂", never "POV: Mom deflates the reindeer".
+- {catchphrase}"""
+
 EXTRAS_RULES = """AFTER the script, write one line with exactly ===EXTRAS=== and then ONE JSON object (no other text after it):
 {"hooks": [3 alternative openings, each different from your Scene 1: {"speaker": cast name, "line": "max 6 words", "shot": "camera + action of the first shot"}],
  "titles": [3 title options in different styles (a question, a bold claim, a situation): {"style": "...", "title": "POV: ... <one emoji> #roblox #robloxanimation"}]}"""
@@ -71,7 +83,7 @@ that Scene 1 starts with, so the video loops without a visible cut. Describe tha
 
 SOUND_RULES = """SOUND: sound effects make these videos fun for kids. You may ONLY use these sound ids (id [tags] length):
 {library}
-Guideline: a 30-second short gets 6-12 sound cues; shorter videos proportionally fewer. Use at most 2-3 "meme_" sounds and save them
+Guideline: a 15-second short gets 5-9 sound cues. Use at most 2-3 "meme_" sounds and save them
 for punchlines and big reactions. Use whoosh/pop/swish/ui sounds ("sfx_" ids) for transitions, camera moves and text.
 End the script with this block, one cue per line, t = seconds from the start of the video, vol 0.0-1.0:
 🔊 Audio track
@@ -99,12 +111,13 @@ A quality scan found these problems (repair round {round} of {rounds}):
 Fix ONLY these problems. Do not rewrite scenes, lines, names or sounds that are not mentioned. Keep the exact layout: the same
 headings, the Time / Camera / FOV / Character / Dialogue / Tone / Beat / Sound lines, the Cast block and the 🔊 Audio track.
 How to fix the usual ones:
-- dialogue does not fit: cut words, or give the scene more time and shift the later scenes AND their audio cues (max 30 s total).
+- dialogue does not fit: cut words, or give the scene more time and shift the later scenes AND their audio cues (max 22 s total).
 - audio track: every sound on a scene's Sound line needs a cue inside that scene's time; every cue's sound must be on the
   Sound line of the scene it plays in. Only use sound ids from the list below.
 - cast: copy the look and voice of a recurring character EXACTLY from the cast bible below.
 - "Video length:" is the end time of the last scene.
 {map_rule}
+{writing}
 
 {context}
 Output only the full fixed script, nothing before or after it."""
@@ -134,6 +147,7 @@ CHANGE_PROMPT = """Here is a script for the Noncha channel:
 The rules every video must follow:
 {rules}
 {map_rule}
+{writing}
 
 {sound}
 
@@ -757,7 +771,7 @@ def gated(draft, ctx, label="Writing"):
         publish([dict(r, status="repairing") if r["status"] == "fail" else r for r in rows], rnd + 1, "repairing")
         fails = "\n".join(f"- {names[r['id']]}: {r['detail']}" for r in bad)
         text = claude(REPAIR_PROMPT.format(script=text, failures=fails, round=rnd + 1, rounds=REPAIR_ROUNDS,
-                                           map_rule=script_check.MAP_RULE, context=repair_context(ctx)))
+                                           map_rule=script_check.MAP_RULE, writing=writing_rules(ctx), context=repair_context(ctx)))
         text = split_extras(text)[0]
     publish(rows, REPAIR_ROUNDS, "failed")
     rec.update(rows=rows, summary=script_check.summary(rows), info=info, hash=text_hash(text))
@@ -771,6 +785,7 @@ def text_hash(text):
 
 def save_scan(sid, rec):
     SCANS.mkdir(exist_ok=True)
+    rec["rules_version"] = script_check.RULES_VERSION
     (SCANS / f"{sid}.json").write_text(json.dumps(rec, ensure_ascii=False, indent=1))
 
 
@@ -809,6 +824,8 @@ def badge(sid, text):
     """The list badge: from the stored scan when it is about this exact text, else the code checks only."""
     rec = load_scan(sid)
     if rec and rec.get("hash") == text_hash(text) and rec.get("summary"):
+        if rec.get("rules_version") != script_check.RULES_VERSION:  # the checks changed since: code rows again, model rows kept
+            rec = scan_script(sid, text)
         return dict(rec["summary"], edited=bool(rec.get("edited")))
     meta = read_json(META, {}).get(sid, {})
     rows = script_check.scan(text, {"library": sounds(), "bible": bible(), "loop": bool(meta.get("loop")), "mode": meta.get("mode") or "pov",
@@ -838,10 +855,27 @@ def cast_for_brainstorm():
     return "\n".join(f"- {c['name']}: {c.get('personality', '')}" for c in cast_members()) or "- Noncha"
 
 
+def catchphrase_rule(sid=None):
+    """Catchphrases are optional: max once in a script, and in at most 1 of every 3 scripts (not when one of the last 2 had one)."""
+    phrases = [c["catchphrase"] for c in cast_members() if c.get("catchphrase")]
+    last = [(f.stem, f.read_text()) for f in sorted(SCRIPTS.glob("*.md"), reverse=True) if f.stem != sid][:2]
+    used = [i for i, t in last if script_check.catchphrase_uses(t, phrases)]
+    if not phrases:
+        return "CATCHPHRASES: none."
+    if used:
+        return (f"CATCHPHRASES: NOT allowed in this script (one of the last 2 scripts already used one). Do not write "
+                + ", ".join(phrases) + ".")
+    return ("CATCHPHRASES: optional, at most ONCE in the whole script and only when it really lands. Most scripts have none. "
+            "The cast's catchphrases: " + ", ".join(phrases) + ".")
+
+
+def writing_rules(ctx=None, sid=None):
+    return WRITING_RULES.format(catchphrase=catchphrase_rule(sid))
+
+
 def cast_for_script():
     rows = [f" {c['name']}: {c.get('look', '')} · voice: {c.get('voice', '')}" +
-            (f"   (personality: {c['personality']}" + (f"; catchphrase {c['catchphrase']}" if c.get("catchphrase") else "") + ")"
-             if c.get("personality") else "") for c in cast_members()]
+            (f"   (personality: {c['personality']})" if c.get("personality") else "") for c in cast_members()]
     return ("RECURRING CAST: when one of these characters is in the video, copy their look and voice EXACTLY into the Cast block "
             "(the part in brackets is only for you, do not copy it). Only invent a new character when the idea needs one, and mark it "
             "with \"(new)\" after the name in the Cast block, e.g. \" Lunch Lady (new): ...\". Dialogue lines use the name without \"(new)\".\n"
@@ -915,7 +949,7 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
     brief = idea_brief(it, ctx["mode"])
 
     def draft():
-        return claude(SCRIPT_PROMPT.format(rules=rules(), map_rule=script_check.MAP_RULE, cast=cast_for_script(),
+        return claude(SCRIPT_PROMPT.format(rules=rules(), map_rule=script_check.MAP_RULE, cast=cast_for_script(), writing=writing_rules(ctx),
                                            example=(APP / fmt(ctx["mode"])["example"]).read_text(), format_rules=fmt(ctx["mode"])["rules"], layout=LAYOUT,
                                            beats=beat_outline(ctx.get("fmt")),
                                            sound=SOUND_RULES.format(library=sound_list_for_prompt()),
@@ -952,7 +986,7 @@ def change(sid, instruction):
     def draft():
         return claude(CHANGE_PROMPT.format(script=(SCRIPTS / f"{sid}.md").read_text(), rules=rules(),
                                            sound=SOUND_RULES.format(library=sound_list_for_prompt()), change=instruction,
-                                           layout=LAYOUT, map_rule=script_check.MAP_RULE))
+                                           layout=LAYOUT, map_rule=script_check.MAP_RULE, writing=writing_rules(ctx, sid)))
     text, _, rec = gated(draft, ctx, "Changing")
     if text is None:  # still red: the old version stays
         return {"saved": False, "sid": sid, "scan": {k: rec[k] for k in ("rounds", "rows", "summary")}}
