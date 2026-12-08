@@ -125,20 +125,48 @@
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const post = (url, body, method = "POST") => fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+// every request goes through req(): throws with the server's error text when the response is not ok
+async function req(url, opts) {
+  const r = await fetch(url, opts);
+  if (!r.ok) {
+    let msg = await r.text();
+    try { msg = JSON.parse(msg).error || msg; } catch (e) {}
+    throw new Error(msg || `${r.status} ${r.statusText}`);
+  }
+  return r;
+}
+const getJSON = async (url) => (await req(url)).json();
+const getText = async (url) => (await req(url)).text();
+const post = (url, body, method = "POST") => req(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+const postJSON = async (url, body, method) => (await post(url, body, method)).json();
 let trend = "", cur = null, saveT = null, format = localStorage.getItem("sf-format") || "sus";
 function renderFormat() { document.querySelectorAll("#formats .trend").forEach((b) => b.classList.toggle("on", b.dataset.f === format)); $("#brainstorm").textContent = format === "sus" ? "Brainstorm sus ideas" : "Brainstorm ideas"; }
 document.querySelector("#formats").onclick = (e) => { const b = e.target.closest(".trend"); if (!b) return; format = b.dataset.f; localStorage.setItem("sf-format", format); renderFormat(); };
 
-async function wait(job) {
-  let j; do { await new Promise((r) => setTimeout(r, 1500)); j = await (await fetch(`/api/jobs/${job}`)).json(); } while (j.state === "running");
+const MAX_WAIT = 3 * 60 * 1000;
+async function wait(job, ctl = {}) {
+  const t0 = Date.now(); let j;
+  do {
+    await new Promise((r) => setTimeout(r, 1500));
+    if (ctl.cancelled) throw new Error("Cancelled");
+    if (Date.now() - t0 > MAX_WAIT) throw new Error("Timed out");
+    j = await getJSON(`/api/jobs/${job}`);
+  } while (j.state === "running");
   if (j.state === "error") throw new Error(j.error);
   return j;
+}
+// a "cancel" link after a status element; returns the control object wait() checks
+function cancellable(statusEl, onCancel) {
+  const ctl = { cancelled: false };
+  const a = document.createElement("button"); a.className = "link cancel"; a.textContent = "cancel"; a.style.marginLeft = "8px";
+  a.onclick = () => { ctl.cancelled = true; a.remove(); if (onCancel) onCancel(); };
+  statusEl.after(a); ctl.done = () => a.remove();
+  return ctl;
 }
 
 // trends
 async function loadTrends() {
-  const t = await (await fetch("/api/trends")).json();
+  let t; try { t = await getJSON("/api/trends"); } catch (e) { $("#trendDate").textContent = "couldn't load trends"; return; }
   $("#trends").innerHTML = t.items.map((x) => `<button class="trend ${x.name === trend ? "on" : ""}">${esc(x.name)}</button>`).join("");
   if (t.job) {
     $("#trendDate").textContent = "searching the web…"; $("#refresh").disabled = true;
@@ -148,17 +176,17 @@ async function loadTrends() {
   $("#refresh").disabled = false;
   $("#trendDate").textContent = t.updated ? `updated ${t.updated}` : "no trends yet";
 }
-$("#refresh").onclick = async () => { await post("/api/trends"); loadTrends(); };
+$("#refresh").onclick = async () => { try { await post("/api/trends"); } catch (e) { $("#trendDate").textContent = e.message; } loadTrends(); };
 $("#trends").onclick = (e) => {
   const b = e.target.closest(".trend"); if (!b) return;
   const on = !b.classList.contains("on");
-  document.querySelectorAll(".trend").forEach((x) => x.classList.remove("on"));
+  document.querySelectorAll("#trends .trend").forEach((x) => x.classList.remove("on"));
   b.classList.toggle("on", on); trend = on ? b.textContent : "";
 };
 
 // ideas
 async function loadIdeas() {
-  const l = await (await fetch("/api/ideas")).json();
+  let l; try { l = await getJSON("/api/ideas"); } catch (e) { $("#ideaStatus").textContent = "Couldn't load ideas: " + e.message; return; }
   $("#ideas").innerHTML = l.map((x, i) => `<div class="idea" data-i="${i}"><b>${esc(x.title)}</b><span>${esc(x.noncha)}</span></div>`).join("")
     || `<p class="hint">Click Brainstorm to get ideas that mix this week's trends with POV situations.</p>`;
   $("#ideas").onclick = (e) => {
@@ -170,37 +198,53 @@ async function loadIdeas() {
 $("#brainstorm").onclick = async () => {
   $("#brainstorm").disabled = true; const t0 = Date.now();
   const tick = setInterval(() => $("#ideaStatus").textContent = `Thinking… ${Math.round((Date.now() - t0) / 1000)}s`, 500);
-  try { const { job } = await (await post("/api/ideas", { extra: $("#direction").value, format })).json(); await wait(job); await loadIdeas(); $("#ideaStatus").textContent = ""; }
-  catch (e) { $("#ideaStatus").textContent = "Something went wrong: " + e.message; }
-  clearInterval(tick); $("#brainstorm").disabled = false;
+  const ctl = cancellable($("#ideaStatus"), () => { clearInterval(tick); $("#ideaStatus").textContent = ""; $("#brainstorm").disabled = false; });
+  try { const { job } = await postJSON("/api/ideas", { extra: $("#direction").value, format }); await wait(job, ctl); await loadIdeas(); $("#ideaStatus").textContent = ""; }
+  catch (e) { if (!ctl.cancelled) $("#ideaStatus").textContent = "Something went wrong: " + e.message; }
+  ctl.done(); clearInterval(tick); $("#brainstorm").disabled = false;
 };
 
 // rules
-async function loadRules() { $("#rules").value = await (await fetch("/api/rules")).text(); }
-$("#saveRules").onclick = async () => { $("#rules").value = await (await post("/api/rules", { text: $("#rules").value }, "PUT")).text(); $("#rulesStatus").textContent = "Saved"; setTimeout(() => $("#rulesStatus").textContent = "", 1500); };
-$("#resetRules").onclick = async () => { if (!confirm("Go back to the default rules?")) return; $("#rules").value = await (await post("/api/rules", { text: "" }, "PUT")).text(); };
+async function loadRules() { try { $("#rules").value = await getText("/api/rules"); } catch (e) { $("#rulesStatus").textContent = "Couldn't load rules: " + e.message; } }
+$("#saveRules").onclick = async () => {
+  try { $("#rules").value = await (await post("/api/rules", { text: $("#rules").value }, "PUT")).text(); $("#rulesStatus").textContent = "Saved"; setTimeout(() => $("#rulesStatus").textContent = "", 1500); }
+  catch (e) { $("#rulesStatus").textContent = "Save failed: " + e.message; }
+};
+$("#resetRules").onclick = async () => {
+  if (!confirm("Go back to the default rules?")) return;
+  try { $("#rules").value = await (await post("/api/rules", { text: "" }, "PUT")).text(); } catch (e) { $("#rulesStatus").textContent = "Reset failed: " + e.message; }
+};
 
 // scripts
 async function loadList() {
-  const l = await (await fetch("/api/scripts")).json();
+  let l; try { l = await getJSON("/api/scripts"); } catch (e) { $("#list").textContent = "Couldn't load scripts: " + e.message; return; }
   $("#list").innerHTML = l.map((s) => `<div class="item" data-id="${s.id}"><span class="t">${esc(s.title)}</span><span><span class="d">${s.id.slice(6, 8)}/${s.id.slice(4, 6)} ${s.id.slice(9, 11)}:${s.id.slice(11, 13)}</span> <button class="x" data-del="${s.id}" title="Delete">✕</button></span></div>`).join("")
     || `<span style="color:var(--muted);font-size:14px">Nothing yet.</span>`;
 }
 $("#list").onclick = async (e) => {
   const d = e.target.dataset.del;
-  if (d) { if (confirm("Delete this script?")) { await fetch(`/api/scripts/${d}`, { method: "DELETE" }); if (cur === d) { cur = null; $("#out").style.display = "none"; } loadList(); } return; }
-  const it = e.target.closest(".item"); if (it) open(it.dataset.id);
+  if (d) {
+    if (!confirm("Delete this script?")) return;
+    try { await req(`/api/scripts/${d}`, { method: "DELETE" }); if (cur === d) { cur = null; $("#out").style.display = "none"; } } catch (err) { $("#status").textContent = "Delete failed: " + err.message; }
+    return loadList();
+  }
+  const it = e.target.closest(".item"); if (it) openScript(it.dataset.id);
 };
-async function open(id) {
-  cur = id; $("#script").value = await (await fetch(`/api/scripts/${id}`)).text();
+async function openScript(id) {
+  try { $("#script").value = await getText(`/api/scripts/${id}`); } catch (e) { $("#status").textContent = "Couldn't open the script: " + e.message; return; }
+  cur = id;
   $("#out").style.display = "block"; $("#saved").textContent = ""; $("#warn").textContent = ""; $("#renderStatus").textContent = ""; $("#out").scrollIntoView({ behavior: "smooth" });
 }
 async function run(url, body, label) {
   $("#go").disabled = $("#redo").disabled = true;
   const t0 = Date.now(); const tick = setInterval(() => $("#status").textContent = `${label}… ${Math.round((Date.now() - t0) / 1000)}s`, 500);
-  try { const { job } = await (await post(url, body)).json(); const j = await wait(job); await open(j.id.sid); loadList(); $("#status").textContent = ""; $("#warn").textContent = (j.id.warnings || []).length ? "Sound fixes: " + j.id.warnings.join("\n") : ""; }
-  catch (e) { $("#status").textContent = "Something went wrong: " + e.message; }
-  clearInterval(tick); $("#go").disabled = $("#redo").disabled = false;
+  const ctl = cancellable($("#status"), () => { clearInterval(tick); $("#status").textContent = "Cancelled (the script may still appear in Saved scripts)."; $("#go").disabled = $("#redo").disabled = false; });
+  try {
+    const { job } = await postJSON(url, body); const j = await wait(job, ctl);
+    await openScript(j.id.sid); loadList(); $("#status").textContent = "";
+    $("#warn").textContent = (j.id.warnings || []).length ? "Check: " + j.id.warnings.join("\n") : "";
+  } catch (e) { if (!ctl.cancelled) $("#status").textContent = "Something went wrong: " + e.message; }
+  ctl.done(); clearInterval(tick); $("#go").disabled = $("#redo").disabled = false;
 }
 $("#go").onclick = () => {
   if (!$("#idea").value.trim() && !trend) return ($("#status").textContent = "Write an idea or pick a trend.");
@@ -209,7 +253,11 @@ $("#go").onclick = () => {
 $("#redo").onclick = () => { if (cur && $("#change").value.trim()) run(`/api/scripts/${cur}/change`, { change: $("#change").value }, "Changing"); };
 $("#script").oninput = () => {
   clearTimeout(saveT); $("#saved").textContent = "";
-  saveT = setTimeout(async () => { await post(`/api/scripts/${cur}`, { text: $("#script").value }, "PUT"); $("#saved").textContent = "· saved"; loadList(); }, 700);
+  saveT = setTimeout(async () => {
+    saveT = null;
+    try { await post(`/api/scripts/${cur}`, { text: $("#script").value }, "PUT"); $("#saved").textContent = "· saved"; loadList(); }
+    catch (e) { $("#saved").textContent = "· save failed"; $("#saved").title = e.message; }
+  }, 700);
 };
 $("#copy").onclick = async () => { await navigator.clipboard.writeText($("#script").value); $("#copy").textContent = "Copied"; setTimeout(() => $("#copy").textContent = "Copy", 1200); };
 
@@ -217,8 +265,8 @@ $("#copy").onclick = async () => { await navigator.clipboard.writeText($("#scrip
 $("#render").onclick = async () => {
   if (!cur) return; $("#render").disabled = true; $("#renderStatus").textContent = "Rendering…";
   try {
-    if (saveT) { clearTimeout(saveT); await post(`/api/scripts/${cur}`, { text: $("#script").value }, "PUT"); }
-    const { job } = await (await post(`/api/scripts/${cur}/render`)).json(); await wait(job);
+    if (saveT) { clearTimeout(saveT); saveT = null; await post(`/api/scripts/${cur}`, { text: $("#script").value }, "PUT"); }
+    const { job } = await postJSON(`/api/scripts/${cur}/render`); await wait(job);
     $("#renderStatus").innerHTML = `<a href="/api/scripts/${cur}/track" style="color:var(--blue)">Download sfx_track.wav</a>`;
   } catch (e) { $("#renderStatus").textContent = "Render failed: " + e.message; }
   $("#render").disabled = false;
@@ -235,7 +283,10 @@ document.querySelector(".nav").onclick = (e) => {
 
 // SFX library
 let sfx = [], sfxTag = "", audio = new Audio(), playing = null;
-async function loadSfx() { const r = await (await fetch("/api/sfx")).json(); sfx = r.sounds; renderSfxTags(r.tags); renderSfx(); }
+async function loadSfx() {
+  try { const r = await getJSON("/api/sfx"); sfx = r.sounds; renderSfxTags(r.tags); renderSfx(); }
+  catch (e) { $("#sfxStatus").textContent = "Couldn't load the library: " + e.message; }
+}
 function renderSfxTags(tags) {
   $("#sfxTagsFilter").innerHTML = ["", ...tags].map((t) => `<button class="trend ${t === sfxTag ? "on" : ""}" data-t="${esc(t)}">${t ? esc(t) : "all"}</button>`).join("");
 }
@@ -260,24 +311,29 @@ $("#sfxRows").onclick = async (e) => {
     if (playing === id) { audio.pause(); playing = null; } else { audio.src = "/sfx/" + e.target.dataset.play + "?" + Date.now(); audio.play(); playing = id; audio.onended = () => { playing = null; renderSfx(); }; }
     return renderSfx();
   }
-  if (e.target.hasAttribute("data-del")) { if (confirm(`Delete ${id}? The file is removed too.`)) { await fetch(`/api/sfx/${id}`, { method: "DELETE" }); loadSfx(); } return; }
+  if (e.target.hasAttribute("data-del")) {
+    if (!confirm(`Delete ${id}? The file is removed too.`)) return;
+    try { await req(`/api/sfx/${id}`, { method: "DELETE" }); } catch (err) { $("#sfxStatus").textContent = "Delete failed: " + err.message; }
+    return loadSfx();
+  }
   if (e.target.hasAttribute("data-research")) {
     $("#sfxStatus").textContent = `Trying the next search result for ${id}…`;
-    try { const { job } = await (await post(`/api/sfx/${id}/research`)).json(); await wait(job); $("#sfxStatus").textContent = `${id} replaced. Press ▶ to listen.`; loadSfx(); }
+    try { const { job } = await postJSON(`/api/sfx/${id}/research`); await wait(job); $("#sfxStatus").textContent = `${id} replaced. Press ▶ to listen.`; loadSfx(); }
     catch (err) { $("#sfxStatus").textContent = err.message; }
   }
 };
 $("#sfxRows").addEventListener("change", async (e) => {
   const tr = e.target.closest("tr"); const f = e.target.dataset.f; if (!tr || !f) return;
   const body = f === "name" ? { name: e.target.value } : { tags: e.target.value.split(",") };
-  const r = await post(`/api/sfx/${tr.dataset.id}`, body, "PUT"); const d = await r.json();
-  $("#sfxStatus").textContent = r.ok ? `Saved ${d.id}` : d.error; loadSfx();
+  try { const d = await postJSON(`/api/sfx/${tr.dataset.id}`, body, "PUT"); $("#sfxStatus").textContent = `Saved ${d.id}`; }
+  catch (err) { $("#sfxStatus").textContent = "Save failed: " + err.message; }
+  loadSfx();
 });
 $("#sfxAdd").onclick = async () => {
   const src = $("#sfxLine").value.trim(); if (!src) return;
   const line = src + ($("#sfxTags").value.trim() ? " | " + $("#sfxTags").value.trim() : "");
   $("#sfxAdd").disabled = true; $("#sfxStatus").textContent = "Downloading and cleaning up…";
-  try { const { job } = await (await post("/api/sfx", { line })).json(); const j = await wait(job); $("#sfxStatus").textContent = `Added ${j.id}`; $("#sfxLine").value = ""; $("#sfxTags").value = ""; loadSfx(); }
+  try { const { job } = await postJSON("/api/sfx", { line }); const j = await wait(job); $("#sfxStatus").textContent = `Added ${j.id}`; $("#sfxLine").value = ""; $("#sfxTags").value = ""; loadSfx(); }
   catch (err) { $("#sfxStatus").textContent = "Failed: " + err.message; }
   $("#sfxAdd").disabled = false;
 };
