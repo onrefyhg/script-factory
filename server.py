@@ -916,6 +916,116 @@ def idea_brief(it, mode="pov"):
 
 
 EXTRAS = DATA / "extras"  # per script: alternative hooks and titles
+VARIANTS = DATA / "variants"  # per script: the 2 runners-up of the tournament ("other versions")
+N_VARIANTS = 3
+VARIANT_STEER = [
+    "VERSION 1 of 3: the strongest, most direct version of the idea.",
+    "VERSION 2 of 3: use a DIFFERENT opening line and a different escalation than the obvious one (same idea, same reveal).",
+    "VERSION 3 of 3: a different way Noncha reacts and acts, and a different last line than the obvious one (same idea, same reveal).",
+]
+TOURNAMENT_PROMPT = """You are the head writer of "Noncha", a YouTube Shorts channel: Roblox-style 3D POV comedy for kids and teens (8-15).
+Below are {n} versions of the same {kind} video. Rank them head to head: which one would actually go viral?
+Judge, in this order of weight:
+{criteria}
+Shorter wins when two are otherwise equal. A version over 22 seconds loses to any version that is not.
+{scans}
+{versions}
+Return ONLY this JSON:
+{{"ranking": [version numbers, best first], "reason": "one or two sentences: why the winner beats the other two (be specific)",
+ "notes": {{"1": "one short sentence on its biggest strength or weakness", "2": "...", "3": "..."}}}}"""
+CRITERIA = {
+    "sus": ["how SUS the hook (first line) is on its own, out of context",
+            "the viewer believes the dark version until the reveal (nothing gives it away early)",
+            "the reveal is clear in ONE shot, without anyone explaining it",
+            "how strong the re-sus ending is (it makes it suspicious all over again)",
+            "the \"WAIT WHAT 💀\" factor: would a 13-year-old send it to a friend?",
+            "length: 10-18 s is ideal"],
+    "pov": ["how strong the hook (first line) is",
+            "the joke is not guessable before the last 30% of the video",
+            "the punchline is clear in ONE shot, nothing explained after it",
+            "no random lines: every line pushes the joke",
+            "the \"WAIT WHAT 💀\" factor: would a 13-year-old send it to a friend?",
+            "length: 10-18 s is ideal"],
+}
+
+
+def tournament(drafts, ctx):
+    """drafts: [(text, extras)]. One critic call ranks them head to head. Returns (order of indexes best first, reason, notes)."""
+    mode = ctx.get("mode", "pov")
+    scans = []
+    for k, (t, _) in enumerate(drafts, 1):
+        rows = script_check.scan(t, ctx)
+        bad = [f"{r['name']}: {r['detail']}" for r in rows if r["status"] == "fail"]
+        scans.append(f"Version {k}: {len(bad)} rule problems" + (": " + "; ".join(bad)[:300] if bad else ""))
+    versions = "\n".join(f"=== VERSION {k} ===\n{t}\n" for k, (t, _) in enumerate(drafts, 1))
+    try:
+        out = claude(TOURNAMENT_PROMPT.format(n=len(drafts), kind=mode, criteria="\n".join(f"{i}. {c}" for i, c in enumerate(CRITERIA[mode], 1)),
+                                              scans="Automatic rule checks (problems can still be repaired, but count them):\n" + "\n".join(scans) + "\n",
+                                              versions=versions))
+        i, j = out.find("{"), out.rfind("}")
+        ans = json.loads(out[i:j + 1], strict=False)
+        order = [int(x) - 1 for x in ans.get("ranking", []) if str(x).strip().isdigit() and 0 < int(x) <= len(drafts)]
+        order = list(dict.fromkeys(order)) + [k for k in range(len(drafts)) if k not in order]
+        notes = ans.get("notes") if isinstance(ans.get("notes"), dict) else {}
+        return order, str(ans.get("reason", ""))[:500], [str(notes.get(str(k + 1), ""))[:200] for k in range(len(drafts))]
+    except Exception as e:  # noqa: BLE001
+        return list(range(len(drafts))), f"(the ranking call failed: {str(e)[:100]}; version 1 was used)", [""] * len(drafts)
+
+
+def write_variants(prompt, ctx):
+    """N_VARIANTS drafts in parallel, then the tournament. Returns (winner raw text, info, runners-up [{text, note}])."""
+    from concurrent.futures import ThreadPoolExecutor
+    job_update(scan={"round": 0, "rounds": REPAIR_ROUNDS, "phase": "variants", "rows": [], "summary": {}})
+    with ThreadPoolExecutor(N_VARIANTS) as ex:
+        outs = list(ex.map(lambda st: _try(lambda: claude(prompt + "\n\n" + st)), VARIANT_STEER[:N_VARIANTS]))
+    drafts = [(tidy(split_extras(o)[0]), split_extras(o)[1]) for o in outs if o]
+    if not drafts:
+        raise RuntimeError("none of the 3 versions could be written")
+    job_update(scan={"round": 0, "rounds": REPAIR_ROUNDS, "phase": "ranking", "rows": [], "summary": {}})
+    order, reason, notes = tournament(drafts, ctx) if len(drafts) > 1 else ([0], "only one version could be written", [""])
+    win = drafts[order[0]]
+    info = {"reason": reason, "ranking": [k + 1 for k in order], "notes": notes, "versions": len(drafts)}
+    rest = [{"rank": r + 2, "version": k + 1, "text": drafts[k][0], "note": notes[k]} for r, k in enumerate(order[1:])]
+    raw = win[0] + ("\n===EXTRAS===\n" + json.dumps(win[1], ensure_ascii=False) if win[1] else "")
+    return raw, info, rest
+
+
+def _try(fn):
+    try:
+        return fn()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def load_variants(sid):
+    return read_json(VARIANTS / f"{sid}.json", {"variants": []})
+
+
+def save_variants(sid, v):
+    VARIANTS.mkdir(exist_ok=True)
+    (VARIANTS / f"{sid}.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
+
+
+def use_variant(sid, k):
+    """Puts runner-up k through the scan gate. Green: it becomes the script and the current version becomes a runner-up.
+    Red: nothing changes."""
+    v = load_variants(sid)
+    if not 0 <= k < len(v.get("variants", [])):
+        raise ValueError("no such version")
+    meta = read_json(META, {}).get(sid, {})
+    ctx = check_ctx(sid, find_idea(meta.get("idea_id")), bool(meta.get("loop")), meta.get("mode"))
+    text, _, rec = gated(lambda: v["variants"][k]["text"], ctx, "Checking")
+    if text is None:
+        return {"saved": False, "sid": sid, "scan": {k2: rec[k2] for k2 in ("rounds", "rows", "summary")}}
+    old = (SCRIPTS / f"{sid}.md").read_text()
+    picked = v["variants"][k]
+    v["variants"][k] = {"rank": picked.get("rank"), "version": "previous", "text": old, "note": "the version that was used before"}
+    save_variants(sid, v)
+    save(sid, text)
+    rec["model_hash"] = rec["hash"]
+    rec["tournament"] = (load_scan(sid) or {}).get("tournament")
+    save_scan(sid, rec)
+    return {"saved": True, "sid": sid, "scan": {k2: rec[k2] for k2 in ("rounds", "rows", "summary")}}
 
 
 def split_extras(text):
@@ -948,8 +1058,8 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
     ctx = check_ctx(None, it, loop, format_name if format_name in ("sus", "pov") else None)
     brief = idea_brief(it, ctx["mode"])
 
-    def draft():
-        return claude(SCRIPT_PROMPT.format(rules=rules(), map_rule=script_check.MAP_RULE, cast=cast_for_script(), writing=writing_rules(ctx),
+    def prompt():
+        return (SCRIPT_PROMPT.format(rules=rules(), map_rule=script_check.MAP_RULE, cast=cast_for_script(), writing=writing_rules(ctx),
                                            example=(APP / fmt(ctx["mode"])["example"]).read_text(), format_rules=fmt(ctx["mode"])["rules"], layout=LAYOUT,
                                            beats=beat_outline(ctx.get("fmt")),
                                            sound=SOUND_RULES.format(library=sound_list_for_prompt()),
@@ -957,16 +1067,25 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
                                                          ("" if brief else "(pick something funny around the trend)")),
                                            trend=f"Trend to use: {trend}\n" if trend else "",
                                            loop=LOOP_RULE if loop else "", extras=EXTRAS_RULES))
+    won = {}
+
+    def draft():  # 3 versions, the tournament winner goes through the gate
+        raw, won["info"], won["rest"] = write_variants(prompt(), ctx)
+        return raw
     text, extras, rec = gated(draft, ctx, "Writing")
+    rec["tournament"] = won.get("info")
     if text is None:  # still red: nothing is saved as a script
         FAILED.mkdir(exist_ok=True)
         (FAILED / f"{time.strftime('%Y%m%d-%H%M%S')}.json").write_text(json.dumps(
-            dict(rec, request={"idea": idea, "trend": trend, "format": format_name, "idea_id": idea_id, "loop": loop}), ensure_ascii=False, indent=1))
+            dict(rec, request={"idea": idea, "trend": trend, "format": format_name, "idea_id": idea_id, "loop": loop},
+                 runners_up=won.get("rest")), ensure_ascii=False, indent=1))
         return {"saved": False, "scan": {k: rec[k] for k in ("rounds", "rows", "summary")}}
     sid = time.strftime("%Y%m%d-%H%M%S")
     save(sid, text)
     rec["model_hash"] = rec["hash"]
     save_scan(sid, rec)
+    if won.get("rest"):
+        save_variants(sid, {"reason": won["info"]["reason"], "variants": won["rest"]})
     if extras:
         EXTRAS.mkdir(exist_ok=True)
         (EXTRAS / f"{sid}.json").write_text(json.dumps(extras, ensure_ascii=False, indent=1))
@@ -992,6 +1111,7 @@ def change(sid, instruction):
         return {"saved": False, "sid": sid, "scan": {k: rec[k] for k in ("rounds", "rows", "summary")}}
     save(sid, text)
     rec["model_hash"] = rec["hash"]
+    rec["tournament"] = (load_scan(sid) or {}).get("tournament")
     save_scan(sid, rec)
     return {"saved": True, "sid": sid, "scan": {k: rec[k] for k in ("rounds", "rows", "summary")}}
 
@@ -1072,6 +1192,11 @@ class H(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/scan", p)
         if m and (SCRIPTS / f"{m.group(1)}.md").exists():
             return self.send(200, scan_script(m.group(1)))
+        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/variants", p)
+        if m:
+            v = load_variants(m.group(1))
+            v["tournament"] = (load_scan(m.group(1)) or {}).get("tournament")
+            return self.send(200, v)
         m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/extras", p)
         if m:
             return self.send(200, load_extras(m.group(1)))
@@ -1155,6 +1280,10 @@ class H(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/render", p)
         if m and (SCRIPTS / f"{m.group(1)}.md").exists():
             return self.send(200, {"job": job(lambda: render_track(m.group(1)))})
+        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/variants/(\d+)/use", p)
+        if m and (SCRIPTS / f"{m.group(1)}.md").exists():
+            sid, k = m.group(1), int(m.group(2))
+            return self.send(200, {"job": job(lambda: use_variant(sid, k))})
         m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/change", p)
         if m and (SCRIPTS / f"{m.group(1)}.md").exists():
             return self.send(200, {"job": job(lambda: change(m.group(1), b.get("change", "")))})

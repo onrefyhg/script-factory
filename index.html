@@ -89,6 +89,12 @@
   #extras .ex span { flex:1 }
   #extras .ex small { color:var(--muted) }
   #extras .bad { color:#e9c48b; font-size:12px; display:block }
+  #variants details { margin-top:22px; border-top:1px solid var(--line); padding-top:10px }
+  #variants summary { cursor:pointer; color:var(--muted); font-size:13px }
+  #variants .why { font-size:13px; color:var(--muted); margin:8px 0 }
+  #variants .ex { display:flex; gap:10px; align-items:baseline; font-size:14px; padding:6px 0; border-top:1px solid var(--line) }
+  #variants .ex span { flex:1 }
+  #variants pre { white-space:pre-wrap; font-size:12px; max-height:260px; overflow:auto; background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:8px; padding:10px; margin:4px 0 10px }
   .warn.ok { color:#9fd3a7; opacity:.75 }
   .tag-st.checks { color:#e9c48b; border-color:#5a4423 }
   details.box > summary { list-style:none; cursor:pointer }
@@ -175,6 +181,7 @@
       </div>
       <div class="row"><button class="btn" id="render">Render SFX track</button><button class="btn" id="preview" title="Hear the lines with simple local voices over the SFX track, to check the timing">Preview with voices</button><button class="btn" id="export" title="Download the scenes as JSON for the Roblox Studio engine">Export for Studio</button><span class="status" id="renderStatus" style="margin:0"></span></div>
       <div class="warn" id="warn"></div>
+      <div id="variants"></div>
       <div id="extras"></div>
     </section>
    </div>
@@ -419,7 +426,7 @@ function badgeHTML(sum, id) {
 function renderScan() {
   const v = scanView; if (!v) return;
   const rows = v.rows || [], sum = v.summary || {};
-  const phase = { writing: "writing the draft…", changing: "writing the change…", checking: "checking…", repairing: `repair round ${v.round}/${v.rounds || 3}`,
+  const phase = { variants: "writing 3 versions…", ranking: "picking the best version…", writing: "writing the draft…", changing: "writing the change…", checking: "checking…", repairing: `repair round ${v.round}/${v.rounds || 3}`,
                   passed: v.round ? `green after ${v.round} repair round${v.round > 1 ? "s" : ""}` : "green on the first draft", failed: "not saved", stored: v.edited ? "edited by hand" : "last scan" }[v.phase] || "";
   let groups = "", g = null;
   for (const r of rows) {
@@ -481,7 +488,25 @@ async function openScript(id, check = true) {
 }
 // alternative openings + titles that came with the script
 let extras = {};
+let variants = { variants: [] };
+async function loadVariants() {
+  variants = { variants: [] }; $("#variants").innerHTML = "";
+  const id = cur;
+  try { variants = await getJSON(`/api/scripts/${id}/variants`); } catch (e) { return; }
+  const vs = variants.variants || [];
+  if (!vs.length || id !== cur) return;
+  const t = variants.tournament || {};
+  $("#variants").innerHTML = `<details><summary>Other versions (${vs.length})${t.ranking ? ` · ranked ${t.ranking.join(" > ")}` : ""}</summary>`
+    + (t.reason || variants.reason ? `<div class="why">Why this version won: ${esc(t.reason || variants.reason)}</div>` : "")
+    + vs.map((v, i) => `<div class="ex"><span>${v.version === "previous" ? "Previous version" : `#${v.rank || i + 2}`} <small>${esc(v.note || "")}</small></span><button class="link" data-use="${i}" title="Checks this version with the quality scan; it replaces the script only when it is green">use this</button></div><pre>${esc(v.text || "")}</pre>`).join("")
+    + `</details>`;
+}
+$("#variants").onclick = (e) => {
+  const b = e.target.closest("[data-use]");
+  if (b && cur) run(`/api/scripts/${cur}/variants/${b.dataset.use}/use`, {}, "Checking");
+};
 async function loadExtras() {
+  loadVariants();
   extras = {}; $("#extras").innerHTML = "";
   try { extras = await getJSON(`/api/scripts/${cur}/extras`); } catch (e) { return; }
   const hooks = extras.hooks || [], titles = extras.titles || [];
@@ -520,14 +545,14 @@ $("#export").onclick = async () => {
 async function run(url, body, label) {
   $("#go").disabled = $("#redo").disabled = true;
   const t0 = Date.now(), secs = () => `${label}… ${Math.round((Date.now() - t0) / 1000)}s`;
-  const kind = label === "Changing" ? "change" : "write";
-  openScan({ phase: kind === "change" ? "changing" : "writing", kind, rows: [], round: 0, rounds: 3, wait: secs() });
+  const kind = label === "Writing" ? "write" : "change";
+  openScan({ phase: { Writing: "variants", Changing: "changing", Checking: "checking" }[label], kind, rows: [], round: 0, rounds: 3, wait: secs() });
   const tick = setInterval(() => { $("#status").textContent = secs(); if (scanView && !["passed", "failed"].includes(scanView.phase)) { scanView.wait = secs(); const w = $("#scanBox .scanfoot .status"); if (w) w.textContent = scanView.wait; } }, 500);
   const ctl = cancellable($("#status"), () => { clearInterval(tick); closeScan(); $("#status").textContent = "Stopped watching (the server finishes the scan; a green script still appears in Saved scripts)."; $("#go").disabled = $("#redo").disabled = false; });
   const again = () => run(url, body, label);
   try {
     const { job } = await postJSON(url, body);
-    const j = await wait(job, ctl, 20 * 60 * 1000, (jj) => { if (jj.scan && scanView) { Object.assign(scanView, jj.scan); renderScan(); } });
+    const j = await wait(job, ctl, 30 * 60 * 1000, (jj) => { if (jj.scan && scanView) { Object.assign(scanView, jj.scan); renderScan(); } });
     const r = j.id;
     if (!scanView) openScan({ kind });
     Object.assign(scanView, { rows: r.scan.rows, summary: r.scan.summary, history: r.scan.rounds, round: r.scan.rounds.length - 1, phase: r.saved ? "passed" : "failed", retry: again });
