@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 WORDS_PER_SEC = 2.5
-RULES_VERSION = 2  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
+RULES_VERSION = 3  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
 MAX_SECONDS = 22  # hard maximum; aim for 10-18 s
 MIN_SCENES, MAX_SCENES = 4, 8
 HASHTAGS = "#roblox #robloxanimation"
@@ -300,8 +300,17 @@ CHECKS = [
     ("follows_idea", "Content", "Follows the idea: premise and punchline are there", "model"),
     ("beats", "Content", "Structure follows the format's beat outline", "code"),
     ("not_copy", "Content", "Not a structural copy of the last 10 scripts", "code"),
-    ("joke", "Content", "Joke check: clear punchline, a 12-year-old gets it, nothing explained after", "model"),
+    ("joke", "Content", "Joke check: clear punchline, a 12-year-old gets it", "model"),
     ("loop", "Content", "Loop ending: last shot matches the first shot's framing", "code"),
+    ("lines_before", "Story", "At most 5 dialogue lines before the reveal/punchline", "code"),
+    ("catchphrase", "Story", "Catchphrase max once, and not when one of the last 2 scripts had one", "code"),
+    ("no_explain", "Story", "Nothing after the punchline explains it (max 1 short line)", "model"),
+    ("title_spoil", "Story", "Title doesn't give away the mechanic or the reveal", "model"),
+    ("early_guess", "Story", "Not guessable early: a critic who sees only the first half can't name the reveal", "model"),
+    ("hook_sus", "Sus mode", "Hook: the first line is suspicious out of context", "model"),
+    ("reaction", "Sus mode", "Reaction shot (Noncha freezes, close-up) within the first 3 s", "code"),
+    ("resus", "Sus mode", "Re-sus ending in the last 1-2 s that makes it suspicious again", "code+model"),
+    ("hindsight", "Sus mode", "Hindsight: every sus line is 100% innocent once you know the truth", "model"),
 ]
 CHECK_IDS = [c[0] for c in CHECKS]
 MODEL_CHECKS = [c[0] for c in CHECKS if "model" in c[3]]
@@ -561,6 +570,51 @@ def code_checks(text, ctx):
                 ([f"missing beats: {', '.join(absent)}"] if absent else []) + ([] if order_ok else ["beats are out of order"])
         r["beats"] = _bad(f"{fmt['name']}: " + "; ".join(probs)) if probs else _ok(fmt["name"] + ": " + " → ".join(want))
 
+    # story rules (every mode)
+    ri = reveal_index(sc)
+    dl = dialogue_lines(text)
+    before = [l for l in dl if sc and l[0] < sc[ri]["n"]]
+    r["lines_before"] = _bad(f"{len(before)} dialogue lines before the reveal (scene {sc[ri]['n']}); max 5: cut the weakest") \
+        if len(before) > 5 else _ok(f"{len(before)} lines before scene {sc[ri]['n'] if sc else '?'}")
+    phrases = ctx.get("catchphrases") or []
+    n_cp = catchphrase_uses(text, phrases)
+    before_this = [(oid, other) for oid, other in (ctx.get("others") or []) if not ctx.get("sid") or oid < ctx["sid"]][:2]
+    recent = [oid for oid, other in before_this if catchphrase_uses(other, phrases)]
+    if n_cp > 1:
+        r["catchphrase"] = _bad(f"a catchphrase is said {n_cp}× (max once; most scripts have none)")
+    elif n_cp and recent:
+        r["catchphrase"] = _bad(f"uses a catchphrase, but script {recent[0]} (one of the last 2) already did: cut it")
+    else:
+        r["catchphrase"] = _ok(f"{n_cp}× in this script" + (f"; last 2 scripts: {len(recent)} with one" if phrases else ""))
+    for k in ("no_explain", "title_spoil", "early_guess"):
+        r[k] = ("pending", "")
+    # sus mode
+    if ctx.get("mode") != "sus":
+        for k in SUS_ONLY:
+            r[k] = _na("sus mode only")
+    else:
+        r["hook_sus"] = ("pending", "")
+        r["hindsight"] = ("pending", "")
+        beats_l = [(s, (BEAT.search(s["body"]) or [None, ""])[1].lower()) for s in timed]
+        rx = [s for s, b in beats_l if "reaction" in b]
+        if not rx:
+            r["reaction"] = _bad("no scene with Beat: reaction (Noncha freezes, close-up, snap zoom, sting)")
+        elif rx[0]["start"] > 3 + TOL:
+            r["reaction"] = _bad(f"the reaction shot starts at {rx[0]['start']:g}s; it must start within the first 3 s")
+        elif not re.search(r"close|zoom|push", (re.search(r"^\s*Camera:\s*(.*)$", rx[0]["body"], re.M) or [None, ""])[1], re.I):
+            r["reaction"] = _bad(f"scene {rx[0]['n']} (reaction): the Camera line has no close-up or snap zoom")
+        else:
+            r["reaction"] = _ok(f"scene {rx[0]['n']} at {rx[0]['start']:g}s")
+        rs = [s for s, b in beats_l if re.search(r"\bre-?sus\b", b)]
+        if not rs or rs[-1] is not (timed[-1] if timed else None):
+            r["resus"] = _bad("the last scene needs Beat: resus (one line or image that makes it suspicious again)")
+        elif sum(s["end"] - s["start"] for s in rs) > 2.5 + TOL:
+            r["resus"] = _bad(f"the re-sus ending takes {sum(s['end'] - s['start'] for s in rs):g}s; keep it to the last 1-2 s")
+        elif not any(s["start"] > sc[ri]["start"] for s in rs):
+            r["resus"] = _bad("the re-sus ending must come after the reveal")
+        else:
+            r["resus"] = _ok(f"scene {rs[-1]['n']}")
+
     worst = None
     for oid, other in ctx.get("others", []):
         nm, snd = structural_match(text, other)
@@ -592,6 +646,34 @@ def code_checks(text, ctx):
     return r
 
 
+SUS_ONLY = ("hook_sus", "reaction", "resus", "hindsight")
+
+
+def reveal_index(sc):
+    """Index of the first reveal/punchline scene (by its Beat line), else the second-to-last scene."""
+    for i, s in enumerate(sc):
+        b = (BEAT.search(s["body"]) or [None, ""])[1].lower()
+        if "reveal" in b or "punchline" in b:
+            return i
+    return max(0, len(sc) - 2)
+
+
+def first_half(text):
+    """What a viewer sees and hears in the first half: only Camera / Character / Dialogue lines of the scenes that start
+    before half the length. No title, overview, scene names, beats, sounds or tone (they name the reveal)."""
+    sc = [s for s in scenes(text) if s["start"] is not None]
+    if not sc:
+        return ""
+    half = sc[-1]["end"] / 2
+    out = []
+    for s in sc:
+        if s["start"] >= half - TOL:
+            break
+        keep = [l.strip() for l in s["body"].splitlines() if re.match(r"\s*(Camera|Character|Dialogue)\b", l)]
+        out.append(f"[{s['start']:g}-{s['end']:g}s]\n" + "\n".join(keep))
+    return "\n".join(out)
+
+
 def scan(text, ctx, judge=None):
     """All rows in CHECKS order: [{id, group, name, kind, status (pass|fail|n/a|pending), detail}].
     judge: the model's answer {id: (status, detail)} or None (model rows are then 'pending')."""
@@ -602,7 +684,10 @@ def scan(text, ctx, judge=None):
         if "model" in kind:
             j = (judge or {}).get(cid)
             if kind == "model":
-                st, det = j if j else ("n/a", "no idea chosen") if cid == "follows_idea" and not ctx.get("idea") else ("pending", "")
+                st, det = j if j else ("n/a", "no idea chosen") if cid == "follows_idea" and not ctx.get("idea") else \
+                    code[cid] if code.get(cid, ("",))[0] == "n/a" else ("pending", "")
+            elif st == "n/a":
+                pass
             elif j and j[0] == "fail" and st == "pass":  # code+model: either one can fail it
                 st, det = j
             elif not j and st == "pass":

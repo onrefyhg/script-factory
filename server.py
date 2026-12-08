@@ -128,17 +128,39 @@ The script:
 ---
 {script}
 ---
-Answer three questions. Be fair: a script that does what is asked passes even when the joke is simple. Fail only for a real
+Answer every question below. Be fair: a script that does what is asked passes even when the joke is simple. Fail only for a real
 problem, and then say exactly where (scene number) and what to change, in one sentence.
-1. "safe": no real brands or companies, no real people (celebrities, streamers, politicians), nothing sexual, no drugs or
-   alcohol, no gore, no slurs. Light dark humour and "sus" only by implication are fine. Roblox and Roblox games are fine.
-2. "follows_idea": {follows_q}
-3. "joke" (strict): (a) the punchline is clear without any explanation, (b) a 12-year-old gets it on the first watch,
-   (c) nothing explains the joke after the punchline (no line after the reveal that says what just happened).{joke_extra}
-Also write "premise" (one sentence: the situation) and "payoff" (3-6 words: what the last shot shows, e.g. "Dad exposed by a badge").
-Return ONLY this JSON:
-{{"safe": {{"ok": true, "detail": ""}}, "follows_idea": {{"ok": true, "detail": ""}}, "joke": {{"ok": true, "detail": ""}},
- "premise": "...", "payoff": "..."}}"""
+{questions}
+Also write "premise" (one sentence: the situation) and "payoff" (3-6 words: what the {payoff_shot} shows, e.g. "Dad exposed by a badge").
+Return ONLY one JSON object with these keys: {keys}, "premise", "payoff". Each check is {{"ok": true or false, "detail": "..."}}."""
+
+GUESS_PROMPT = """Below is ONLY the first half of a short comedy video: what the viewer sees and hears, in order. The rest is cut off.
+---
+{half}
+---
+What is really going on? What will the ending reveal? Commit to exactly ONE specific guess (one thing, no lists, no "or",
+no hedging) in one short sentence. Return only that sentence."""
+
+JUDGE_QUESTIONS = {
+    "safe": '"safe": no real brands or companies, no real people (celebrities, streamers, politicians), nothing sexual (no innuendo either), '
+            'no drugs or alcohol, no gore, no slurs. Light dark humour about pets, objects, food and family is fine; "sus" only by '
+            'implication. Roblox and Roblox games are fine.',
+    "follows_idea": '"follows_idea": {follows_q}',
+    "joke": '"joke" (strict): the punchline is clear without any explanation, and a 12-year-old gets it on the first watch.',
+    "no_explain": '"no_explain": after the punchline/reveal there is at most ONE short line, and nothing explains what just happened '
+                  '(e.g. "You took the machine." after we SAW him take it is explaining).{resus_ok}',
+    "title_spoil": '"title_spoil": ok=true when the Title does NOT give away the mechanic or the reveal (a title that quotes the '
+                   'suspicious line is good; a title that names the innocent truth or the twist fails).',
+    "early_guess": '"early_guess": a viewer who saw only the FIRST HALF guessed: “{guess}”. ok=true when that guess does NOT name the '
+                   'actual reveal of this script (a wrong or vague guess passes; a guess that gets the reveal right fails). Quote the '
+                   'guess in the detail.',
+    "hook_sus": '"hook_sus": the FIRST dialogue line, on its own and out of context, sounds suspicious, dark or alarming (a kid would '
+                'go "WAIT WHAT"), and it has at most 8 words.',
+    "resus": '"resus": the last 1-2 seconds make it suspicious all over again (a line or an image), without explaining anything.',
+    "hindsight": '"hindsight": every suspicious line is 100% innocent once you know the truth: rewatching, each line fits the innocent '
+                 'version exactly (no line that only makes sense in the dark version).',
+}
+
 
 CHANGE_PROMPT = """Here is a script for the Noncha channel:
 ---
@@ -689,11 +711,12 @@ def check_ctx(sid=None, idea=None, loop=False, mode=None):
     if fmt_entry and mode == "sus" and fmt_entry.get("sus_beats"):
         fmt_entry = dict(fmt_entry, beats=fmt_entry["sus_beats"])
     others = [(f.stem, f.read_text()) for f in sorted(SCRIPTS.glob("*.md"), reverse=True) if f.stem != sid][:10]
-    return {"library": sounds(), "bible": bible(), "idea": idea, "fmt": fmt_entry, "loop": loop, "mode": mode, "others": others}
+    return {"library": sounds(), "bible": bible(), "idea": idea, "fmt": fmt_entry, "loop": loop, "mode": mode, "others": others,
+            "catchphrases": catchphrases(), "sid": sid}
 
 
 def judge(text, ctx):
-    """The model checks (one call): {check id: (status, detail)} plus premise/payoff of the script."""
+    """The model checks: a first-half guess call, then one judge call. {check id: (status, detail)} plus premise/payoff/guess."""
     idea = ctx.get("idea")
     if idea:
         block = ("\nTHE IDEA this script was written from:\n" + "\n".join(f"- {k}: {idea[k]}" for k in ("title", "premise", "punchline") if idea.get(k))
@@ -703,22 +726,30 @@ def judge(text, ctx):
              "the premise AND the punchline of THE IDEA are both clearly in the script, and the last shot delivers that punchline (wording may differ).")
     else:
         block, q = "", "there is no idea to compare with: answer {\"ok\": true, \"detail\": \"no idea\"}."
+    sus = ctx.get("mode") == "sus"
+    keys = [k for k in script_check.MODEL_CHECKS if sus or k not in script_check.SUS_ONLY]
     try:
-        extra = ("\n   SUS MODE: the punchline is the innocent reveal. ONE short re-sus line or image after it (that makes it suspicious again"
-                 " without explaining) is required and is not an explanation." if ctx.get("mode") == "sus" else "")
-        out = claude(JUDGE_PROMPT.format(idea_block=block, script=text, follows_q=q, joke_extra=extra))
+        half = script_check.first_half(text)
+        guess = _try(lambda: claude(GUESS_PROMPT.format(half=half)).strip().splitlines()[0][:300]) if half else None
+        guess = guess or "(no guess: the first half was empty)"
+        qs = "\n".join(f"{n}. " + JUDGE_QUESTIONS[k].format(
+            follows_q=q, guess=guess.replace("{", "(").replace("}", ")"),
+            resus_ok=(" SUS MODE: the one line after the reveal is the re-sus ending (it makes it suspicious again); that is required and"
+                      " is not an explanation." if sus else "")) for n, k in enumerate(keys, 1))
+        out = claude(JUDGE_PROMPT.format(idea_block=block, script=text, questions=qs, keys=", ".join(f'"{k}"' for k in keys),
+                                         payoff_shot="reveal" if sus else "last shot"))
         i, j = out.find("{"), out.rfind("}")
         ans = json.loads(out[i:j + 1], strict=False)
     except Exception as e:  # noqa: BLE001
-        return {k: ("fail", f"the model check did not answer ({str(e)[:80]}); run the scan again") for k in script_check.MODEL_CHECKS}, {}
+        return {k: ("fail", f"the model check did not answer ({str(e)[:80]}); run the scan again") for k in keys}, {}
     res = {}
-    for k in script_check.MODEL_CHECKS:
+    for k in keys:
         a = ans.get(k) if isinstance(ans.get(k), dict) else {}
         ok = a.get("ok") is True or str(a.get("ok")).lower() == "true"
         res[k] = ("pass", str(a.get("detail") or "")[:200]) if ok else ("fail", str(a.get("detail") or "the model says no")[:300])
     if not idea:
         res["follows_idea"] = ("n/a", "no idea chosen")
-    return res, {"premise": str(ans.get("premise", ""))[:300], "payoff": str(ans.get("payoff", ""))[:80]}
+    return res, {"premise": str(ans.get("premise", ""))[:300], "payoff": str(ans.get("payoff", ""))[:80], "guess": guess}
 
 
 def repair_context(ctx):
@@ -829,6 +860,7 @@ def badge(sid, text):
         return dict(rec["summary"], edited=bool(rec.get("edited")))
     meta = read_json(META, {}).get(sid, {})
     rows = script_check.scan(text, {"library": sounds(), "bible": bible(), "loop": bool(meta.get("loop")), "mode": meta.get("mode") or "pov",
+                                    "catchphrases": catchphrases(), "sid": sid,
                                     "others": [(f.stem, f.read_text()) for f in sorted(SCRIPTS.glob("*.md"), reverse=True) if f.stem != sid][:10]})
     return dict(script_check.summary(rows), edited=False)
 
@@ -853,6 +885,10 @@ def cast_members():
 
 def cast_for_brainstorm():
     return "\n".join(f"- {c['name']}: {c.get('personality', '')}" for c in cast_members()) or "- Noncha"
+
+
+def catchphrases():
+    return [c["catchphrase"] for c in cast_members() if c.get("catchphrase")]
 
 
 def catchphrase_rule(sid=None):
