@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 WORDS_PER_SEC = 2.5
-RULES_VERSION = 3  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
+RULES_VERSION = 4  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
 MAX_SECONDS = 22  # hard maximum; aim for 10-18 s
 MIN_SCENES, MAX_SCENES = 4, 8
 HASHTAGS = "#roblox #robloxanimation"
@@ -440,6 +440,9 @@ def code_checks(text, ctx):
         return [x for x in w if any(x.startswith(p) for p in prefixes)]
 
     t = pick(("No Title", "Title"))
+    tt = field(text, "Title") or ""
+    if ctx.get("mode") == "sus" and tt and not re.search(r"(?<![A-Za-z])['‘“\"][^'’”\"]*\w+\W+\w+[^'’”\"]*['’”\"](?![A-Za-z])", tt):
+        t.append("a sus title quotes the sus line in quotes (e.g. POV: Mom says 'he has to go tonight')")
     r["title"] = _bad("; ".join(t)) if t else _ok()
     d = pick(("No Description", "Description"))
     r["description"] = _bad("; ".join(d)) if d else _ok()

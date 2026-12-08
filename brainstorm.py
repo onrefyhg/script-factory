@@ -299,7 +299,9 @@ seen line ("sus_beat") that sounds terrible out of context (max 8 words: someone
 sees it, it escalates, he acts, the reveal ("punchline") shows the innocent truth in one shot, and a last line makes it sus again.
 Each format above says how it plays sus ("Sus:"). Use a different format AND a different kind of reveal for every idea.
 Dark but safe: pets, objects, food, holidays (December!), family. Never sexual, no gore, nobody really gets hurt. The sus line must be
-100% innocent once you know the truth, and the truth must NOT be guessable from the sus line. An idea without a sus line is wrong here."""
+100% innocent once you know the truth, and the truth must NOT be guessable from the sus line. An idea without a sus line is wrong here.
+TITLE in sus mode: quote the sus line (or its scariest part) in single quotes, without the answer, and still use the title shapes above,
+e.g. "POV: you hear Mom whisper 'he has to go tonight' 👂", "POV: your sister's search bar: 'how to make Noncha disappear' 💻"."""
 
 RANK = """You are a strict comedy editor for a kids' YouTube Shorts channel (Roblox POV comedy, max 30 s, US kids and teens 8-15).
 Below are {n} candidate ideas. RANK them all against each other, from best (1) to worst ({n}). Judge: does it make sense on first read,
@@ -409,6 +411,15 @@ def props_overlap(a, b):
 
 
 # ------------------------------------------------------------------ checks
+def quotes_sus_line(title, sus_line=None):
+    """The title has a quote ('…' or “…”) of 2+ words; with a sus line: sharing at least 2 words with it."""
+    q = re.findall(r"(?<![A-Za-z])['‘“\"]([^'’”\"]{4,})['’”\"](?![A-Za-z])", title)
+    words = lambda t: set(re.findall(r"[a-z0-9]+", t.lower()))
+    good = [x for x in q if len(words(x)) >= 2]
+    return bool(good) and (not sus_line or any(len(words(x) & words(sus_line)) >= 2 for x in good))
+
+
+
 def check_candidate(raw, ctx):
     """Normalise one model candidate; return (candidate, None) or (None, reason)."""
     cat, trends = ctx["cat"], ctx["trends"]
@@ -445,6 +456,8 @@ def check_candidate(raw, ctx):
             return None, f"sus mode: the sus line has more than 8 words (“{c['sus_line']}”)"
         if not c["escalation"] or not c["resus"]:
             return None, "sus mode: no escalation lines or no re-sus ending"
+        if not quotes_sus_line(c["title"], c["sus_line"]):
+            return None, "sus mode: the title does not quote the sus line"
     if not c["props"]:
         return None, "no props listed"
     names = {t["name"].lower(): t for t in trends}
