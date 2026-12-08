@@ -82,7 +82,9 @@
   .tagf { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px }
   .warn { color:#e9c48b; font-size:13px; margin-top:8px; white-space:pre-line }
   .chk { color:var(--muted); font-size:13px; margin-left:14px; cursor:pointer; user-select:none }
-  .chk input { vertical-align:-2px; margin:0 4px 0 0; accent-color:var(--blue) }
+  input[type=checkbox] { width:auto; flex:none; padding:0 }
+  .chk { display:inline-flex; align-items:center; gap:5px; white-space:nowrap }
+  .chk input { margin:0; accent-color:var(--blue) }
   #extras .ex { display:flex; gap:10px; align-items:baseline; font-size:14px; padding:6px 0; border-top:1px solid var(--line) }
   #extras .ex span { flex:1 }
   #extras .ex small { color:var(--muted) }
@@ -639,7 +641,7 @@ function renderSfxTags(tags) {
 }
 $("#sfxTagsFilter").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; sfxTag = b.dataset.t; document.querySelectorAll("#sfxTagsFilter button").forEach((x) => x.classList.toggle("on", x === b)); renderSfx(); };
 $("#sfxSearch").oninput = renderSfx;
-const odd = (s) => s.category === "meme" && (s.duration < 0.4 || s.duration > 5);
+const odd = (s) => s.flagged;  // decided once on the server (script_check.flagged): never offered to the writer
 function stopPlay() { audio.pause(); playing = null; document.querySelectorAll("#sfxRows .play.on").forEach((b) => b.classList.remove("on")); }
 audio.onended = stopPlay;
 audio.onerror = () => { if (!playing) return; const id = playing; stopPlay(); $("#sfxStatus").textContent = `Couldn't play ${id}`; };

@@ -345,8 +345,9 @@ def sounds():
 
 
 def sound_list_for_prompt():
+    """The sounds the writer may use: everything except sounds flagged “check” (script_check.flagged)."""
     return "\n".join(f"- {s['id']} [{','.join(t for t in s['tags'] if t != 'meme')}] {s['duration']:.1f}s" + (f" ({s['note']})" if s.get("note") else "")
-                     for s in sounds()) or "(library is empty)"
+                     for s in sounds() if not script_check.flagged(s)) or "(library is empty)"
 
 
 def closest_sound(bad_id, lib):
@@ -632,7 +633,14 @@ FAILED = DATA / "failed"   # drafts that stayed red after every repair round (ne
 
 def tidy(text):
     """Deterministic fixes before a scan: no map name, known sound ids only, the stated length = the last scene's end."""
-    text, _ = validate_cues(script_check.strip_map(text))
+    text = script_check.strip_map(text)
+    usable = [x for x in sounds() if not script_check.flagged(x)]
+    ok = {x["id"] for x in usable}
+    for bad in sorted(set(script_check.SFX_ID.findall(text)) - ok):  # unknown or flagged ids: the closest usable sound, everywhere
+        m = closest_sound(bad, usable)
+        if m:
+            text = re.sub(rf"\b{re.escape(bad)}\b", m["id"], text)
+    text, _ = validate_cues(text)
     sc = [s for s in script_check.scenes(text) if s["end"] is not None]
     if sc:
         text = re.sub(r"^(\s*(?:Maximum )?[Vv]ideo length:\s*)[\d.]+", lambda m: m.group(1) + f"{sc[-1]['end']:g}", text, count=1, flags=re.M)
@@ -983,7 +991,7 @@ class H(BaseHTTPRequestHandler):
                 out.append({"id": f.stem, "title": title_of(t), "status": st.get(f.stem, "written"), "scan": badge(f.stem, t)})
             return self.send(200, out)
         if p == "/api/sfx":
-            ss = sounds()
+            ss = [dict(x, flagged=script_check.flagged(x)) for x in sounds()]
             return self.send(200, {"sounds": ss, "tags": sorted({t for x in ss for t in x["tags"]})})
         if p.startswith("/sfx/"):
             f = (sfx_import.LIB_DIR / p[len("/sfx/"):].split("?")[0]).resolve()
