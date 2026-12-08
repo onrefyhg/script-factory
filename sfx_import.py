@@ -114,6 +114,19 @@ def ffmpeg_process(in_path: Path, out_path: Path):
     subprocess.run(cmd, check=True)
 
 
+def trim_silence(path: Path, threshold_db: int = -35):
+    """Knipt stilte aan begin en eind strenger weg (in place). Voor sounds met een lange staart of aanloop."""
+    filt = (f"silenceremove=start_periods=1:start_threshold={threshold_db}dB:start_silence=0.02,areverse,"
+            f"silenceremove=start_periods=1:start_threshold={threshold_db}dB:start_silence=0.05,areverse")
+    tmp = path.with_name(path.stem + ".trim" + path.suffix)
+    subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(path), "-af", filt,
+                    "-ar", "44100", "-ac", "2", "-codec:a", "libmp3lame", "-q:a", "2", str(tmp)], check=True)
+    if duration(tmp) < 0.05:  # alles weggeknipt: origineel houden
+        tmp.unlink()
+        raise ValueError("trimming would remove the whole sound")
+    tmp.replace(path)
+
+
 def duration(path: Path) -> float:
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",

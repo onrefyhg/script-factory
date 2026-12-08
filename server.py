@@ -437,6 +437,20 @@ def sfx_edit(sid, name, tags):
         return s
 
 
+def sfx_trim(sid):
+    with MLOCK:
+        m = sfx_import.load_manifest()
+        s = next((x for x in m["sounds"] if x["id"] == sid), None)
+        if not s:
+            raise KeyError(sid)
+        f = sfx_import.LIB_DIR / s["file"]
+        before = s["duration"]
+        sfx_import.trim_silence(f)
+        s["duration"] = sfx_import.duration(f)
+        sfx_import.save_manifest(m)
+        return {**s, "before": before}
+
+
 def sfx_delete(sid):
     with MLOCK:
         m = sfx_import.load_manifest()
@@ -581,6 +595,14 @@ class H(BaseHTTPRequestHandler):
             if not line:
                 return self.send(400, {"error": "empty"})
             return self.send(200, {"job": job(lambda: sfx_add(line))})
+        m = re.fullmatch(r"/api/sfx/([a-z0-9_]+)/trim", p)
+        if m:
+            try:
+                return self.send(200, sfx_trim(m.group(1)))
+            except KeyError:
+                return self.send(404, {"error": "unknown sound"})
+            except Exception as e:
+                return self.send(400, {"error": str(e)})
         m = re.fullmatch(r"/api/sfx/([a-z0-9_]+)/research", p)
         if m:
             return self.send(200, {"job": job(lambda: sfx_research(m.group(1)))})

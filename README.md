@@ -16,6 +16,8 @@ Data lives in `data/` (not in git): `scripts/*.md`, `trends.json`, `ideas.json`,
 - Command line: `python3 sfx_import.py` reads `meme_links.txt`; `--force` processes everything again; `--studio` adds the copyright-free SFX that Noncha Studio synthesized.
 - Every sound is trimmed (silence) and normalized to -14 LUFS, and stored in `sfx_library/` with `sfx_library.json` (not in git; rebuild it with the two commands above).
 - Scripts get a `Time:` line per scene and a `🔊 Audio track` block (`{"t", "sfx", "vol", "note"}`) that only uses ids from the library. Unknown ids are replaced by the closest match or dropped, with a warning.
+- Meme sounds shorter than 0.4 s or longer than 5 s get a **check** badge: listen to them. **trim** cuts a quiet start and end more strictly (-35 dB); it never removes the whole sound.
+- Near-duplicates to keep in mind (nothing was deleted): `meme_whoosh` / `sfx_whoosh_1`, `meme_pop` / `sfx_pop_1`, `meme_boing` / `sfx_boing_1`. Prefer the `sfx_` (own, copyright-free) one when both fit.
 - **Render SFX track** writes `data/renders/<script>_sfx_track.wav` (48 kHz, exactly as long as the video) to put under the video in your editor.
 
 ## Formats

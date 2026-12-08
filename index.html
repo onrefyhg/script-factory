@@ -63,6 +63,7 @@
   .play.on { border-color:var(--blue); color:var(--blue) }
   .risk { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:1px 6px; white-space:nowrap }
   .risk.meme { color:#e9c48b; border-color:#5a4423 }
+  .risk.check { color:var(--muted); border-style:dashed }
   .tagf { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px }
   .warn { color:#e9c48b; font-size:13px; margin-top:8px; white-space:pre-line }
   details.box > summary { list-style:none; cursor:pointer }
@@ -392,6 +393,10 @@ function renderSfxTags(tags) {
 }
 $("#sfxTagsFilter").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; sfxTag = b.dataset.t; document.querySelectorAll("#sfxTagsFilter button").forEach((x) => x.classList.toggle("on", x === b)); renderSfx(); };
 $("#sfxSearch").oninput = renderSfx;
+const odd = (s) => s.category === "meme" && (s.duration < 0.4 || s.duration > 5);
+function stopPlay() { audio.pause(); playing = null; document.querySelectorAll("#sfxRows .play.on").forEach((b) => b.classList.remove("on")); }
+audio.onended = stopPlay;
+audio.onerror = () => { if (!playing) return; const id = playing; stopPlay(); $("#sfxStatus").textContent = `Couldn't play ${id}`; };
 function renderSfx() {
   const q = $("#sfxSearch").value.toLowerCase();
   const list = sfx.filter((s) => (!sfxTag || s.tags.includes(sfxTag)) && (!q || s.id.includes(q) || s.tags.join(" ").includes(q)));
@@ -400,21 +405,33 @@ function renderSfx() {
     <td><button class="play ${playing === s.id ? "on" : ""}" data-play="${esc(s.file)}" title="Play">▶</button></td>
     <td><input value="${esc(s.id)}" data-f="name"></td>
     <td><input value="${esc(s.tags.join(", "))}" data-f="tags"></td>
-    <td style="color:var(--muted)">${s.duration.toFixed(1)}s</td>
+    <td style="color:var(--muted);white-space:nowrap">${s.duration.toFixed(1)}s ${odd(s) ? `<span class="risk check" title="${s.duration < 0.4 ? "Very short: may be cut off" : "Long for a meme sound: maybe trim or cut it"}">check</span>` : ""}</td>
     <td><span class="risk ${s.risk}">${s.risk === "meme" ? "meme" : "own"}</span> ${s.resolved_url && s.resolved_url.startsWith("http") ? `<a href="${esc(s.resolved_url)}" target="_blank" style="color:var(--muted);font-size:12px">page</a>` : ""}</td>
-    <td style="white-space:nowrap">${s.source.startsWith("search:") ? `<button class="link" data-research>search again</button> ` : ""}<button class="x" data-del title="Delete">✕</button></td>
+    <td style="white-space:nowrap"><button class="link" data-trim title="Cut quiet start and end">trim</button> ${s.source.startsWith("search:") ? `<button class="link" data-research>search again</button> ` : ""}<button class="x" data-del title="Delete">✕</button></td>
   </tr>`).join("");
 }
 $("#sfxRows").onclick = async (e) => {
   const tr = e.target.closest("tr"); if (!tr) return; const id = tr.dataset.id;
   if (e.target.dataset.play) {
-    if (playing === id) { audio.pause(); playing = null; } else { audio.src = "/sfx/" + e.target.dataset.play + "?" + Date.now(); audio.play(); playing = id; audio.onended = () => { playing = null; renderSfx(); }; }
-    return renderSfx();
+    const again = playing === id; stopPlay();
+    if (again) return;
+    playing = id; e.target.classList.add("on");
+    audio.src = "/sfx/" + e.target.dataset.play + "?" + Date.now();
+    audio.play().catch(() => { if (playing === id) { stopPlay(); $("#sfxStatus").textContent = `Couldn't play ${id}`; } });
+    return;
   }
   if (e.target.hasAttribute("data-del")) {
     if (!confirm(`Delete ${id}? The file is removed too.`)) return;
     try { await req(`/api/sfx/${id}`, { method: "DELETE" }); } catch (err) { $("#sfxStatus").textContent = "Delete failed: " + err.message; }
     return loadSfx();
+  }
+  if (e.target.hasAttribute("data-trim")) {
+    try {
+      const d = await postJSON(`/api/sfx/${id}/trim`);
+      $("#sfxStatus").textContent = d.duration < d.before - 0.01 ? `${id} trimmed: ${d.before.toFixed(2)}s → ${d.duration.toFixed(2)}s` : `${id}: no quiet start or end to cut`;
+      Object.assign(sfx.find((x) => x.id === id), { duration: d.duration }); renderSfx();
+    } catch (err) { $("#sfxStatus").textContent = "Trim failed: " + err.message; }
+    return;
   }
   if (e.target.hasAttribute("data-research")) {
     $("#sfxStatus").textContent = `Trying the next search result for ${id}…`;
@@ -425,9 +442,20 @@ $("#sfxRows").onclick = async (e) => {
 $("#sfxRows").addEventListener("change", async (e) => {
   const tr = e.target.closest("tr"); const f = e.target.dataset.f; if (!tr || !f) return;
   const body = f === "name" ? { name: e.target.value } : { tags: e.target.value.split(",") };
-  try { const d = await postJSON(`/api/sfx/${tr.dataset.id}`, body, "PUT"); $("#sfxStatus").textContent = `Saved ${d.id}`; }
-  catch (err) { $("#sfxStatus").textContent = "Save failed: " + err.message; }
-  loadSfx();
+  const s = sfx.find((x) => x.id === tr.dataset.id);
+  try {
+    const d = await postJSON(`/api/sfx/${tr.dataset.id}`, body, "PUT");
+    Object.assign(s, d);  // update only this row, so focus and scroll stay where they are
+    tr.dataset.id = d.id;
+    tr.querySelector("[data-play]").dataset.play = d.file;
+    tr.querySelector('[data-f="name"]').value = d.id;
+    tr.querySelector('[data-f="tags"]').value = d.tags.join(", ");
+    renderSfxTags([...new Set(sfx.flatMap((x) => x.tags))].sort());
+    $("#sfxStatus").textContent = `Saved ${d.id}`;
+  } catch (err) {
+    $("#sfxStatus").textContent = "Save failed: " + err.message;
+    e.target.value = f === "name" ? s.id : s.tags.join(", ");
+  }
 });
 $("#sfxAdd").onclick = async () => {
   const src = $("#sfxLine").value.trim(); if (!src) return;
