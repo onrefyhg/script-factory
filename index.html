@@ -37,10 +37,16 @@
   .item .d { color:var(--muted); font-size:12px; white-space:nowrap }
   .x { background:none; border:0; color:var(--muted); cursor:pointer; padding:0 4px }
   .x:hover { color:#ff6b6b }
-  .idea { padding:12px; border:1px solid var(--line); border-radius:10px; margin-top:8px; cursor:pointer; background:var(--card) }
-  .idea:hover { border-color:#3a4553 }
-  .idea b { display:block; font-size:14px; font-weight:600 }
-  .idea span { color:var(--muted); font-size:13px }
+  .idea { position:relative; border:1px solid var(--line); border-radius:10px; margin-top:8px; background:var(--card) }
+  .idea:hover, .idea:focus-within { border-color:#3a4553 }
+  .idea.pinned { border-color:#5a4423 }
+  .idea-main { display:block; width:100%; text-align:left; background:none; border:0; color:var(--text); font:inherit; padding:12px 56px 12px 12px; cursor:pointer; border-radius:10px }
+  .idea-main b { display:block; font-size:14px; font-weight:600 }
+  .idea-main span { color:var(--muted); font-size:13px }
+  .idea-tools { position:absolute; top:8px; right:6px; display:flex }
+  .idea-tools button { background:none; border:0; color:var(--muted); cursor:pointer; font-size:14px; padding:2px 5px }
+  .idea-tools button:hover { color:var(--text) }
+  .idea-tools .pin.on { color:#e9c48b }
   #rules { min-height:360px; font-size:13.5px; line-height:1.55 }
   .hint { color:var(--muted); font-size:13px; margin:8px 0 0 }
   .nav { display:flex; gap:4px; justify-content:center; padding:18px 0 0 }
@@ -187,12 +193,19 @@ $("#trends").onclick = (e) => {
 // ideas
 async function loadIdeas() {
   let l; try { l = await getJSON("/api/ideas"); } catch (e) { $("#ideaStatus").textContent = "Couldn't load ideas: " + e.message; return; }
-  $("#ideas").innerHTML = l.map((x, i) => `<div class="idea" data-i="${i}"><b>${esc(x.title)}</b><span>${esc(x.noncha)}</span></div>`).join("")
+  $("#ideas").innerHTML = l.map((x, i) => `<div class="idea ${x.pinned ? "pinned" : ""}" data-i="${i}">
+      <button class="idea-main" title="Use this idea"><b>${esc(x.title)}</b><span>${esc(x.noncha)}</span></button>
+      <span class="idea-tools"><button class="pin ${x.pinned ? "on" : ""}" data-pin aria-label="${x.pinned ? "Unpin" : "Pin"} idea" title="${x.pinned ? "Unpin" : "Pin"}">${x.pinned ? "★" : "☆"}</button><button data-dismiss aria-label="Dismiss idea" title="Dismiss">✕</button></span>
+    </div>`).join("")
     || `<p class="hint">Click Brainstorm to get ideas that mix this week's trends with POV situations.</p>`;
-  $("#ideas").onclick = (e) => {
+  $("#ideas").onclick = async (e) => {
     const c = e.target.closest(".idea"); if (!c) return;
     const x = l[+c.dataset.i];
-    $("#idea").value = `- ${x.title}\n- Noncha: ${x.noncha}`; $("#idea").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
+    try {
+      if (e.target.closest("[data-pin]")) { await post(`/api/ideas/${x.id}`, { pinned: !x.pinned }, "PUT"); return loadIdeas(); }
+      if (e.target.closest("[data-dismiss]")) { await req(`/api/ideas/${x.id}`, { method: "DELETE" }); return loadIdeas(); }
+    } catch (err) { $("#ideaStatus").textContent = err.message; return; }
+    $("#idea").value = `- ${x.title}\n- Noncha: ${x.noncha}`; $("#idea").focus(); $("#idea").scrollIntoView({ behavior: "smooth", block: "center" });
   };
 }
 $("#brainstorm").onclick = async () => {

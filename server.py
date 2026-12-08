@@ -96,14 +96,23 @@ Return ONLY a JSON array of max 15 objects {{"name": short name, "type": "game|m
 
 IDEAS_PROMPT = """You brainstorm YouTube Shorts for "Noncha" (Roblox-style 3D animation, POV comedy sketches, max 30 s).
 Mix the trends of this week with POV situations everyone recognises (school, parents, siblings, friends, gaming, doctor, food...).
-At least 5 of the 8 ideas use a trend from the list. Noncha is a boy (he/him).
+At least 5 of the 8 ideas use a trend from the list. Use the trend as the SETTING or the GAME the characters are in
+(they are playing it, it is the place, it is the event), not as a clause tacked onto an unrelated joke. Noncha is a boy (he/him).
 Trends this week: {trends}
 {format_rules}
 {extra}
+VARIETY: the 8 ideas must not share one template. Give each idea a different twist type, chosen from:
+misdirection (the setup makes you expect the wrong thing), role reversal (the kid acts like the parent, the teacher acts like the student...),
+escalation (a small thing gets absurdly out of hand), the narrator is the problem (Noncha turns out to be the cause),
+callback (the first line comes back with a new meaning at the end), literal interpretation (someone takes a phrase literally),
+wrong expert (someone is far too confident), time skip (the same moment later, now worse). Use at least 6 different types.
+Do NOT repeat or closely rephrase any of these existing ideas and scripts:
+{avoid}
 Give 8 different ideas. Each has:
 - "title": the video title, starts with "POV:", ends with one emoji (like 💀 😭 😐)
 - "noncha": one short sentence on what Noncha does in it (Noncha's role)
-Return ONLY a JSON array of objects {{"title": ..., "noncha": ...}}. No other text."""
+- "twist": the twist type you used (one of the types above)
+Return ONLY a JSON array of objects {{"title": ..., "noncha": ..., "twist": ...}}. No other text."""
 
 SUS_RULES = """FORMAT: SUS REVEAL (this overrides the length and scene count above).
 An innocent, relatable situation turns a little weird. The other character gives an innocent explanation that does not quite add up,
@@ -189,16 +198,46 @@ def trends_state():
     return {"items": t["items"], "updated": time.strftime("%d %b", time.localtime(t["updated"])) if t["updated"] else None, "job": running}
 
 
+def visible_trend_names():
+    return [x["name"] for x in read_json(TRENDS, {"items": []})["items"]]
+
+
 def make_ideas(extra, format_name="pov"):
     for _ in range(120):  # if the trends are being refreshed, wait for them first
         if not any(j.get("key") == "trends" and j["state"] == "running" for j in JOBS.values()):
             break
         time.sleep(2)
-    names = ", ".join(x["name"] for x in read_json(TRENDS, {"items": []})["items"]) or "(no trend list, use what you know is popular with kids now)"
-    items = json_array(claude(IDEAS_PROMPT.format(trends=names, format_rules=fmt(format_name)["rules"], extra=f"Direction from the user: {extra}" if extra.strip() else "")))
-    items = [{"title": x.get("title", ""), "noncha": x.get("noncha", "")} for x in items if isinstance(x, dict) and x.get("title")]
-    IDEAS.write_text(json.dumps(items, ensure_ascii=False, indent=1))
+    names = ", ".join(visible_trend_names()) or "(no trend list, use what you know is popular with kids now)"
+    old = ideas()
+    avoid = [i["title"] for i in old[:30]] + [title_of(f.read_text()) for f in sorted(SCRIPTS.glob("*.md"), reverse=True)[:40]]
+    items = json_array(claude(IDEAS_PROMPT.format(trends=names, format_rules=fmt(format_name)["rules"],
+                                                  avoid="\n".join("- " + a for a in avoid) or "(none yet)",
+                                                  extra=f"Direction from the user: {extra}" if extra.strip() else "")))
+    now = time.time()
+    new = [{"id": uuid.uuid4().hex[:8], "title": x.get("title", ""), "noncha": x.get("noncha", ""), "twist": x.get("twist", ""),
+            "format": format_name, "created": now, "pinned": False}
+           for x in items if isinstance(x, dict) and x.get("title")]
+    with ILOCK:
+        old = ideas()
+        pinned = [i for i in old if i.get("pinned")]
+        rest = [i for i in old if not i.get("pinned")]
+        save_ideas(pinned + new + rest[:40])  # pinned first, then the new batch, then older ones (capped)
     return "ideas"
+
+
+ILOCK = threading.Lock()
+
+
+def ideas():
+    items = read_json(IDEAS, [])
+    for i in items:  # older files had no ids
+        i.setdefault("id", uuid.uuid4().hex[:8])
+        i.setdefault("pinned", False)
+    return items
+
+
+def save_ideas(items):
+    IDEAS.write_text(json.dumps(items, ensure_ascii=False, indent=1))
 
 
 def save(sid, text):
@@ -455,7 +494,10 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/trends":
             return self.send(200, trends_state())
         if p == "/api/ideas":
-            return self.send(200, read_json(IDEAS, []))
+            with ILOCK:
+                items = ideas()
+                save_ideas(items)  # persist ids for old files
+            return self.send(200, items)
         if p == "/api/rules":
             return self.send(200, rules(), "text/plain")
         if p == "/api/scripts":
@@ -521,6 +563,18 @@ class H(BaseHTTPRequestHandler):
             elif RULES.exists():
                 RULES.unlink()  # empty = back to the default rules
             return self.send(200, rules(), "text/plain")
+        m = re.fullmatch(r"/api/ideas/([a-f0-9]+)", self.path)
+        if m:
+            b = self.body()
+            with ILOCK:
+                items = ideas()
+                it = next((i for i in items if i["id"] == m.group(1)), None)
+                if not it:
+                    return self.send(404, {"error": "idea not found"})
+                it["pinned"] = bool(b.get("pinned"))
+                items = [i for i in items if i["pinned"]] + [i for i in items if not i["pinned"]]
+                save_ideas(items)
+            return self.send(200, it)
         m = re.fullmatch(r"/api/sfx/([a-z0-9_]+)", self.path)
         if m:
             b = self.body()
@@ -535,6 +589,15 @@ class H(BaseHTTPRequestHandler):
         self.send(200, {"ok": True})
 
     def do_DELETE(self):
+        m = re.fullmatch(r"/api/ideas/([a-f0-9]+)", self.path)
+        if m and self.ok_host():
+            with ILOCK:
+                items = ideas()
+                keep = [i for i in items if i["id"] != m.group(1)]
+                if len(keep) == len(items):
+                    return self.send(404, {"error": "idea not found"})
+                save_ideas(keep)
+            return self.send(200, {"ok": True})
         m = re.fullmatch(r"/api/sfx/([a-z0-9_]+)", self.path)
         if m and self.ok_host():
             try:
