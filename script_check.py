@@ -19,8 +19,9 @@ SFX_ID = re.compile(r"\b((?:meme|sfx)_[a-z0-9_]+)\b")
 CUE = re.compile(r'^\s*\{.*"sfx"\s*:.*\}\s*$')
 # a pause the scene describes: "1s pause", "pause of 0.8 s", "one second of silence"
 NUMBER_WORDS = {"half a": 0.5, "a": 1, "one": 1, "two": 2, "three": 3}
-PAUSE = re.compile(r"(?:(\d+(?:\.\d+)?)|(half a|one|two|three|a))\s*(?:-\s*)?(?:s|sec|secs|second|seconds)\b\s*(?:of\s+)?(?:pause|silence|beat)"
-                   r"|(?:pause|silence)\D{0,12}?(\d+(?:\.\d+)?)\s*(?:s|sec|second)", re.I)
+# never across a line break: "Time: 0.0-2.0s" followed by a "Beat:" line is not a pause
+PAUSE = re.compile(r"(?:(\d+(?:\.\d+)?)|(half a|one|two|three|a))[ \t]*(?:-[ \t]*)?(?:s|sec|secs|second|seconds)\b[ \t]*(?:of[ \t]+)?(?:pause|silence|beat)"
+                   r"|(?:pause|silence)[^\d\n]{0,12}?(\d+(?:\.\d+)?)[ \t]*(?:s|sec|second)", re.I)
 
 
 MAP = "Brookhaven"  # the map is ALWAYS Brookhaven: implied, never written
