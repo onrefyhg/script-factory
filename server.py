@@ -24,6 +24,7 @@ SCRIPTS = DATA / "scripts"
 TRENDS = DATA / "trends.json"
 IDEAS = DATA / "ideas.json"
 HIDDEN_TRENDS = DATA / "hidden_trends.json"
+META = DATA / "script_meta.json"  # per script: which brainstorm idea it came from
 STATUS = DATA / "status.json"  # per script: "written" (default) or "rendered"
 # terms that are not advertiser-friendly for a kids/teen channel (insults, slurs, sexual, drugs); checked as whole words
 BLOCKED_TREND_WORDS = ["chud", "gyatt", "rizzler sex", "sigma male grindset", "goon", "gooning", "edging", "fanum tax sex",
@@ -474,15 +475,52 @@ def finish(text):
     return text, sound_fixes + warnings
 
 
-def generate(idea, trend, format_name="pov"):
+def find_idea(idea_id):
+    if not idea_id:
+        return None
+    it = next((i for i in ideas() if i["id"] == idea_id), None)
+    if not it:  # dismissed or cleared since: the history still has the key fields
+        it = next((dict(h, fmt=h.get("format")) for h in brainstorm.history() if h.get("id") == idea_id), None)
+    return it
+
+
+def idea_brief(it):
+    """The full brainstorm idea for the script prompt. The punchline is a hard requirement."""
+    if not it:
+        return ""
+    cat = brainstorm.catalog()
+    f = next((x for x in cat["formats"] if x["id"] == it.get("fmt")), None)
+    trend = next((t for t in visible_trends() if t["name"] == it.get("trend")), None) if it.get("trend") else None
+    rows = [f"Title: {it.get('title', '')}"]
+    if f:
+        rows.append(f"Comedy format: {f['name']}: {f['structure']}")
+    for key, label in (("premise", "Premise"), ("punchline", "Punchline (the LAST shot must deliver exactly this; do not swap it for another joke)"),
+                       ("noncha", "Noncha's role"), ("setting", "Setting"), ("other", "Main other character"), ("cast", "Cast")):
+        if it.get(key):
+            rows.append(f"{label}: {it[key] if isinstance(it[key], str) else ', '.join(it[key])}")
+    if it.get("trend"):
+        ty = brainstorm.trend_type(trend) if trend else "trend"
+        rows.append(f"Trend: {it['trend']} ({ty}). " + {"game": "It is the SETTING or the game Noncha is playing, never a speaker.",
+                                                         "event": "It is the timing or context.",
+                                                         }.get(ty, "Something a character says or does once, naturally."))
+    return "THE IDEA FROM THE BRAINSTORM (keep this premise and end on this punchline):\n" + "\n".join("- " + r for r in rows) + "\n\n"
+
+
+def generate(idea, trend, format_name="pov", idea_id=None):
     f = fmt(format_name)
+    brief = idea_brief(find_idea(idea_id))
     text = claude(SCRIPT_PROMPT.format(rules=rules(), example=(APP / f["example"]).read_text(), format_rules=f["rules"], layout=LAYOUT,
                                        sound=SOUND_RULES.format(library=sound_list_for_prompt()),
-                                       idea=idea.strip() or "(pick something funny around the trend)",
+                                       idea=brief + (("Notes from the user:\n" if brief else "") + idea.strip() if idea.strip() else
+                                                     ("" if brief else "(pick something funny around the trend)")),
                                        trend=f"Trend to use: {trend}\n" if trend else ""))
     text, warnings = finish(text)
     sid = time.strftime("%Y%m%d-%H%M%S")
     save(sid, text)
+    if idea_id:
+        meta = read_json(META, {})
+        meta[sid] = {"idea_id": idea_id}
+        META.write_text(json.dumps(meta, indent=1))
     return {"sid": sid, "warnings": warnings}
 
 
@@ -527,6 +565,8 @@ class H(BaseHTTPRequestHandler):
         p = self.path
         if p == "/":
             return self.send(200, (APP / "index.html").read_text(), "text/html")
+        if p == "/favicon.ico":
+            return self.send(204, b"")
         if p == "/api/trends":
             return self.send(200, trends_state())
         if p == "/api/ideas":
@@ -571,7 +611,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(403, {})
         b, p = self.body(), self.path
         if p == "/api/generate":
-            return self.send(200, {"job": job(lambda: generate(b.get("idea", ""), b.get("trend", ""), b.get("format", "pov")))})
+            return self.send(200, {"job": job(lambda: generate(b.get("idea", ""), b.get("trend", ""), b.get("format", "pov"), b.get("idea_id")))})
         if p == "/api/trends":
             return self.send(200, {"job": job(refresh_trends, "trends")})
         if p == "/api/trends/hide":

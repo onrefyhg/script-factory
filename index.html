@@ -49,6 +49,13 @@
   .idea-tools button { background:none; border:0; color:var(--muted); cursor:pointer; font-size:14px; padding:2px 5px }
   .idea-tools button:hover { color:var(--text) }
   .idea-tools .pin.on { color:#e9c48b }
+  .idea-main .prem { display:block; color:var(--text); opacity:.85; margin-top:4px }
+  .idea-extra { padding:0 12px 6px; font-size:13px; color:var(--muted) }
+  .idea-extra summary { cursor:pointer; list-style:none; font-size:12px }
+  .idea-extra summary::-webkit-details-marker { display:none }
+  .idea-extra[open] summary .arr { display:inline-block; transform:rotate(90deg) }
+  .idea-extra p { margin:4px 0 2px; color:var(--text); opacity:.85 }
+  .idea-role { padding:0 12px 6px; font-size:12px; color:var(--muted) }
   .idea-tags { display:flex; justify-content:space-between; gap:8px; padding:0 12px 10px; font-size:12px; color:var(--muted) }
   .idea-tags .link { font-size:12px }
   .idea-links { display:flex; gap:14px; margin-top:6px }
@@ -181,6 +188,7 @@ const getJSON = async (url) => (await req(url)).json();
 const getText = async (url) => (await req(url)).text();
 const post = (url, body, method = "POST") => req(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 const postJSON = async (url, body, method) => (await post(url, body, method)).json();
+let ideaId = null, ideaTitle = "";  // the brainstorm idea in #idea, sent along so the server can use all its fields
 let trend = "", cur = null, saveT = null, format = localStorage.getItem("sf-format") || "sus";
 function renderFormat() { document.querySelectorAll("#formats .trend").forEach((b) => b.classList.toggle("on", b.dataset.f === format)); $("#brainstorm").textContent = format === "sus" ? "Brainstorm sus ideas" : "Brainstorm ideas"; }
 document.querySelector("#formats").onclick = (e) => { const b = e.target.closest(".trend"); if (!b) return; format = b.dataset.f; localStorage.setItem("sf-format", format); renderFormat(); };
@@ -235,8 +243,11 @@ $("#trends").onclick = async (e) => {
 async function loadIdeas() {
   let l; try { l = await getJSON("/api/ideas"); } catch (e) { $("#ideaStatus").textContent = "Couldn't load ideas: " + e.message; return; }
   $("#ideas").innerHTML = l.map((x, i) => `<div class="idea ${x.pinned ? "pinned" : ""}" data-i="${i}">
-      <button class="idea-main" title="Use this idea"><b>${esc(x.title)}</b><span>${esc(x.noncha)}</span></button>
-      ${x.fmt_name || x.trend ? `<div class="idea-tags"><span>${esc([x.fmt_name, x.trend].filter(Boolean).join(" · "))}</span>${x.fmt ? `<button class="link" data-more title="Same format, everything else different">more like this</button>` : ""}</div>` : ""}
+      ${x.premise ? `<button class="idea-main" title="Use this idea"><b>${esc(x.title)}</b><span class="prem">${esc(x.premise)}</span></button>
+      ${x.punchline ? `<details class="idea-extra"><summary>punchline <span class="arr">▸</span></summary><p>${esc(x.punchline)}</p></details>` : ""}
+      ${x.noncha ? `<div class="idea-role">Noncha: ${esc(x.noncha)}</div>` : ""}`
+      : `<button class="idea-main" title="Use this idea"><b>${esc(x.title)}</b><span>${esc(x.noncha || "")}</span></button>`}
+      ${x.fmt_name || x.trend ? `<div class="idea-tags"><span>${esc([x.fmt_name, x.trend, x.score ? "score " + x.score : ""].filter(Boolean).join(" · "))}</span>${x.fmt ? `<button class="link" data-more title="Same format, everything else different">more like this</button>` : ""}</div>` : ""}
       <span class="idea-tools"><button class="pin ${x.pinned ? "on" : ""}" data-pin aria-label="${x.pinned ? "Unpin" : "Pin"} idea" title="${x.pinned ? "Unpin" : "Pin"}">${x.pinned ? "★" : "☆"}</button><button data-dismiss aria-label="Dismiss idea" title="Dismiss">✕</button></span>
     </div>`).join("")
     || `<p class="hint">Click Brainstorm to get ideas that mix this week's trends with POV situations.</p>`;
@@ -249,7 +260,11 @@ async function loadIdeas() {
       if (e.target.closest("[data-more]")) return brainstorm({ like: x.id, format: x.format || format });
       if (!e.target.closest(".idea-main")) return;
     } catch (err) { $("#ideaStatus").textContent = err.message; return; }
-    $("#idea").value = `- ${x.title}\n- Noncha: ${x.noncha}`; $("#idea").focus(); $("#idea").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("#idea").value = [x.title, x.premise && "Premise: " + x.premise, x.punchline && "Punchline: " + x.punchline, x.noncha && "Noncha: " + x.noncha]
+      .filter(Boolean).map((l) => "- " + l).join("\n");
+    ideaId = x.id; ideaTitle = x.title;
+    if (x.format && x.format !== format) { format = x.format; localStorage.setItem("sf-format", format); renderFormat(); }
+    $("#idea").focus(); $("#idea").scrollIntoView({ behavior: "smooth", block: "center" });
   };
 }
 const ideaBtns = () => ["#brainstorm", "#surprise", "#clearIdeas"].map((q) => $(q));
@@ -327,7 +342,8 @@ async function run(url, body, label) {
 }
 $("#go").onclick = () => {
   if (!$("#idea").value.trim() && !trend) return ($("#status").textContent = "Write an idea or pick a trend.");
-  run("/api/generate", { idea: $("#idea").value, trend, format }, "Writing");
+  if (ideaId && !$("#idea").value.includes(ideaTitle)) ideaId = null;  // the user replaced the idea with their own
+  run("/api/generate", { idea: $("#idea").value, trend, format, idea_id: ideaId }, "Writing");
 };
 $("#idea").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#go").click(); } });
 $("#change").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#redo").click(); } });
