@@ -14,6 +14,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import script_check
 import sfx_import
 
 APP = Path(__file__).resolve().parent
@@ -33,10 +34,7 @@ Noncha is a boy (he/him).
 The rules every video must follow:
 {rules}
 {format_rules}
-Use EXACTLY the layout of the example (same headings, same order), with two additions:
-- in every scene, add " Time: <start>-<end>s" right under the scene heading, and " Sound: <sound ids>" after Tone
-- at the very end, the audio track block (see SOUND below)
-Output only the script, nothing before or after it.
+{layout}
 
 {sound}
 
@@ -58,6 +56,27 @@ End the script with this block, one cue per line, t = seconds from the start of 
 {{"t": 0.0, "sfx": "sfx_whoosh_1", "vol": 0.8, "note": "camera bump"}}
 {{"t": 1.2, "sfx": "meme_vine_boom", "vol": 1.0, "note": "punchline"}}"""
 
+LAYOUT = """Use EXACTLY the layout of the example (same headings, same order):
+- Short Overview has a "Cast:" block: one indented line per character, "Name: one-line look · voice: voice description".
+  Noncha is always in it. Every character who speaks must be in the Cast.
+- Every scene has " Time: <start>-<end>s" right under the heading. Scenes are back to back from 0.0s with no gaps or overlaps.
+- Every dialogue line names the speaker: " Dialogue (Noncha): “...”" or " Dialogue (Dad): “...”". A silent scene: " Dialogue: (none)".
+  If two characters talk in one scene, write two Dialogue lines.
+- Timing: people speak about 2.5 words per second. Give every scene enough time for its words (plus any pause it describes).
+- " Sound: <sound ids>" after Tone in every scene, and the audio track block at the very end (see SOUND below).
+Output only the script, nothing before or after it."""
+
+REPAIR_PROMPT = """Here is a script for the Noncha channel:
+---
+{script}
+---
+A checker found these problems:
+{warnings}
+
+Fix them. If dialogue does not fit, either give the scene more time (shift the next scenes and the audio track cues)
+or cut words, but stay within the length rules. Keep the exact same layout and everything else.
+Output only the full fixed script, nothing before or after it."""
+
 CHANGE_PROMPT = """Here is a script for the Noncha channel:
 ---
 {script}
@@ -68,8 +87,8 @@ The rules every video must follow:
 {sound}
 
 Change it like this: {change}
-Keep the exact same layout (including the Time and Sound lines and the audio track block) and everything that already works.
-Output only the full new script, nothing before or after it."""
+Keep everything that already works.
+{layout}"""
 
 TRENDS_PROMPT = """Today is {today}. Use web search to find what is trending THIS WEEK with kids and teens:
 Roblox games, memes, slang, viral moments, and holidays or events coming up.
@@ -255,12 +274,12 @@ def validate_cues(text):
 
 
 def video_length(text, cues):
+    ends = [float(x) for x in re.findall(r"Time:\s*[\d.]+\s*[-–]\s*([\d.]+)", text)]
+    if ends:
+        return max(ends)  # the last scene's end is the real length
     m = re.search(r"Maximum video length:\s*([\d.]+)", text)
     if m:
         return float(m.group(1))
-    ends = [float(x) for x in re.findall(r"Time:\s*[\d.]+\s*[-–]\s*([\d.]+)", text)]
-    if ends:
-        return max(ends)
     return max((c["t"] for c in cues), default=0) + 2
 
 
@@ -277,9 +296,18 @@ def render_track(sid):
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
     parts = []
     for i, c in enumerate(cues):
-        cmd += ["-i", str(sfx_import.LIB_DIR / lib[c["sfx"]]["file"])]
+        f = str(sfx_import.LIB_DIR / lib[c["sfx"]]["file"])
         ms = int(round(c["t"] * 1000))
-        parts.append(f"[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={c['vol']},adelay={ms}:all=1[a{i}]")
+        chain = f"[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={c['vol']}"
+        if c["sfx"].startswith("sfx_bed_"):
+            # beds (rain, wind, chatter...) loop until the end of the video and fade out
+            rest = max(0.1, length - c["t"])
+            fade = min(0.8, rest / 2)
+            cmd += ["-stream_loop", "-1", "-i", f]
+            chain += f",atrim=0:{rest:.3f},asetpts=PTS-STARTPTS,afade=t=out:st={rest - fade:.3f}:d={fade:.3f}"
+        else:
+            cmd += ["-i", f]
+        parts.append(f"{chain},adelay={ms}:all=1[a{i}]")
     mix = "".join(f"[a{i}]" for i in range(len(cues)))
     parts.append(f"{mix}amix=inputs={len(cues)}:normalize=0:dropout_transition=0,apad=whole_dur={length},atrim=0:{length}[out]")
     cmd += ["-filter_complex", ";".join(parts), "-map", "[out]", "-ar", "48000", "-c:a", "pcm_s16le", str(out)]
@@ -354,13 +382,30 @@ def sfx_delete(sid):
 # ------------------------------------------------------------------ scripts
 
 
+def finish(text):
+    """Fix sound ids, check the script, and do one repair pass with the model when dialogue does not fit."""
+    text, sound_fixes = validate_cues(text)
+    ids = [s["id"] for s in sounds()]
+    warnings, fit = script_check.check(text, ids)
+    if fit:
+        try:
+            fixed, more_fixes = validate_cues(claude(REPAIR_PROMPT.format(script=text, warnings="\n".join("- " + x for x in warnings))))
+            w2, _ = script_check.check(fixed, ids)
+            if len(w2) <= len(warnings):
+                text, warnings, sound_fixes = fixed, w2, sound_fixes + more_fixes
+                warnings = ["Note: dialogue timing was auto-repaired once"] + warnings
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Auto-repair failed: {e}")
+    return text, sound_fixes + warnings
+
+
 def generate(idea, trend, format_name="pov"):
     f = fmt(format_name)
-    text = claude(SCRIPT_PROMPT.format(rules=rules(), example=(APP / f["example"]).read_text(), format_rules=f["rules"],
+    text = claude(SCRIPT_PROMPT.format(rules=rules(), example=(APP / f["example"]).read_text(), format_rules=f["rules"], layout=LAYOUT,
                                        sound=SOUND_RULES.format(library=sound_list_for_prompt()),
                                        idea=idea.strip() or "(pick something funny around the trend)",
                                        trend=f"Trend to use: {trend}\n" if trend else ""))
-    text, warnings = validate_cues(text)
+    text, warnings = finish(text)
     sid = time.strftime("%Y%m%d-%H%M%S")
     save(sid, text)
     return {"sid": sid, "warnings": warnings}
@@ -368,8 +413,9 @@ def generate(idea, trend, format_name="pov"):
 
 def change(sid, instruction):
     text = claude(CHANGE_PROMPT.format(script=(SCRIPTS / f"{sid}.md").read_text(), rules=rules(),
-                                       sound=SOUND_RULES.format(library=sound_list_for_prompt()), change=instruction))
-    text, warnings = validate_cues(text)
+                                       sound=SOUND_RULES.format(library=sound_list_for_prompt()), change=instruction,
+                                       layout=LAYOUT))
+    text, warnings = finish(text)
     save(sid, text)
     return {"sid": sid, "warnings": warnings}
 
