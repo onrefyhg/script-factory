@@ -88,6 +88,8 @@
   #extras .ex { display:flex; gap:10px; align-items:baseline; font-size:14px; padding:6px 0; border-top:1px solid var(--line) }
   #extras .ex span { flex:1 }
   #extras .ex small { color:var(--muted) }
+  .idea .susline { font-size:19px; font-weight:650; line-height:1.3; margin:2px 0 8px; letter-spacing:-.01em }
+  .idea .susline small { display:block; font-size:12px; font-weight:400; color:var(--muted); margin-top:3px; letter-spacing:0 }
   #extras .bad { color:#e9c48b; font-size:12px; display:block }
   #variants details { margin-top:22px; border-top:1px solid var(--line); padding-top:10px }
   #variants summary { cursor:pointer; color:var(--muted); font-size:13px }
@@ -314,8 +316,9 @@ $("#trends").onclick = async (e) => {
 async function loadIdeas() {
   let l; try { l = await getJSON("/api/ideas"); } catch (e) { $("#ideaStatus").textContent = "Couldn't load ideas: " + e.message; return; }
   $("#ideas").innerHTML = l.map((x, i) => `<div class="idea ${x.pinned ? "pinned" : ""}" data-i="${i}">
+      ${x.sus_line ? `<div class="susline">“${esc(x.sus_line)}”<small>${esc([x.sus_who, x.sus_where].filter(Boolean).join(" · "))}</small></div>` : ""}
       ${x.premise ? `<button class="idea-main" title="Use this idea"><b>${esc(x.title)}</b><span class="prem">${esc(x.premise)}</span></button>
-      ${x.punchline ? `<details class="idea-extra"><summary>punchline <span class="arr">▸</span></summary><p>${esc(x.punchline)}</p></details>` : ""}
+      ${x.punchline ? `<details class="idea-extra"><summary>${x.sus_line ? "escalation, reveal, re-sus" : "punchline"} <span class="arr">▸</span></summary>${x.sus_line ? `<p>${(x.escalation || []).map((e) => "↗ " + esc(e)).join("<br>")}</p><p>Reveal: ${esc(x.punchline)}</p>${x.resus ? `<p>Re-sus: ${esc(x.resus)}</p>` : ""}` : `<p>${esc(x.punchline)}</p>`}</details>` : ""}
       ${x.noncha ? `<div class="idea-role">Noncha: ${esc(x.noncha)}</div>` : ""}`
       : `<button class="idea-main" title="Use this idea"><b>${esc(x.title)}</b><span>${esc(x.noncha || "")}</span></button>`}
       ${x.fmt_name || x.trend ? `<div class="idea-tags"><span>${esc([x.fmt_name, x.trend].filter(Boolean).join(" · "))}${stars(x)}</span>${x.fmt ? `<button class="link" data-more title="Same format, everything else different">more like this</button>` : ""}</div>` : ""}

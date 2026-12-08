@@ -330,8 +330,10 @@ Return ONLY a JSON array with every id exactly once, best first:
 [{{"id": ..., "rank": 1, "verdict": "keep", "sense": n, "safe": n, "curiosity": n, "title_spoils": false, "title_clear": n{sus_field},
   "same_as": "", "critique": "..."}}]"""
 
-RANK_SUS = """- "sus": 1-5, this is SUS mode: 5 = a clear moment that looks suspicious or creepy and then a dumb, innocent reveal;
-  1 = nothing sus or creepy happens at all (a plain comedy idea)."""
+RANK_SUS = """- "sus": 1-5, this is SUS mode: how suspicious the "sus_line" sounds ON ITS OWN, out of context. 5 = a kid hears it and goes
+  "WAIT WHAT"; 3 = a bit odd; 1 = a normal sentence. Also judge the re-sus ending: weak re-sus = lower score.
+- "guessable": true when you can guess the innocent truth (the punchline) from the sus line alone (e.g. "we need to stuff him" at
+  Thanksgiving = obviously the turkey). The reveal must surprise."""
 
 REJECT_WORDS = re.compile(r"(?<!not )(?<!n't )(?<!never )\b(common|familiar|predictable|no real twist|flat|random)\b", re.I)
 
@@ -413,7 +415,13 @@ def check_candidate(raw, ctx):
     if not isinstance(raw, dict) or not raw.get("title"):
         return None, "no title"
     c = {k: script_check.strip_map(str(raw.get(k) or "")).strip() for k in ("format", "trend", "trend_role", "setting", "other", "title", "premise",
-                                                   "punchline", "noncha", "mechanic", "payoff", "sus_beat")}
+                                                   "punchline", "noncha", "mechanic", "payoff", "sus_beat", "sus_line", "sus_who",
+                                                   "sus_where", "resus")}
+    c["escalation"] = [script_check.strip_map(str(x)).strip() for x in (raw.get("escalation") or []) if str(x).strip()][:2] \
+        if isinstance(raw.get("escalation"), list) else ([str(raw["escalation"]).strip()] if raw.get("escalation") else [])
+    if ctx.get("mode") == "sus" and c["sus_line"]:
+        c["sus_line"] = c["sus_line"].strip(" “”\"'")
+        c["sus_beat"] = f"{c['sus_who'] or 'someone'} ({c['sus_where'] or 'out of view'}): “{c['sus_line']}”"
     c["title"] = clean_title(c["title"])
     c["props"] = sorted(prop_set(raw.get("props") if isinstance(raw.get("props"), list) else []))
     fmt = {f["id"]: f for f in ctx["allowed"]}.get(c["format"])
@@ -430,8 +438,13 @@ def check_candidate(raw, ctx):
     c["mechanic"] = mech[c["mechanic"].lower().strip(" .")]
     if not c["payoff"]:
         return None, "no payoff written"
-    if ctx.get("mode") == "sus" and len(c["sus_beat"]) < 8:
-        return None, "sus mode: no sus/creepy moment (sus_beat)"
+    if ctx.get("mode") == "sus":
+        if not c["sus_line"]:
+            return None, "sus mode: no sus line"
+        if len(re.findall(r"[A-Za-z0-9'’]+", c["sus_line"])) > 8:
+            return None, f"sus mode: the sus line has more than 8 words (“{c['sus_line']}”)"
+        if not c["escalation"] or not c["resus"]:
+            return None, "sus mode: no escalation lines or no re-sus ending"
     if not c["props"]:
         return None, "no props listed"
     names = {t["name"].lower(): t for t in trends}
@@ -643,7 +656,10 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
                               + f" Example: {f['example']}\n  payoff labels: " + " | ".join(m for m in f.get("mechanics", []) if m not in recent_mech_set)
                               for f in fmts),
             recent_payoffs="\n".join(f"- {x}" for x in recent_payoff_lines()) or "(none yet)",
-            sus_field='\n "sus_beat": the moment that looks suspicious or creepy,' if mode == "sus" else "",
+            sus_field=('\n "sus_line": the hook quote, max 8 words, the most suspicious line out of context (said, written or shown),'
+                       '\n "sus_who": who says or writes it, "sus_where": where Noncha hears or sees it (through the door, a note on the fridge…),'
+                       '\n "escalation": [1-2 lines or sounds that make it worse, each worse than the last],'
+                       '\n "resus": the last 1-2 s: one line or image that makes it suspicious again after the reveal,') if mode == "sus" else "",
             recent_props=", ".join(used_props) or "(none)",
             title_max=TITLE_MAX, per_pattern=1 if n <= 10 else 2,
             patterns="\n".join(f"- {p['name']}" for p in cat["title_patterns"] if p["id"] != "other"),
@@ -680,13 +696,14 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
         for i, c in enumerate(ok):
             c["cid"] = f"c{report['passes']}_{i}"
         items = "\n".join(json.dumps(dict({"id": c["cid"], "title": c["title"], "premise": c["premise"]},
-                                          **({"sus_beat": c["sus_beat"]} if mode == "sus" else {}), punchline=c["punchline"]),
+                                          **({"sus_line": c["sus_line"], "escalation": c["escalation"], "resus": c["resus"]}
+                                             if mode == "sus" else {}), punchline=c["punchline"]),
                                      ensure_ascii=False) for c in ok)
         earlier = "\n".join([f"- {x['title']}" + (f" — {x['premise'][:110]}" if x.get("premise") else "") for x in scripts[-25:]] +
                             [f"- {h.get('title')}" for h in recent_batches[-30:]]) or "(none)"
         got = {s.get("id"): s for s in json_array(model(RANK.format(
             n=len(ok), items=items, earlier=earlier, sus_rule=RANK_SUS if mode == "sus" else "",
-            sus_field=', "sus": n' if mode == "sus" else ""))) if isinstance(s, dict)}
+            sus_field=', "sus": n, "guessable": false' if mode == "sus" else ""))) if isinstance(s, dict)}
         kept = []
         for c in ok:
             s = got.get(c["cid"])
@@ -708,7 +725,9 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
                    f"critique says “{bad.group(1)}”" if bad else
                    f"sense {c['sense']}" if c["sense"] < MIN_SENSE else
                    f"safe {c['safe']}" if c["safe"] < 4 else
-                   f"sus {c['sus']} (no real sus/creepy moment)" if mode == "sus" and c["sus"] < 3 else
+                   f"sus {c['sus']} (the sus line isn't suspicious enough)" if mode == "sus" and c["sus"] < 4 else
+                   "the reveal is guessable from the sus line" if mode == "sus" and (s.get("guessable") is True or
+                                                                                    str(s.get("guessable")).lower() == "true") else
                    "the title spoils the punchline" if spoils else
                    f"title unclear without context ({c['title_clear']})" if c["title_clear"] < 4 else
                    f"title curiosity {c['curiosity']}" if c["curiosity"] < 3 and not relaxed else None)

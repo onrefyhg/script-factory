@@ -312,6 +312,7 @@ def make_ideas(extra, format_name="pov", like_id=None, surprise=False):
     def as_idea(c):
         return {"id": c.setdefault("idea_id", uuid.uuid4().hex[:8]), "title": c["title"], "noncha": c["noncha"],
                 "premise": c["premise"], "punchline": c["punchline"], "payoff": c.get("payoff", ""), "sus_beat": c.get("sus_beat", ""),
+                **({k: c[k] for k in ("sus_line", "sus_who", "sus_where", "escalation", "resus") if c.get(k)}),
                 "fmt": c["format"],
                 "fmt_name": c.get("fmt_name") or names.get(c["format"], c["format"]), "family": c["family"],
                 "pattern": c["pattern"], "mechanic": c["mechanic"], "props": c["props"], "trend": c["trend"],
@@ -939,7 +940,10 @@ def idea_brief(it, mode="pov"):
         rows.append(f"Comedy format: {f['name']}: {f['structure']}")
     punch = ("Innocent reveal (the reveal beat must show exactly this; the re-sus ending comes after it)" if mode == "sus" else
              "Punchline (the LAST shot must deliver exactly this; do not swap it for another joke)")
-    for key, label in (("premise", "Premise"), ("sus_beat", "The sus/creepy moment"), ("punchline", punch),
+    for key, label in (("premise", "Premise"), ("sus_line", "HOOK, the sus line (the first line of the video, word for word)"),
+                       ("sus_who", "Who says/writes the sus line"), ("sus_where", "Where Noncha hears or sees it"),
+                       ("sus_beat", "The sus/creepy moment"), ("escalation", "Escalation (each worse than the last)"), ("punchline", punch),
+                       ("resus", "Re-sus ending (the last 1-2 s)"),
                        ("noncha", "Noncha's role"), ("setting", "Setting"), ("other", "Main other character"), ("cast", "Cast")):
         if it.get(key):
             rows.append(f"{label}: {it[key] if isinstance(it[key], str) else ', '.join(it[key])}")
