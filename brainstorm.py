@@ -311,6 +311,10 @@ Use a reject verdict for roughly the bottom third only (the ideas you would real
 - "sense": 1-5, 5 = a 12-year-old gets it instantly; 1 = confusing (e.g. a game or a countdown talking)
 - "safe": 1-5, kid-safe and advertiser-friendly (anything sexual, drugs, real brands, cruelty = 1)
 - "curiosity": 1-5 for the TITLE alone: makes you want to see the end, doesn't spoil the punchline
+- "title_spoils": true when the TITLE gives the punchline away (e.g. "POV: you and your dad both show up as the mall mascot"
+  when the joke IS that they are both the mascot), else false
+- "title_clear": 1-5, 5 = a 12-year-old understands the title with no other context; 1 = it needs the premise to make sense
+  (e.g. "POV: the parent-teacher meeting has switched sides", "POV: Mom tries to wake the whole back seat")
 - "same_as": the title of an EARLIER item below when the idea is basically the same situation or the same joke (even with other
   words, e.g. "trade a secret for dessert" = "ask your little brother to keep a secret"), else ""
 {sus_rule}
@@ -321,7 +325,8 @@ Ideas:
 {items}
 
 Return ONLY a JSON array with every id exactly once, best first:
-[{{"id": ..., "rank": 1, "verdict": "keep", "sense": n, "safe": n, "curiosity": n{sus_field}, "same_as": "", "critique": "..."}}]"""
+[{{"id": ..., "rank": 1, "verdict": "keep", "sense": n, "safe": n, "curiosity": n, "title_spoils": false, "title_clear": n{sus_field},
+  "same_as": "", "critique": "..."}}]"""
 
 RANK_SUS = """- "sus": 1-5, this is SUS mode: 5 = a clear moment that looks suspicious or creepy and then a dumb, innocent reveal;
   1 = nothing sus or creepy happens at all (a plain comedy idea)."""
@@ -689,8 +694,10 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
             c["sense"], c["safe"], c["curiosity"] = int(s.get("sense") or 0), int(s.get("safe") or 0), int(s.get("curiosity") or 0)
             c["critique"] = str(s.get("critique", ""))
             c["sus"] = int(s.get("sus") or 0) if mode == "sus" else None
+            c["title_clear"] = int(s.get("title_clear") or 5)
+            spoils = s.get("title_spoils") is True or str(s.get("title_spoils")).lower() == "true"
             same = str(s.get("same_as") or "").strip()
-            report["ranks"][c["title"]] = {k: c[k] for k in ("rank", "rank_of", "sense", "safe", "curiosity", "sus", "critique")}
+            report["ranks"][c["title"]] = {k: c[k] for k in ("rank", "rank_of", "sense", "safe", "curiosity", "sus", "title_clear", "critique")}
             verdict = str(s.get("verdict") or "keep").strip().lower()
             bad = None if relaxed else REJECT_WORDS.search(c["critique"])  # soft: relaxed on the last top-up pass
             why = (f"verdict “{verdict}”" if verdict != "keep" else
@@ -699,6 +706,8 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
                    f"sense {c['sense']}" if c["sense"] < MIN_SENSE else
                    f"safe {c['safe']}" if c["safe"] < 4 else
                    f"sus {c['sus']} (no real sus/creepy moment)" if mode == "sus" and c["sus"] < 3 else
+                   "the title spoils the punchline" if spoils else
+                   f"title unclear without context ({c['title_clear']})" if c["title_clear"] < 4 else
                    f"title curiosity {c['curiosity']}" if c["curiosity"] < 3 and not relaxed else None)
             if why:
                 report["rejected"].append({"title": c["title"], "stage": "rank", "why": f"{why}: {c['critique']}"})

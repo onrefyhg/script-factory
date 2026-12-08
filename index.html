@@ -231,6 +231,15 @@ const post = (url, body, method = "POST") => req(url, { method, headers: { "Cont
 const postJSON = async (url, body, method) => (await post(url, body, method)).json();
 let ideaId = null, ideaTitle = "";  // the brainstorm idea in #idea, sent along so the server can use all its fields
 let trend = "", cur = null, saveT = null, format = localStorage.getItem("sf-format") || "sus";
+// one indicator for every idea: ★–★★★ from the ranker's place in its batch (old ideas: their 1-10 score), else nothing
+function stars(x) {
+  let v = null;
+  if (x.rank && x.rank_of) v = x.rank_of > 1 ? 1 - (x.rank - 1) / (x.rank_of - 1) : 1;
+  else if (x.score) v = (Math.min(10, +x.score) - 1) / 9;
+  if (v === null || isNaN(v)) return "";
+  const n = v >= 0.67 ? 3 : v >= 0.34 ? 2 : 1;
+  return ` <span title="${["", "lower", "middle", "top"][n]} third of its batch" aria-label="${n} of 3 stars" style="color:#e9c48b;letter-spacing:1px">${"★".repeat(n)}<span style="opacity:.25">${"★".repeat(3 - n)}</span></span>`;
+}
 function renderFormat() { document.querySelectorAll("#formats .trend").forEach((b) => b.classList.toggle("on", b.dataset.f === format)); $("#brainstorm").textContent = format === "sus" ? "Brainstorm sus ideas" : "Brainstorm ideas"; }
 document.querySelector("#formats").onclick = (e) => { const b = e.target.closest(".trend"); if (!b) return; format = b.dataset.f; localStorage.setItem("sf-format", format); renderFormat(); };
 
@@ -300,7 +309,7 @@ async function loadIdeas() {
       ${x.punchline ? `<details class="idea-extra"><summary>punchline <span class="arr">▸</span></summary><p>${esc(x.punchline)}</p></details>` : ""}
       ${x.noncha ? `<div class="idea-role">Noncha: ${esc(x.noncha)}</div>` : ""}`
       : `<button class="idea-main" title="Use this idea"><b>${esc(x.title)}</b><span>${esc(x.noncha || "")}</span></button>`}
-      ${x.fmt_name || x.trend ? `<div class="idea-tags"><span>${esc([x.fmt_name, x.trend, x.rank ? `rank ${x.rank}/${x.rank_of}` : x.score ? "score " + x.score : ""].filter(Boolean).join(" · "))}</span>${x.fmt ? `<button class="link" data-more title="Same format, everything else different">more like this</button>` : ""}</div>` : ""}
+      ${x.fmt_name || x.trend ? `<div class="idea-tags"><span>${esc([x.fmt_name, x.trend].filter(Boolean).join(" · "))}${stars(x)}</span>${x.fmt ? `<button class="link" data-more title="Same format, everything else different">more like this</button>` : ""}</div>` : ""}
       <span class="idea-tools"><button class="pin ${x.pinned ? "on" : ""}" data-pin aria-label="${x.pinned ? "Unpin" : "Pin"} idea" title="${x.pinned ? "Unpin" : "Pin"}">${x.pinned ? "★" : "☆"}</button><button data-dismiss aria-label="Dismiss idea" title="Dismiss">✕</button></span>
     </div>`).join("")
     || `<p class="hint">Click Brainstorm to get ideas that mix this week's trends with POV situations.</p>`;
