@@ -23,6 +23,7 @@ SCRIPTS = DATA / "scripts"
 TRENDS = DATA / "trends.json"
 IDEAS = DATA / "ideas.json"
 HIDDEN_TRENDS = DATA / "hidden_trends.json"
+STATUS = DATA / "status.json"  # per script: "written" (default) or "rendered"
 # terms that are not advertiser-friendly for a kids/teen channel (insults, slurs, sexual, drugs); checked as whole words
 BLOCKED_TREND_WORDS = ["chud", "gyatt", "rizzler sex", "sigma male grindset", "goon", "gooning", "edging", "fanum tax sex",
                        "retard", "retarded", "simp", "incel", "porn", "nsfw", "sex", "sexy", "nude", "drug", "drugs", "weed",
@@ -373,7 +374,12 @@ def render_track(sid):
     mix = "".join(f"[a{i}]" for i in range(len(cues)))
     parts.append(f"{mix}amix=inputs={len(cues)}:normalize=0:dropout_transition=0,apad=whole_dur={length},atrim=0:{length}[out]")
     cmd += ["-filter_complex", ";".join(parts), "-map", "[out]", "-ar", "48000", "-c:a", "pcm_s16le", str(out)]
-    subprocess.run(cmd, check=True, capture_output=True, text=True)
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError("ffmpeg failed: " + (p.stderr or "").strip()[-300:])
+    st = read_json(STATUS, {})
+    st[sid] = "rendered"
+    STATUS.write_text(json.dumps(st, indent=1))
     return sid
 
 
@@ -525,7 +531,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, rules(), "text/plain")
         if p == "/api/scripts":
             fs = sorted(SCRIPTS.glob("*.md"), reverse=True)
-            return self.send(200, [{"id": f.stem, "title": title_of(f.read_text())} for f in fs])
+            st = read_json(STATUS, {})
+            return self.send(200, [{"id": f.stem, "title": title_of(f.read_text()), "status": st.get(f.stem, "written")} for f in fs])
         if p == "/api/sfx":
             ss = sounds()
             return self.send(200, {"sounds": ss, "tags": sorted({t for x in ss for t in x["tags"]})})
@@ -534,12 +541,14 @@ class H(BaseHTTPRequestHandler):
             if sfx_import.LIB_DIR.resolve() not in f.parents or not f.is_file():
                 return self.send(404, {})
             return self.send(200, f.read_bytes(), "audio/mpeg")
-        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/track", p)
+        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/track", p.split("?")[0])
         if m and (DATA / "renders" / f"{m.group(1)}_sfx_track.wav").exists():
             data = (DATA / "renders" / f"{m.group(1)}_sfx_track.wav").read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "audio/wav")
-            self.send_header("Content-Disposition", f'attachment; filename="{m.group(1)}_sfx_track.wav"')
+            self.send_header("Cache-Control", "no-store")
+            if "inline=1" not in p:
+                self.send_header("Content-Disposition", f'attachment; filename="{m.group(1)}_sfx_track.wav"')
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             return self.wfile.write(data)

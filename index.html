@@ -65,7 +65,29 @@
   .risk.meme { color:#e9c48b; border-color:#5a4423 }
   .tagf { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px }
   .warn { color:#e9c48b; font-size:13px; margin-top:8px; white-space:pre-line }
-  @media (max-width:1300px) { .page { grid-template-columns:minmax(0,760px); } aside { position:static; max-height:none } }
+  details.box > summary { list-style:none; cursor:pointer }
+  details.box > summary::-webkit-details-marker { display:none }
+  details.box > summary .label::after { content:"▾"; margin-left:8px; text-transform:none }
+  details.box:not([open]) > summary .label::after { content:"▸" }
+  .view { display:flex; gap:4px }
+  .view button { background:none; border:1px solid var(--line); color:var(--muted); border-radius:6px; padding:2px 10px; font:inherit; font-size:12px; cursor:pointer }
+  .view button.on { color:var(--text); border-color:var(--blue) }
+  .tl { display:flex; height:22px; border-radius:6px; overflow:hidden; border:1px solid var(--line); margin-bottom:12px }
+  .tl div { border-right:1px solid var(--bg); font-size:11px; color:#cfd6e0; display:flex; align-items:center; justify-content:center; background:#1d2633; cursor:pointer; overflow:hidden }
+  .tl div:nth-child(even) { background:#232e3d }
+  .scene { border:1px solid var(--line); border-radius:10px; background:var(--card); padding:12px 14px; margin-bottom:10px; font-size:14px }
+  .scene h3 { margin:0 0 6px; font-size:14px; display:flex; justify-content:space-between }
+  .scene h3 span { color:var(--muted); font-weight:400 }
+  .scene .k { color:var(--muted); display:inline-block; min-width:74px }
+  .scene .say { margin:4px 0 }
+  .scene .say b { color:#cfd6e0 }
+  .tag-st { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 5px; margin-right:6px }
+  .tag-st.rendered { color:#9fd3a7; border-color:#2f5a38 }
+  @media (max-width:1300px) {
+    .page { grid-template-columns:minmax(0,760px); gap:28px; padding-top:24px }
+    main { order:-1 }
+    aside { position:static; max-height:none }
+  }
 </style>
 </head>
 <body>
@@ -74,7 +96,7 @@
   <!-- left: brainstorm -->
   <aside>
     <p class="label">Ideas</p>
-    <input id="direction" placeholder="Direction (optional): e.g. school, Christmas">
+    <input id="direction" placeholder="Direction (optional): e.g. school, Christmas" aria-label="Brainstorm direction (optional)">
     <button class="main" id="brainstorm" style="width:100%">Brainstorm ideas</button>
     <span class="status" id="ideaStatus" style="margin:0;display:block"></span>
     <div id="ideas"></div>
@@ -89,15 +111,16 @@
 
     <p class="label"><span>Your idea</span></p>
     <div class="trends" id="formats" style="margin-bottom:10px"><button class="trend" data-f="sus">Sus reveal</button><button class="trend" data-f="pov">Normal POV</button></div>
-    <textarea id="idea" rows="5" placeholder="- POV: the doctor says it's serious&#10;- Noncha thinks it's the end&#10;- it's about something dumb"></textarea>
+    <textarea id="idea" rows="5" aria-label="Your idea" title="Cmd/Ctrl+Enter writes the script" placeholder="- POV: the doctor says it's serious&#10;- Noncha thinks it's the end&#10;- it's about something dumb"></textarea>
     <div><button class="main" id="go">Write script</button><span class="status" id="status"></span></div>
 
     <section id="out">
-      <p class="label"><span>Script <span id="saved" class="lc"></span></span></p>
-      <textarea id="script" spellcheck="false"></textarea>
+      <p class="label"><span>Script <span id="saved" class="lc"></span></span><span class="view lc" role="group" aria-label="Script view"><button class="on" data-view="text">Text</button><button data-view="scenes">Scenes</button></span></p>
+      <textarea id="script" spellcheck="false" aria-label="Script text"></textarea>
+      <div id="scenes" style="display:none"></div>
       <div class="row">
         <button class="btn" id="copy">Copy</button>
-        <input id="change" placeholder="Change something: e.g. funnier punchline, make it 15 seconds">
+        <input id="change" placeholder="Change something: e.g. funnier punchline, make it 15 seconds" aria-label="What to change (Enter to apply)">
         <button class="btn" id="redo">Change</button>
       </div>
       <div class="row"><button class="btn" id="render">Render SFX track</button><span class="status" id="renderStatus" style="margin:0"></span></div>
@@ -106,27 +129,30 @@
 
     <section class="saved">
       <p class="label">Saved scripts</p>
+      <input id="listSearch" placeholder="Search saved scripts" aria-label="Search saved scripts" style="margin-bottom:6px">
       <div id="list"></div>
     </section>
   </main>
 
   <!-- right: rules -->
   <aside>
-    <p class="label"><span>Rules for every video</span><button class="link" id="resetRules">reset</button></p>
-    <textarea id="rules" spellcheck="false"></textarea>
-    <div class="row"><button class="btn" id="saveRules">Save rules</button><span class="status" id="rulesStatus" style="margin:0"></span></div>
-    <p class="hint">Every new script and every change follows these.</p>
+    <details class="box" id="rulesBox" open>
+      <summary><p class="label"><span>Rules for every video</span></p></summary>
+      <textarea id="rules" spellcheck="false" aria-label="Rules for every video"></textarea>
+      <div class="row"><span class="status" id="rulesStatus" style="margin:0"></span><span style="flex:1"></span><button class="link" id="resetRules">reset to default</button></div>
+      <p class="hint">Saved automatically. Every new script and every change follows these.</p>
+    </details>
   </aside>
 </div>
 <div class="sfx-page" id="tab-sfx" style="display:none">
   <p class="label">Add a sound</p>
   <div class="row" style="margin-top:0">
-    <input id="sfxLine" placeholder="search: metal pipe   or a Myinstants link / .mp3 link / local file">
-    <input id="sfxTags" placeholder="tags: punchline,fail" style="max-width:220px">
+    <input id="sfxLine" placeholder="search: metal pipe   or a Myinstants link / .mp3 link / local file" aria-label="Sound to add: search term or link">
+    <input id="sfxTags" placeholder="tags: punchline,fail" style="max-width:220px" aria-label="Tags for the new sound">
     <button class="btn" id="sfxAdd">Add</button>
   </div>
   <span class="status" id="sfxStatus" style="margin:6px 0 0;display:block"></span>
-  <div class="row" style="margin-top:22px"><input id="sfxSearch" placeholder="Search sounds"><span class="status" id="sfxCount"></span></div>
+  <div class="row" style="margin-top:22px"><input id="sfxSearch" placeholder="Search sounds" aria-label="Search sounds"><span class="status" id="sfxCount"></span></div>
   <div class="tagf" id="sfxTagsFilter"></div>
   <table><thead><tr><th></th><th>Name (id)</th><th>Tags</th><th>Length</th><th>Source</th><th></th></tr></thead><tbody id="sfxRows"></tbody></table>
 </div>
@@ -226,10 +252,17 @@ $("#brainstorm").onclick = async () => {
 
 // rules
 async function loadRules() { try { $("#rules").value = await getText("/api/rules"); } catch (e) { $("#rulesStatus").textContent = "Couldn't load rules: " + e.message; } }
-$("#saveRules").onclick = async () => {
-  try { $("#rules").value = await (await post("/api/rules", { text: $("#rules").value }, "PUT")).text(); $("#rulesStatus").textContent = "Saved"; setTimeout(() => $("#rulesStatus").textContent = "", 1500); }
-  catch (e) { $("#rulesStatus").textContent = "Save failed: " + e.message; }
+let rulesT = null;
+$("#rules").oninput = () => {
+  clearTimeout(rulesT); $("#rulesStatus").textContent = "Unsaved changes…";
+  rulesT = setTimeout(async () => {
+    rulesT = null;
+    try { await post("/api/rules", { text: $("#rules").value }, "PUT"); $("#rulesStatus").textContent = "Saved"; }
+    catch (e) { $("#rulesStatus").textContent = "Save failed: " + e.message; }
+  }, 800);
 };
+window.addEventListener("beforeunload", (e) => { if (rulesT || saveT) { e.preventDefault(); e.returnValue = ""; } });
+if (window.innerWidth < 1300) $("#rulesBox").open = false;
 $("#resetRules").onclick = async () => {
   if (!confirm("Go back to the default rules?")) return;
   try { $("#rules").value = await (await post("/api/rules", { text: "" }, "PUT")).text(); } catch (e) { $("#rulesStatus").textContent = "Reset failed: " + e.message; }
@@ -237,9 +270,16 @@ $("#resetRules").onclick = async () => {
 
 // scripts
 async function loadList() {
-  let l; try { l = await getJSON("/api/scripts"); } catch (e) { $("#list").textContent = "Couldn't load scripts: " + e.message; return; }
-  $("#list").innerHTML = l.map((s) => `<div class="item" data-id="${s.id}"><span class="t">${esc(s.title)}</span><span><span class="d">${s.id.slice(6, 8)}/${s.id.slice(4, 6)} ${s.id.slice(9, 11)}:${s.id.slice(11, 13)}</span> <button class="x" data-del="${s.id}" title="Delete">✕</button></span></div>`).join("")
-    || `<span style="color:var(--muted);font-size:14px">Nothing yet.</span>`;
+  try { scriptList = await getJSON("/api/scripts"); } catch (e) { $("#list").textContent = "Couldn't load scripts: " + e.message; return; }
+  renderList();
+}
+let scriptList = [];
+$("#listSearch").oninput = () => renderList();
+function renderList() {
+  const q = $("#listSearch").value.toLowerCase();
+  const l = scriptList.filter((s) => !q || s.title.toLowerCase().includes(q));
+  $("#list").innerHTML = l.map((s) => `<div class="item" data-id="${s.id}"><span class="t">${esc(s.title)}</span><span><span class="tag-st ${s.status}">${s.status}</span><span class="d">${s.id.slice(6, 8)}/${s.id.slice(4, 6)} ${s.id.slice(9, 11)}:${s.id.slice(11, 13)}</span> <button class="x" data-del="${s.id}" title="Delete">✕</button></span></div>`).join("")
+    || `<span style="color:var(--muted);font-size:14px">${scriptList.length ? "No match." : "Nothing yet."}</span>`;
 }
 $("#list").onclick = async (e) => {
   const d = e.target.dataset.del;
@@ -253,7 +293,8 @@ $("#list").onclick = async (e) => {
 async function openScript(id) {
   try { $("#script").value = await getText(`/api/scripts/${id}`); } catch (e) { $("#status").textContent = "Couldn't open the script: " + e.message; return; }
   cur = id;
-  $("#out").style.display = "block"; $("#saved").textContent = ""; $("#warn").textContent = ""; $("#renderStatus").textContent = ""; $("#out").scrollIntoView({ behavior: "smooth" });
+  $("#out").style.display = "block"; $("#saved").textContent = ""; $("#warn").textContent = ""; $("#renderStatus").textContent = "";
+  renderScenes(); $("#out").scrollIntoView({ behavior: "smooth" });
 }
 async function run(url, body, label) {
   $("#go").disabled = $("#redo").disabled = true;
@@ -270,6 +311,8 @@ $("#go").onclick = () => {
   if (!$("#idea").value.trim() && !trend) return ($("#status").textContent = "Write an idea or pick a trend.");
   run("/api/generate", { idea: $("#idea").value, trend, format }, "Writing");
 };
+$("#idea").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#go").click(); } });
+$("#change").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#redo").click(); } });
 $("#redo").onclick = () => { if (cur && $("#change").value.trim()) run(`/api/scripts/${cur}/change`, { change: $("#change").value }, "Changing"); };
 $("#script").oninput = () => {
   clearTimeout(saveT); $("#saved").textContent = "";
@@ -281,13 +324,50 @@ $("#script").oninput = () => {
 };
 $("#copy").onclick = async () => { await navigator.clipboard.writeText($("#script").value); $("#copy").textContent = "Copied"; setTimeout(() => $("#copy").textContent = "Copy", 1200); };
 
+// scenes view (read-only, parsed from the text, which stays the source of truth)
+let view = "text";
+document.querySelector(".view").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return; view = b.dataset.view;
+  document.querySelectorAll(".view button").forEach((x) => x.classList.toggle("on", x === b));
+  $("#script").style.display = view === "text" ? "" : "none"; $("#scenes").style.display = view === "scenes" ? "" : "none";
+  renderScenes();
+};
+function parseScenes(text) {
+  const parts = text.split(/^(?=Scene\s+\d+)/m).slice(1);
+  return parts.map((p) => {
+    const body = p.split("🔊")[0];
+    const get = (k) => (body.match(new RegExp(`^\\s*${k}:\\s*(.*)$`, "m")) || [])[1] || "";
+    const tm = body.match(/^\s*Time:\s*([\d.]+)\s*[-–]\s*([\d.]+)/m);
+    const says = [...body.matchAll(/^\s*Dialogue(?:\s*\(([^)]*)\))?\s*:\s*(.*)$/gm)].map((m) => ({ who: m[1] || "", text: m[2] }));
+    return { head: p.split("\n")[0].trim(), t0: tm ? +tm[1] : null, t1: tm ? +tm[2] : null, camera: get("Camera"), fov: get("FOV"), character: get("Character"), tone: get("Tone"), sound: get("Sound"), says };
+  });
+}
+function renderScenes() {
+  if (view !== "scenes") return;
+  const sc = parseScenes($("#script").value);
+  if (!sc.length) { $("#scenes").innerHTML = `<p class="hint">No scenes found in the text.</p>`; return; }
+  const total = Math.max(...sc.map((s) => s.t1 || 0), 0.1);
+  $("#scenes").innerHTML = `<div class="tl" aria-label="Scene lengths">${sc.map((s, i) => { const d = (s.t1 ?? 0) - (s.t0 ?? 0); return `<div style="flex:${Math.max(d, 0.2)}" data-jump="${i}" title="${esc(s.head)} · ${d.toFixed(1)}s">${i + 1}</div>`; }).join("")}</div>`
+    + sc.map((s, i) => `<div class="scene" id="scene-${i}">
+        <h3>${esc(s.head)} <span>${s.t0 != null ? `${s.t0}–${s.t1}s · ${((s.t1 - s.t0) || 0).toFixed(1)}s` : "no time"}</span></h3>
+        <div><span class="k">Camera</span>${esc(s.camera)}${s.fov ? ` · FOV ${esc(s.fov)}` : ""}</div>
+        <div><span class="k">On screen</span>${esc(s.character)}</div>
+        ${s.says.map((d) => `<div class="say"><span class="k">${d.who ? esc(d.who) : "Dialogue"}</span>${esc(d.text)}</div>`).join("")}
+        ${s.tone ? `<div><span class="k">Tone</span>${esc(s.tone)}</div>` : ""}
+        <div><span class="k">Sound</span>${esc(s.sound) || "–"}</div>
+      </div>`).join("") + `<p class="hint">Total ${total.toFixed(1)}s. Edit in the Text view; this view follows it.</p>`;
+}
+$("#scenes").onclick = (e) => { const d = e.target.closest("[data-jump]"); if (d) document.getElementById("scene-" + d.dataset.jump).scrollIntoView({ behavior: "smooth", block: "center" }); };
+
 // render
 $("#render").onclick = async () => {
   if (!cur) return; $("#render").disabled = true; $("#renderStatus").textContent = "Rendering…";
   try {
     if (saveT) { clearTimeout(saveT); saveT = null; await post(`/api/scripts/${cur}`, { text: $("#script").value }, "PUT"); }
     const { job } = await postJSON(`/api/scripts/${cur}/render`); await wait(job);
-    $("#renderStatus").innerHTML = `<a href="/api/scripts/${cur}/track" style="color:var(--blue)">Download sfx_track.wav</a>`;
+    const src = `/api/scripts/${cur}/track?inline=1&v=${Date.now()}`;
+    $("#renderStatus").innerHTML = `<audio controls src="${src}" style="height:32px;vertical-align:middle"></audio> <a href="/api/scripts/${cur}/track" style="color:var(--blue)">Download sfx_track.wav</a>`;
+    loadList();
   } catch (e) { $("#renderStatus").textContent = "Render failed: " + e.message; }
   $("#render").disabled = false;
 };
