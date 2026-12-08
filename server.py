@@ -121,7 +121,7 @@ problem, and then say exactly where (scene number) and what to change, in one se
    alcohol, no gore, no slurs. Light dark humour and "sus" only by implication are fine. Roblox and Roblox games are fine.
 2. "follows_idea": {follows_q}
 3. "joke" (strict): (a) the punchline is clear without any explanation, (b) a 12-year-old gets it on the first watch,
-   (c) nothing explains the joke after the punchline (no line after the reveal that says what just happened).
+   (c) nothing explains the joke after the punchline (no line after the reveal that says what just happened).{joke_extra}
 Also write "premise" (one sentence: the situation) and "payoff" (3-6 words: what the last shot shows, e.g. "Dad exposed by a badge").
 Return ONLY this JSON:
 {{"safe": {{"ok": true, "detail": ""}}, "follows_idea": {{"ok": true, "detail": ""}}, "joke": {{"ok": true, "detail": ""}},
@@ -147,12 +147,19 @@ Only keep terms that are advertiser-friendly for a channel watched by kids and t
 (for example "chud"), anything sexual or suggestive, drugs, vaping, self-harm, violence and real-person drama.
 Return ONLY a JSON array of max 15 objects {{"name": short name, "type": "game|meme|slang|event|moment"}}. No other text."""
 
-SUS_RULES = """MODE: SUS (shorter: 10-15 seconds, 5-7 scenes).
-Something looks suspicious or creepy for a moment, and the reveal is dumb and innocent (or the other way round). The joke is never
-said out loud: the viewer fills it in, rewatches and comments. Follow the STRUCTURE of the idea's format below, not a fixed recipe:
-every sus video should look and sound different (different shots, different sounds, a different kind of reveal).
-Keep it ambiguous: "sus" only by implication. Never say or show anything sexual; it must stay fine for kids and advertisers.
-The strangeness can also be spooky or gross instead of sus."""
+SUS_RULES = """MODE: SUS: a dark misunderstanding, an innocent reveal, then it turns sus again. 10-18 seconds, 5-8 scenes.
+Noncha overhears or sees something that sounds terrible out of context. The viewer must believe the dark version until the reveal.
+MANDATORY BEATS, in this order (the STRUCTURE below has the details for this format):
+1. hook (0-2 s): the most suspicious line of the video, out of context, max 8 words, heard or seen by Noncha. It is the FIRST line.
+2. reaction (about 1 s): Noncha freezes. Close-up, snap zoom, a sting sound. No words, or one tiny gasp.
+3. escalation (1-2 beats): each line or sound worse than the last. Show only what Noncha sees or hears; never show the viewer the
+   innocent thing early, no hints, no winks.
+4. acts: Noncha does something: runs, plays hero, hides, or "calls the police" on a toy phone.
+5. reveal: the innocent truth in ONE shot. Nobody explains it; the picture says it all.
+6. resus (the last 1-2 s): one short line or image that makes it suspicious all over again, then a hard cut.
+DARK BUT SAFE: the dark version is about pets, objects, food, holidays and family (a turkey, a snowman, a goldfish, a toy).
+No sexual innuendo of any kind, no gore, no real harm, nobody really gets hurt.
+HINDSIGHT: every overheard line must be 100% innocent once you know the truth: rewatching, each line fits the innocent version exactly."""
 
 FORMATS = {
     "pov": {"example": "layout_template.md", "rules": ""},
@@ -651,11 +658,24 @@ def bible():
     return {c["name"].lower(): c for c in cast_members()}
 
 
-def check_ctx(sid=None, idea=None, loop=False):
-    """What the checks need: the library, the cast bible, the idea + its format, the loop flag and the last 10 other scripts."""
+def script_mode(sid=None, idea=None, mode=None):
+    """sus or pov: the mode it was written in (META), else the idea's batch mode, else pov (old scripts)."""
+    if mode in ("sus", "pov"):
+        return mode
+    if sid:  # a saved script: written before modes were stored = pov rules (its sus-only checks show n/a)
+        return read_json(META, {}).get(sid, {}).get("mode") or "pov"
+    return ((idea or {}).get("format") if (idea or {}).get("format") in ("sus", "pov") else None) or (idea or {}).get("mode") or "pov"
+
+
+def check_ctx(sid=None, idea=None, loop=False, mode=None):
+    """What the checks need: the library, the cast bible, the idea + its format, the loop flag, the mode and the last 10 other
+    scripts. In sus mode the format's beats are its mandatory sus beats."""
+    mode = script_mode(sid, idea, mode)
     fmt_entry = next((f for f in brainstorm.catalog()["formats"] if idea and f["id"] == idea.get("fmt")), None)
+    if fmt_entry and mode == "sus" and fmt_entry.get("sus_beats"):
+        fmt_entry = dict(fmt_entry, beats=fmt_entry["sus_beats"])
     others = [(f.stem, f.read_text()) for f in sorted(SCRIPTS.glob("*.md"), reverse=True) if f.stem != sid][:10]
-    return {"library": sounds(), "bible": bible(), "idea": idea, "fmt": fmt_entry, "loop": loop, "others": others}
+    return {"library": sounds(), "bible": bible(), "idea": idea, "fmt": fmt_entry, "loop": loop, "mode": mode, "others": others}
 
 
 def judge(text, ctx):
@@ -664,11 +684,15 @@ def judge(text, ctx):
     if idea:
         block = ("\nTHE IDEA this script was written from:\n" + "\n".join(f"- {k}: {idea[k]}" for k in ("title", "premise", "punchline") if idea.get(k))
                  + (f"\n- format: {ctx['fmt']['name']}: {ctx['fmt']['structure']}" if ctx.get("fmt") else ""))
-        q = "the premise AND the punchline of THE IDEA are both clearly in the script, and the last shot delivers that punchline (wording may differ)."
+        q = ("the premise AND the innocent reveal of THE IDEA are both clearly in the script; the reveal beat shows that truth (wording may differ)."
+             if ctx.get("mode") == "sus" else
+             "the premise AND the punchline of THE IDEA are both clearly in the script, and the last shot delivers that punchline (wording may differ).")
     else:
         block, q = "", "there is no idea to compare with: answer {\"ok\": true, \"detail\": \"no idea\"}."
     try:
-        out = claude(JUDGE_PROMPT.format(idea_block=block, script=text, follows_q=q))
+        extra = ("\n   SUS MODE: the punchline is the innocent reveal. ONE short re-sus line or image after it (that makes it suspicious again"
+                 " without explaining) is required and is not an explanation." if ctx.get("mode") == "sus" else "")
+        out = claude(JUDGE_PROMPT.format(idea_block=block, script=text, follows_q=q, joke_extra=extra))
         i, j = out.find("{"), out.rfind("}")
         ans = json.loads(out[i:j + 1], strict=False)
     except Exception as e:  # noqa: BLE001
@@ -760,7 +784,7 @@ def scan_script(sid, text=None, full=False):
     text = text if text is not None else (SCRIPTS / f"{sid}.md").read_text()
     meta = read_json(META, {}).get(sid, {})
     old = load_scan(sid) or {}
-    ctx = check_ctx(sid, find_idea(meta.get("idea_id")), bool(meta.get("loop", old.get("loop"))))
+    ctx = check_ctx(sid, find_idea(meta.get("idea_id")), bool(meta.get("loop", old.get("loop"))), meta.get("mode"))
     h = text_hash(text)
     if full:
         verdict, info = judge(text, ctx)
@@ -787,7 +811,7 @@ def badge(sid, text):
     if rec and rec.get("hash") == text_hash(text) and rec.get("summary"):
         return dict(rec["summary"], edited=bool(rec.get("edited")))
     meta = read_json(META, {}).get(sid, {})
-    rows = script_check.scan(text, {"library": sounds(), "bible": bible(), "loop": bool(meta.get("loop")),
+    rows = script_check.scan(text, {"library": sounds(), "bible": bible(), "loop": bool(meta.get("loop")), "mode": meta.get("mode") or "pov",
                                     "others": [(f.stem, f.read_text()) for f in sorted(SCRIPTS.glob("*.md"), reverse=True) if f.stem != sid][:10]})
     return dict(script_check.summary(rows), edited=False)
 
@@ -833,8 +857,8 @@ def find_idea(idea_id):
     return it
 
 
-def idea_brief(it):
-    """The full brainstorm idea for the script prompt. The punchline is a hard requirement."""
+def idea_brief(it, mode="pov"):
+    """The full brainstorm idea for the script prompt. The punchline is a hard requirement (in sus mode: the reveal)."""
     if not it:
         return ""
     cat = brainstorm.catalog()
@@ -843,7 +867,9 @@ def idea_brief(it):
     rows = [f"Title: {it.get('title', '')}"]
     if f:
         rows.append(f"Comedy format: {f['name']}: {f['structure']}")
-    for key, label in (("premise", "Premise"), ("sus_beat", "The sus/creepy moment"), ("punchline", "Punchline (the LAST shot must deliver exactly this; do not swap it for another joke)"),
+    punch = ("Innocent reveal (the reveal beat must show exactly this; the re-sus ending comes after it)" if mode == "sus" else
+             "Punchline (the LAST shot must deliver exactly this; do not swap it for another joke)")
+    for key, label in (("premise", "Premise"), ("sus_beat", "The sus/creepy moment"), ("punchline", punch),
                        ("noncha", "Noncha's role"), ("setting", "Setting"), ("other", "Main other character"), ("cast", "Cast")):
         if it.get(key):
             rows.append(f"{label}: {it[key] if isinstance(it[key], str) else ', '.join(it[key])}")
@@ -852,7 +878,7 @@ def idea_brief(it):
         rows.append(f"Trend: {it['trend']} ({ty}). " + {"game": "It is the SETTING or the game Noncha is playing, never a speaker.",
                                                          "event": "It is the timing or context.",
                                                          }.get(ty, "Something a character says or does once, naturally."))
-    return "THE IDEA FROM THE BRAINSTORM (keep this premise and end on this punchline):\n" + "\n".join("- " + r for r in rows) + "\n\n"
+    return ("THE IDEA FROM THE BRAINSTORM (keep this premise; " + ("reveal exactly this innocent truth, then the re-sus ending" if mode == "sus" else "end on this punchline") + "):\n") + "\n".join("- " + r for r in rows) + "\n\n"
 
 
 EXTRAS = DATA / "extras"  # per script: alternative hooks and titles
@@ -884,14 +910,13 @@ def load_extras(sid):
 
 
 def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
-    f = fmt(format_name)
     it = find_idea(idea_id)
-    brief = idea_brief(it)
-    ctx = check_ctx(None, it, loop)
+    ctx = check_ctx(None, it, loop, format_name if format_name in ("sus", "pov") else None)
+    brief = idea_brief(it, ctx["mode"])
 
     def draft():
         return claude(SCRIPT_PROMPT.format(rules=rules(), map_rule=script_check.MAP_RULE, cast=cast_for_script(),
-                                           example=(APP / f["example"]).read_text(), format_rules=f["rules"], layout=LAYOUT,
+                                           example=(APP / fmt(ctx["mode"])["example"]).read_text(), format_rules=fmt(ctx["mode"])["rules"], layout=LAYOUT,
                                            beats=beat_outline(ctx.get("fmt")),
                                            sound=SOUND_RULES.format(library=sound_list_for_prompt()),
                                            idea=brief + (("Notes from the user:\n" if brief else "") + idea.strip() if idea.strip() else
@@ -912,7 +937,7 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
         EXTRAS.mkdir(exist_ok=True)
         (EXTRAS / f"{sid}.json").write_text(json.dumps(extras, ensure_ascii=False, indent=1))
     meta = read_json(META, {})
-    meta[sid] = {"idea_id": idea_id, "loop": bool(loop), "premise": rec.get("info", {}).get("premise", ""),
+    meta[sid] = {"idea_id": idea_id, "loop": bool(loop), "mode": ctx["mode"], "premise": rec.get("info", {}).get("premise", ""),
                  "payoff": rec.get("info", {}).get("payoff", "")}
     if not idea_id:
         meta[sid].pop("idea_id")
@@ -922,7 +947,7 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
 
 def change(sid, instruction):
     meta = read_json(META, {}).get(sid, {})
-    ctx = check_ctx(sid, find_idea(meta.get("idea_id")), bool(meta.get("loop")))
+    ctx = check_ctx(sid, find_idea(meta.get("idea_id")), bool(meta.get("loop")), meta.get("mode"))
 
     def draft():
         return claude(CHANGE_PROMPT.format(script=(SCRIPTS / f"{sid}.md").read_text(), rules=rules(),

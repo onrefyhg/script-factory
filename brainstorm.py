@@ -294,10 +294,12 @@ Give {n} candidates. Return ONLY a JSON array of objects:
  "props": ["..."], "noncha": one short sentence on Noncha's role}}
 No other text."""
 
-SUS_MODE = """MODE: SUS. EVERY idea has a moment that looks suspicious or creepy ("sus_beat"), and the punchline is the dumb, innocent
-reveal (or the innocent thing turns out sus, but only by implication). Each format above says how it plays sus ("Sus:"). Use a
-different format AND a different kind of reveal for every idea: not every idea is "someone explains it away". Keep it implied and
-ambiguous only, never sexual. It can also be spooky or gross instead of sus. An idea without a sus/creepy moment is wrong here."""
+SUS_MODE = """MODE: SUS: a dark misunderstanding, an innocent reveal, then it turns sus again. EVERY idea starts from ONE overheard or
+seen line ("sus_beat") that sounds terrible out of context (max 8 words: someone says it, a note, a message, a sign). Noncha hears or
+sees it, it escalates, he acts, the reveal ("punchline") shows the innocent truth in one shot, and a last line makes it sus again.
+Each format above says how it plays sus ("Sus:"). Use a different format AND a different kind of reveal for every idea.
+Dark but safe: pets, objects, food, holidays (December!), family. Never sexual, no gore, nobody really gets hurt. The sus line must be
+100% innocent once you know the truth, and the truth must NOT be guessable from the sus line. An idea without a sus line is wrong here."""
 
 RANK = """You are a strict comedy editor for a kids' YouTube Shorts channel (Roblox POV comedy, max 30 s, US kids and teens 8-15).
 Below are {n} candidate ideas. RANK them all against each other, from best (1) to worst ({n}). Judge: does it make sense on first read,

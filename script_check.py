@@ -293,7 +293,7 @@ CHECKS = [
     ("cast_size", "Characters & dialogue", "Noncha + 1 to 3 other characters", "code"),
     ("speakers", "Characters & dialogue", "Speakers are in the Cast; cast matches the cast bible", "code"),
     ("dialogue_fit", "Characters & dialogue", "Dialogue fits its scene (~2.5 words/s + pauses)", "code"),
-    ("first_line", "Characters & dialogue", "First line ≤ 6 words (hook)", "code"),
+    ("first_line", "Characters & dialogue", "First line ≤ 6 words (sus: ≤ 8) (hook)", "code"),
     ("no_map", "Content", f"Never mentions “{MAP}”", "code"),
     ("safe", "Content", "No real brands or people; advertiser-friendly", "code+model"),
     ("follows_idea", "Content", "Follows the idea: premise and punchline are there", "model"),
@@ -450,7 +450,8 @@ def code_checks(text, ctx):
     # every scene has a sound + a big one on the punchline
     silent = [str(s["n"]) for s in sc if not s["sounds"]]
     beats_in = [(s, (BEAT.search(s["body"]) or [None, ""])[1].strip().lower()) for s in sc]
-    punch = [s for s, b in beats_in if "punchline" in b] or sc[-2:]
+    key = "reveal" if ctx.get("mode") == "sus" else "punchline"
+    punch = [s for s, b in beats_in if key in b] or [s for s, b in beats_in if "punchline" in b] or sc[-2:]
     big = any(any(lib.get(x, {}).get("category") == "meme" or BIG_TAGS & set(lib.get(x, {}).get("tags", [])) for x in s["sounds"])
               for s in punch)
     probs = ([f"scene {', '.join(silent)} has no sound"] if silent else []) + \
@@ -511,7 +512,8 @@ def code_checks(text, ctx):
     r["dialogue_fit"] = _bad("; ".join(max_words(x) for x in fit)) if fit else _ok()
     fl = first_line_words(sc)
     n = len(re.findall(r"[A-Za-z0-9'’]+", fl or ""))
-    r["first_line"] = _bad("no dialogue at all") if fl is None else _bad(f"the first line has {n} words (max 6): “{fl.strip(' “”')}”") if n > 6 else _ok(f"{n} words")
+    cap = 8 if ctx.get("mode") == "sus" else 6  # the sus hook may take 8 words
+    r["first_line"] = _bad("no dialogue at all") if fl is None else _bad(f"the first line has {n} words (max {cap}): “{fl.strip(' “”')}”") if n > cap else _ok(f"{n} words")
 
     hits = [m.group(0) for m in re.finditer(rf"[^\n]{{0,25}}\b{MAP}\b[^\n]{{0,25}}", text, re.I)]
     r["no_map"] = _bad(f"“{MAP}” appears {len(hits)}×: “{hits[0].strip()}”") if hits else _ok()

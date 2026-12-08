@@ -1,14 +1,14 @@
 {
- "_help": "Edit freely. formats: comedy formats the brainstorm picks from (each idea in a batch uses a different one). modes: 'sus' and/or 'pov'. title_patterns: checked top to bottom, the first regex that matches wins; 'fixed' = how many words after 'POV:' are fixed by the pattern (ignored in the duplicate check). settings / characters: closed lists so 'unique setting' and 'unique character' can be checked exactly. family 'roblox' = jokes that only work inside Roblox (at least 2 per batch). mechanics (per format): the payoff types that format can end on; the model names one AFTER writing the punchline and it must be in the chosen format's list. The top-level mechanics list is the union (generated). beats: the scene structure the writer follows. sus: how the format plays in sus mode (only formats with 'sus' in modes are used there).",
+ "_help": "Edit freely. formats: comedy formats the brainstorm picks from (each idea in a batch uses a different one). modes: 'sus' and/or 'pov'. title_patterns: checked top to bottom, the first regex that matches wins; 'fixed' = how many words after 'POV:' are fixed by the pattern (ignored in the duplicate check). settings / characters: closed lists so 'unique setting' and 'unique character' can be checked exactly. family 'roblox' = jokes that only work inside Roblox (at least 2 per batch). mechanics (per format): the payoff types that format can end on; the model names one AFTER writing the punchline and it must be in the chosen format's list. The top-level mechanics list is the union (generated). beats: the scene structure the writer follows. sus: how the format plays in sus mode (only formats with 'sus' in modes are used there). sus_beats: the mandatory sus structure (hook, reaction, escalation, acts, reveal, resus) used in sus mode.",
  "formats": [
   {
    "id": "innocent_explanation",
-   "name": "Innocent explanation",
+   "name": "Too-calm explanation",
    "modes": [
     "sus"
    ],
-   "structure": "Something is off, the other character explains it away a bit too calmly, the last shot proves the explanation can't be true.",
-   "example": "POV: sleeping at your homie's house gets weird 😭",
+   "structure": "Something is off and the explanation sounds rehearsed; the reveal proves it's innocent after all.",
+   "example": "POV: Dad says 'that's not a shovel, it's a gift' 🎁",
    "beats": [
     {
      "id": "normal",
@@ -35,13 +35,39 @@
     "the proof is in the last shot",
     "the explainer gets caught red-handed",
     "the explanation was true but worse"
+   ],
+   "sus": "hook: the too-calm line; escalation: a detail that doesn't fit; reveal: the truth in one shot",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: the too-calm line. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: a detail that doesn't fit. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the truth in one shot, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
    ]
   },
   {
    "id": "nobody_believes",
    "name": "Nobody believes me",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "Only Noncha notices something; everyone brushes him off; the last shot proves him right (or hilariously wrong).",
@@ -68,17 +94,16 @@
     "it happens again the moment they look away",
     "Noncha turns out to be the cause",
     "everyone else was in on it"
-   ],
-   "sus": "the thing only Noncha notices looks creepy; the truth is dumb"
+   ]
   },
   {
    "id": "dont_open",
-   "name": "Don't open that",
+   "name": "Don't open it",
    "modes": [
     "sus"
    ],
-   "structure": "Someone forbids Noncha one tiny thing (a drawer, a door, a box); he opens it anyway; we only see his face and one reveal detail.",
-   "example": "POV: grandma says never open the second freezer 🥶",
+   "structure": "Someone forbids one thing with a creepy line; Noncha opens it anyway.",
+   "example": "POV: Grandma says 'never open the freezer' 🧊",
    "beats": [
     {
      "id": "rule",
@@ -101,6 +126,33 @@
     "what's inside is dumb, not scary",
     "opening it sets off something worse",
     "the forbidden thing is Noncha's own stuff"
+   ],
+   "sus": "hook: the warning line; escalation: the thing makes a noise or moves; reveal: it's opened: innocent",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: the warning line. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: the thing makes a noise or moves. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "it's opened: innocent, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
    ]
   },
   {
@@ -167,13 +219,38 @@
     "the real meaning was worse",
     "everyone joins the misunderstanding"
    ],
-   "sus": "the misheard word sounds sus or creepy; what was really said is harmless"
+   "sus": "hook: a line Noncha mishears; escalation: he acts on the misheard version; reveal: what was really said",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a line Noncha mishears. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: he acts on the misheard version. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "what was really said, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
   },
   {
    "id": "narrator_problem",
    "name": "The narrator is the problem",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "Noncha complains about something weird; the last shot shows he is the weird one and never noticed.",
@@ -200,14 +277,12 @@
     "the complainer is the weird one",
     "the camera shows Noncha's own habit",
     "the person he mocks walks in on him"
-   ],
-   "sus": "Noncha thinks someone is acting sus; the last shot shows he's the sus one"
+   ]
   },
   {
    "id": "time_skip",
    "name": "Time skip",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "A small, calm setup, then a card like '5 minutes later' shows only the damage; the viewer fills in what happened.",
@@ -238,8 +313,7 @@
     "the aftermath is bigger than the setup",
     "one tiny detail in the aftermath tops it",
     "the aftermath is the opposite of the promise"
-   ],
-   "sus": "something looks sus right before the card; the aftermath has a dumb explanation"
+   ]
   },
   {
    "id": "escalation",
@@ -537,7 +611,6 @@
    "id": "wrong_room",
    "name": "Wrong place, full commitment",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "Noncha walks into the wrong place or situation and, instead of leaving, commits to it completely.",
@@ -564,17 +637,16 @@
     "committing to the wrong place",
     "he's better at the wrong thing",
     "nobody notices he doesn't belong"
-   ],
-   "sus": "he walks into a room where something looks very wrong, commits anyway, and it was dumb"
+   ]
   },
   {
    "id": "sound_in_dark",
-   "name": "Sound in the dark",
+   "name": "Sounds at night",
    "modes": [
     "sus"
    ],
-   "structure": "A strange sound or smell at night; every explanation gets less likely; the answer is only shown, never said.",
-   "example": "POV: it's 3am and the fridge is humming a song 🎵",
+   "structure": "A strange sound and a line at night; every explanation gets less likely; the answer is only shown.",
+   "example": "POV: at 3am Dad whispers 'it's eating again' 🌙",
    "beats": [
     {
      "id": "night",
@@ -601,6 +673,33 @@
     "the noise is something dumb",
     "every explanation gets less likely",
     "the noise was Noncha all along"
+   ],
+   "sus": "hook: a sound and a line at night; escalation: the sound comes closer, another line; reveal: the light turns on: the innocent answer",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a sound and a line at night. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: the sound comes closer, another line. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the light turns on: the innocent answer, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
    ]
   },
   {
@@ -608,7 +707,6 @@
    "name": "Respawn",
    "family": "roblox",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "Something goes fatally wrong, Noncha respawns, and the respawn itself makes it worse or funnier.",
@@ -635,15 +733,13 @@
     "respawning into the same mistake",
     "the respawn makes it worse",
     "respawning somewhere ridiculous"
-   ],
-   "sus": "he respawns somewhere he really shouldn't be"
+   ]
   },
   {
    "id": "lag",
    "name": "Lag spike",
    "family": "roblox",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "The game lags or freezes at the worst possible moment and everything snaps into a ridiculous position.",
@@ -671,15 +767,13 @@
     "the lag snaps everyone into a silly pose",
     "the lag accidentally saves him",
     "the big moment happens while he's frozen"
-   ],
-   "sus": "the lag freezes everyone in a sus-looking moment; the unfrozen truth is dumb"
+   ]
   },
   {
    "id": "obby_fail",
    "name": "Obby fail",
    "family": "roblox",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "An obby that looks easy; Noncha fails it in a way nobody saw coming.",
@@ -706,15 +800,13 @@
     "fails at the easiest part",
     "the obby fights back",
     "someone wins by doing nothing"
-   ],
-   "sus": "the fail leaves him in a sus-looking spot or pose"
+   ]
   },
   {
    "id": "admin_commands",
    "name": "Admin commands",
    "family": "roblox",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "Someone gets admin and abuses commands (fly, size, freeze, teleport) in a petty way.",
@@ -741,15 +833,13 @@
     "petty admin revenge",
     "the admin command backfires",
     "admin used for something tiny and dumb"
-   ],
-   "sus": "someone uses admin to do something creepy; the reason is dumb"
+   ]
   },
   {
    "id": "avatar_swap",
    "name": "Avatar / outfit swap",
    "family": "roblox",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "An outfit or avatar change causes chaos or reveals something.",
@@ -776,15 +866,13 @@
     "the outfit backfires",
     "the avatar gives the secret away",
     "everyone copies the bad outfit"
-   ],
-   "sus": "the new avatar looks creepy or sus; the reason is dumb"
+   ]
   },
   {
    "id": "server_empty",
    "name": "Server emptying",
    "family": "roblox",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "Players leave the server one by one, and why they leave is the joke.",
@@ -811,15 +899,13 @@
     "everyone leaves for a petty reason",
     "the last player to leave is the joke",
     "the server fills up for the wrong reason"
-   ],
-   "sus": "players leave because something looks sus; it isn't"
+   ]
   },
   {
    "id": "badge_popup",
    "name": "Badge pop-up",
    "family": "roblox",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "A badge or notification pops up and says the quiet part out loud.",
@@ -847,15 +933,13 @@
     "a badge reveals Noncha's embarrassing stat",
     "a badge rewards the wrong thing",
     "a notification arrives at the worst moment"
-   ],
-   "sus": "a badge says something sus out loud; the truth is dumb"
+   ]
   },
   {
    "id": "build_tools",
    "name": "Building tools",
    "family": "roblox",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "Building or Studio tools go wrong: a part that won't anchor, wrong scale, unanchored house.",
@@ -882,15 +966,13 @@
     "the build falls apart",
     "the build is the wrong scale",
     "the build works too well"
-   ],
-   "sus": "the build looks creepy or sus from one angle; the full view is dumb"
+   ]
   },
   {
    "id": "trade_scam",
    "name": "Trade gone wrong",
    "family": "roblox",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "A trade that looks amazing turns out to be a trick, or Noncha out-tricks the scammer.",
@@ -917,8 +999,7 @@
     "the trade is a trick",
     "Noncha out-tricks the scammer",
     "the trade is fair but useless"
-   ],
-   "sus": "the trade offer is creepily specific; the reason is dumb"
+   ]
   },
   {
    "id": "chat_filter",
@@ -953,14 +1034,39 @@
     "everyone reads #### the wrong way",
     "the filter blocks the one important word"
    ],
-   "sus": "the #### makes a normal message look sus"
+   "sus": "hook: a chat message with #### in the worst place; escalation: more filtered messages; reveal: the unfiltered message",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a chat message with #### in the worst place. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: more filtered messages. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the unfiltered message, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
   },
   {
    "id": "vip_door",
    "name": "VIP / game pass door",
    "family": "roblox",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "A VIP door or game-pass wall decides who gets in, with petty or absurd results.",
@@ -987,15 +1093,13 @@
     "the door lets in the wrong person",
     "Noncha finds a petty way in",
     "what's behind the door is a letdown"
-   ],
-   "sus": "something sus seems to happen behind the VIP door; it's dumb"
+   ]
   },
   {
    "id": "emote",
    "name": "Emote at the wrong time",
    "family": "roblox",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "An emote or dance plays at the worst possible moment and can't be stopped.",
@@ -1022,15 +1126,13 @@
     "an emote that can't be stopped",
     "the emote spreads to everyone",
     "the emote happens at a serious moment"
-   ],
-   "sus": "the emote makes a normal moment look sus"
+   ]
   },
   {
    "id": "first_person",
    "name": "Camera / first person glitch",
    "family": "roblox",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "The camera clips, zooms or flips to first person and shows something it shouldn't.",
@@ -1057,15 +1159,13 @@
     "the camera shows what it shouldn't",
     "the camera gets stuck in a bad spot",
     "first person reveals Noncha's own mess"
-   ],
-   "sus": "the camera shows something that looks sus; it's dumb"
+   ]
   },
   {
    "id": "spawn_point",
    "name": "Spawn point chaos",
    "family": "roblox",
    "modes": [
-    "sus",
     "pov"
    ],
    "structure": "Where people spawn (or keep spawning) is the joke.",
@@ -1092,17 +1192,16 @@
     "spawning in the wrong place",
     "everyone spawns on one spot",
     "the spawn point moves at the worst time"
-   ],
-   "sus": "people keep spawning somewhere creepy; the reason is dumb"
+   ]
   },
   {
    "id": "out_of_context",
-   "name": "Overheard out of context",
+   "name": "Overheard through a door",
    "modes": [
     "sus"
    ],
-   "structure": "Noncha overhears half a sentence through a door that sounds terrible; the full context is dumb.",
-   "example": "POV: you hear Mom say 'we have to get rid of him' 🚪",
+   "structure": "Noncha hears half a conversation through a closed door; every line sounds terrible; the room holds something innocent.",
+   "example": "POV: Mom says 'he won't feel a thing' 🚪",
    "beats": [
     {
      "id": "overhear",
@@ -1125,6 +1224,33 @@
     "the full sentence is harmless and dumb",
     "the context is even weirder",
     "Noncha's reaction gets overheard too"
+   ],
+   "sus": "hook: a line through a closed door; escalation: more lines through the door, a thump or a squeak; reveal: the door opens on something innocent",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a line through a closed door. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: more lines through the door, a thump or a squeak. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the door opens on something innocent, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
    ]
   },
   {
@@ -1133,8 +1259,8 @@
    "modes": [
     "sus"
    ],
-   "structure": "Noncha walks in on someone doing something that looks very wrong; the real reason is dumb.",
-   "example": "POV: you catch Grandpa licking the TV remote 📺",
+   "structure": "Noncha walks in on someone doing something that looks very wrong; the real reason is innocent.",
+   "example": "POV: you catch Grandpa saying 'nobody saw that' 🫣",
    "beats": [
     {
      "id": "walk_in",
@@ -1157,16 +1283,43 @@
     "the real reason is dumb",
     "Noncha gets caught doing the same thing",
     "the excuse is worse than the act"
+   ],
+   "sus": "hook: a line as Noncha walks in on the act; escalation: a frozen look, a stammered line; reveal: the reason is shown in one shot",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a line as Noncha walks in on the act. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: a frozen look, a stammered line. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the reason is shown in one shot, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
    ]
   },
   {
    "id": "shadow_shape",
-   "name": "Scary shadow",
+   "name": "Shadow on the wall",
    "modes": [
     "sus"
    ],
-   "structure": "A scary shadow or silhouette grows on the wall; the thing making it is tiny and dumb.",
-   "example": "POV: there's a shadow with claws on your wall at 2am 🌙",
+   "structure": "A shadow on the wall acts out something awful; the real thing making it is innocent.",
+   "example": "POV: Dad's shadow says 'hold still, this won't take long' 🌙",
    "beats": [
     {
      "id": "quiet_room",
@@ -1189,6 +1342,33 @@
     "the scary shape is something tiny",
     "the shadow is Noncha's own",
     "the shadow does something its owner doesn't"
+   ],
+   "sus": "hook: a shadow on the wall and one line; escalation: the shadow does something worse; reveal: the light flips: the innocent thing making the shadow",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a shadow on the wall and one line. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: the shadow does something worse. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the light flips: the innocent thing making the shadow, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
    ]
   },
   {
@@ -1197,8 +1377,8 @@
    "modes": [
     "sus"
    ],
-   "structure": "The house is suspiciously quiet; Noncha creeps around; the reveal of what everyone is doing is dumb.",
-   "example": "POV: the house has been silent for 10 minutes 🤫",
+   "structure": "The house is silent except for one whispered line; the reveal of what everyone is doing is innocent.",
+   "example": "POV: the house is silent and someone whispers 'is he gone?' 🤫",
    "beats": [
     {
      "id": "silence",
@@ -1221,6 +1401,33 @@
     "everyone is doing something dumb together",
     "the quiet was a surprise for the wrong person",
     "the quietest one was guilty"
+   ],
+   "sus": "hook: one whisper in a silent house; escalation: another whisper, a door clicks shut; reveal: everyone is found doing something innocent",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: one whisper in a silent house. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: another whisper, a door clicks shut. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "everyone is found doing something innocent, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
    ]
   },
   {
@@ -1229,8 +1436,8 @@
    "modes": [
     "sus"
    ],
-   "structure": "A message preview cuts off at the worst word and sounds creepy; the full message is dumb.",
-   "example": "POV: your phone says 'I know what you did' from an unknown number 📱",
+   "structure": "A message preview cuts off at the worst word; Noncha imagines the rest; the full message is innocent.",
+   "example": "POV: the preview says 'it's done. he never saw it' 📱",
    "beats": [
     {
      "id": "buzz",
@@ -1253,6 +1460,33 @@
     "the full message is harmless",
     "the message was meant for someone else",
     "the sender is the last person you'd guess"
+   ],
+   "sus": "hook: a phone preview that cuts off; escalation: a second preview, worse; reveal: the full message on screen",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a phone preview that cuts off. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: a second preview, worse. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the full message on screen, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
    ]
   },
   {
@@ -1261,8 +1495,8 @@
    "modes": [
     "sus"
    ],
-   "structure": "Someone is suspiciously nice or helpful; Noncha gets nervous; the reason is dumb.",
-   "example": "POV: your sister makes you breakfast for no reason 🍳",
+   "structure": "Someone is suspiciously nice and says one line that sounds like a goodbye; the reason is innocent.",
+   "example": "POV: your sister says 'enjoy your last breakfast' 🍳",
    "beats": [
     {
      "id": "nice",
@@ -1285,6 +1519,33 @@
     "the reason for being nice is dumb",
     "the niceness was a trap after all",
     "the nice one wants something tiny"
+   ],
+   "sus": "hook: a too-nice line; escalation: more niceness, a packed bag; reveal: the reason is shown",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a too-nice line. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: more niceness, a packed bag. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the reason is shown, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
    ]
   },
   {
@@ -1293,8 +1554,8 @@
    "modes": [
     "sus"
    ],
-   "structure": "Noncha finds a hidden door or room; the build-up is creepy; inside is something dumb.",
-   "example": "POV: you find a door behind your closet 🚪",
+   "structure": "Noncha finds a hidden room and hears a line inside; inside is something innocent.",
+   "example": "POV: behind the closet someone says 'he can never leave' 🚪",
    "beats": [
     {
      "id": "find",
@@ -1317,6 +1578,33 @@
     "the secret room is mundane",
     "someone has been living in the secret room",
     "the secret room belongs to Noncha"
+   ],
+   "sus": "hook: a line from behind a hidden door; escalation: a creepy corridor, a second line; reveal: the light turns on: the room is innocent",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a line from behind a hidden door. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: a creepy corridor, a second line. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the light turns on: the room is innocent, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
    ]
   },
   {
@@ -1325,8 +1613,8 @@
    "modes": [
     "sus"
    ],
-   "structure": "Something is missing or broken; everyone looks guilty; the culprit is the dumbest choice.",
-   "example": "POV: someone ate the last slice and nobody is talking 🍕",
+   "structure": "Something is missing; everyone says something guilty-sounding; the truth is innocent.",
+   "example": "POV: Mom says 'the hamster isn't missing, he's moved on' 🐹",
    "beats": [
     {
      "id": "crime",
@@ -1349,16 +1637,43 @@
     "the culprit is the least likely one",
     "everyone did it",
     "the evidence was on Noncha"
+   ],
+   "sus": "hook: a guilty-sounding line about the missing thing; escalation: another family member makes it worse; reveal: the missing thing is found, innocently",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a guilty-sounding line about the missing thing. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: another family member makes it worse. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the missing thing is found, innocently, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
    ]
   },
   {
    "id": "door_at_night",
-   "name": "Knock at night",
+   "name": "Someone at the door at night",
    "modes": [
     "sus"
    ],
-   "structure": "Someone stands at the door or the bedside in the middle of the night; what they want is dumb.",
-   "example": "POV: Little Brother is standing at your bed at 3am 🛏️",
+   "structure": "Someone stands at the door or bed at night and says one creepy line; what they want is innocent.",
+   "example": "POV: at 3am your brother whispers 'it's time' 🛏️",
    "beats": [
     {
      "id": "asleep",
@@ -1381,6 +1696,33 @@
     "they want something tiny",
     "they've been standing there for hours",
     "it was a sleepwalker"
+   ],
+   "sus": "hook: a figure at the door and one line; escalation: they step closer, another line; reveal: what they want is shown",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a figure at the door and one line. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: they step closer, another line. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "what they want is shown, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
    ]
   },
   {
@@ -1389,8 +1731,8 @@
    "modes": [
     "sus"
    ],
-   "structure": "Someone asks for something oddly specific; the reveal of why is dumb.",
-   "example": "POV: Dad asks you for 40 spoons and won't say why 🥄",
+   "structure": "Someone asks for something oddly specific that sounds like a plan; the reason is innocent.",
+   "example": "POV: Dad asks 'how much does your brother weigh?' ⚖️",
    "beats": [
     {
      "id": "request",
@@ -1413,6 +1755,906 @@
     "the reason is dumb",
     "the request was for Noncha's surprise",
     "the request never stops"
+   ],
+   "sus": "hook: the odd request, out of context; escalation: a second request, worse; reveal: the reason is shown",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: the odd request, out of context. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: a second request, worse. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the reason is shown, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
+  },
+  {
+   "id": "through_wall",
+   "modes": [
+    "sus"
+   ],
+   "mechanics": [
+    "the voices were about a pet or a toy",
+    "the wall talk was a TV show",
+    "the vent was someone practising a play"
+   ],
+   "name": "Through the wall or vent",
+   "structure": "Voices through a thin wall or an air vent; Noncha presses his ear to it; it's about something harmless.",
+   "example": "POV: the vent says 'we bury him at midnight' 🌬️",
+   "sus": "hook: a voice through the wall or the vent; escalation: more muffled lines, a scraping sound; reveal: a cut to the other room shows the harmless truth",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a voice through the wall or the vent. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: more muffled lines, a scraping sound. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "a cut to the other room shows the harmless truth, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ],
+   "beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a voice through the wall or the vent. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: more muffled lines, a scraping sound. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "a cut to the other room shows the harmless truth, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
+  },
+  {
+   "id": "phone_half",
+   "modes": [
+    "sus"
+   ],
+   "mechanics": [
+    "the call was about a surprise",
+    "the call was with Grandma about a recipe",
+    "the caller was a game or a pet shop"
+   ],
+   "name": "Half of a phone call",
+   "structure": "Noncha only hears one side of a phone call; every answer sounds worse without the question.",
+   "example": "POV: Dad on the phone: 'no, nobody will find it' 📞",
+   "sus": "hook: one side of a phone call; escalation: the next answers get worse; we never hear the other side; reveal: the other side of the call is shown: harmless",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: one side of a phone call. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: the next answers get worse; we never hear the other side. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the other side of the call is shown: harmless, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ],
+   "beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: one side of a phone call. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: the next answers get worse; we never hear the other side. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the other side of the call is shown: harmless, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
+  },
+  {
+   "id": "adult_whispers",
+   "modes": [
+    "sus"
+   ],
+   "mechanics": [
+    "the whispers planned a surprise",
+    "the plan was about a pet",
+    "the plan was about the dishes"
+   ],
+   "name": "Whispers between adults",
+   "structure": "Two adults whisper in the kitchen and stop when Noncha comes in; the snippets sound like a plan.",
+   "example": "POV: Mom whispers 'we do it while he sleeps' 🤫",
+   "sus": "hook: two adults whispering, they go quiet; escalation: another whisper, a shared look, a hidden object; reveal: the plan is shown: innocent",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: two adults whispering, they go quiet. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: another whisper, a shared look, a hidden object. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the plan is shown: innocent, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ],
+   "beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: two adults whispering, they go quiet. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: another whisper, a shared look, a hidden object. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the plan is shown: innocent, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
+  },
+  {
+   "id": "fridge_note",
+   "modes": [
+    "sus"
+   ],
+   "mechanics": [
+    "the note was a shopping list",
+    "the note was about a plant",
+    "the note was a chore list"
+   ],
+   "name": "A note on the fridge",
+   "structure": "A note or list on the fridge or table reads like a threat; Noncha finds more clues.",
+   "example": "POV: the fridge note says 'get rid of the little one' 📝",
+   "sus": "hook: a handwritten note, read in close-up; escalation: a second note or a marked calendar; reveal: the note's real meaning is shown",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a handwritten note, read in close-up. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: a second note or a marked calendar. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the note's real meaning is shown, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ],
+   "beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a handwritten note, read in close-up. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: a second note or a marked calendar. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the note's real meaning is shown, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
+  },
+  {
+   "id": "search_history",
+   "modes": [
+    "sus"
+   ],
+   "mechanics": [
+    "the search was for a school project",
+    "the search was about a pet",
+    "the search was a recipe"
+   ],
+   "name": "Search history / open tab",
+   "structure": "Noncha sees a browser tab or search suggestion on a family laptop that sounds alarming.",
+   "example": "POV: Dad's laptop: 'how to hide a body (of water)' 💻",
+   "sus": "hook: a search or open tab, cut off; escalation: one more search suggestion, worse; reveal: the full page shows something innocent",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a search or open tab, cut off. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: one more search suggestion, worse. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the full page shows something innocent, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ],
+   "beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a search or open tab, cut off. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: one more search suggestion, worse. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the full page shows something innocent, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
+  },
+  {
+   "id": "door_sounds",
+   "modes": [
+    "sus"
+   ],
+   "mechanics": [
+    "the noises were a hobby",
+    "the noises were a pet's bath",
+    "the noises were furniture assembly"
+   ],
+   "name": "Sounds behind a closed door",
+   "structure": "Strange sounds behind a closed door (thumps, a scream, a buzz); only sounds and one line, no answers.",
+   "example": "POV: you hear Grandma scream 'it's still moving' 🚪",
+   "sus": "hook: a sound and one line behind a closed door; escalation: the sounds get bigger, one more line; reveal: the door opens on something innocent",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a sound and one line behind a closed door. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: the sounds get bigger, one more line. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the door opens on something innocent, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ],
+   "beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a sound and one line behind a closed door. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: the sounds get bigger, one more line. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the door opens on something innocent, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
+  },
+  {
+   "id": "dont_tell_him",
+   "modes": [
+    "sus"
+   ],
+   "mechanics": [
+    "the secret was a surprise for Noncha",
+    "the secret was about a pet",
+    "the secret was that Noncha's thing broke and got replaced"
+   ],
+   "name": "'Don't tell him'",
+   "structure": "Noncha walks in on 'don't tell him' and everyone acts weird; the secret is innocent.",
+   "example": "POV: you walk in on 'whatever you do, don't tell him' 🤐",
+   "sus": "hook: 'don't tell him' as Noncha walks in; escalation: everyone hides something, one more slip; reveal: the secret is shown",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: 'don't tell him' as Noncha walks in. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: everyone hides something, one more slip. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the secret is shown, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ],
+   "beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: 'don't tell him' as Noncha walks in. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: everyone hides something, one more slip. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the secret is shown, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
+  },
+  {
+   "id": "instructions",
+   "modes": [
+    "sus"
+   ],
+   "mechanics": [
+    "the instructions were a recipe",
+    "the instructions were for a craft or a costume",
+    "the instructions were a gingerbread house"
+   ],
+   "name": "Out-of-context instructions",
+   "structure": "Someone reads out instructions (a recipe, a manual, a craft) that sound terrible out of context.",
+   "example": "POV: Grandma says 'now cut off his head' 🔪",
+   "sus": "hook: one instruction read out loud; escalation: the next step is worse; reveal: the thing they're making is shown",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: one instruction read out loud. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: the next step is worse. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the thing they're making is shown, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ],
+   "beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: one instruction read out loud. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: the next step is worse. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the thing they're making is shown, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
+  },
+  {
+   "id": "misread_sign",
+   "modes": [
+    "sus"
+   ],
+   "mechanics": [
+    "the label meant something else",
+    "the box held a harmless animal",
+    "the sign was half covered"
+   ],
+   "name": "A misread sign or label",
+   "structure": "Noncha sees a sign, box label or tag that reads like a threat; context makes it innocent.",
+   "example": "POV: the box in the garage says 'LIVE - DO NOT OPEN' 📦",
+   "sus": "hook: a sign or label in close-up; escalation: another label, or the box moves; reveal: the full sign or the box's contents",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a sign or label in close-up. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: another label, or the box moves. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the full sign or the box's contents, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ],
+   "beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a sign or label in close-up. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: another label, or the box moves. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the full sign or the box's contents, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
+  },
+  {
+   "id": "voice_memo",
+   "modes": [
+    "sus"
+   ],
+   "mechanics": [
+    "the memo was a song or a play rehearsal",
+    "the memo was about a burnt dinner",
+    "the memo was a gift idea"
+   ],
+   "name": "A voice memo or recording",
+   "structure": "Noncha finds a recording on a family phone; out of context it sounds like a confession.",
+   "example": "POV: Mom's voice memo says 'nobody can know what I did' 🎙️",
+   "sus": "hook: a recording plays, cut off; escalation: the next memo is worse; reveal: the full recording or video shows the innocent truth",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a recording plays, cut off. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: the next memo is worse. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the full recording or video shows the innocent truth, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ],
+   "beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a recording plays, cut off. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: the next memo is worse. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the full recording or video shows the innocent truth, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
+  },
+  {
+   "id": "package_label",
+   "modes": [
+    "sus"
+   ],
+   "mechanics": [
+    "the package was a present for Noncha",
+    "the package was a pet",
+    "the package was decorations"
+   ],
+   "name": "The delivery",
+   "structure": "A package arrives with a strange label or sound and the parents hide it fast.",
+   "example": "POV: the delivery guy says 'keep him in the dark until Friday' 📦",
+   "sus": "hook: a delivery and one line; escalation: the parents hide it, it moves or makes a sound; reveal: the package is opened: innocent",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a delivery and one line. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: the parents hide it, it moves or makes a sound. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the package is opened: innocent, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ],
+   "beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a delivery and one line. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: the parents hide it, it moves or makes a sound. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the package is opened: innocent, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
+  },
+  {
+   "id": "bubble_chat",
+   "name": "Overhead chat bubble",
+   "family": "roblox",
+   "modes": [
+    "sus"
+   ],
+   "structure": "A family member's overhead chat bubble pops up with a line that sounds terrible out of context; it was meant for something innocent.",
+   "example": "POV: Dad's chat bubble says 'the kid goes in the trunk' 💬",
+   "beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: an overhead chat bubble, read in close-up. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: another bubble pops up, worse. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the camera turns: what the bubble was really about, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ],
+   "mechanics": [
+    "the bubble was about a toy or a pet",
+    "the bubble was meant for another player",
+    "the bubble was about the luggage"
+   ],
+   "sus": "hook: an overhead chat bubble, read in close-up; escalation: another bubble pops up, worse; reveal: the camera turns: what the bubble was really about",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: an overhead chat bubble, read in close-up. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: another bubble pops up, worse. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "the camera turns: what the bubble was really about, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ]
+  },
+  {
+   "id": "system_message",
+   "name": "Server message",
+   "family": "roblox",
+   "modes": [
+    "sus"
+   ],
+   "structure": "A gray server/system message in the chat sounds like a threat to Noncha; it means something harmless.",
+   "example": "POV: the server says 'Noncha will be removed in 10s' ⚠️",
+   "beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a server message in the chat. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: a countdown, a second message. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "what the message really meant, in one shot, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
+   ],
+   "mechanics": [
+    "the message was about a different Noncha",
+    "the message was a game event",
+    "the removal was a costume or a hat"
+   ],
+   "sus": "hook: a server message in the chat; escalation: a countdown, a second message; reveal: what the message really meant, in one shot",
+   "sus_beats": [
+    {
+     "id": "hook",
+     "say": "0-2 s: a server message in the chat. The most suspicious line, out of context, max 8 words, heard or seen by Noncha"
+    },
+    {
+     "id": "reaction",
+     "say": "about 1 s: Noncha freezes. Close-up, snap zoom, a sting sound"
+    },
+    {
+     "id": "escalation",
+     "say": "1-2 beats: a countdown, a second message. Each worse than the last. Only what Noncha sees or hears, no hints for the viewer"
+    },
+    {
+     "id": "acts",
+     "say": "Noncha acts: flees, plays hero, hides, or calls for help on a toy phone"
+    },
+    {
+     "id": "reveal",
+     "say": "what the message really meant, in one shot, in ONE shot. Nobody explains it"
+    },
+    {
+     "id": "resus",
+     "say": "the last 1-2 s: one line or image that makes it suspicious again, then a hard cut"
+    }
    ]
   }
  ],
@@ -1782,6 +3024,45 @@
   "it was a sleepwalker",
   "the reason is dumb",
   "the request was for Noncha's surprise",
-  "the request never stops"
+  "the request never stops",
+  "the voices were about a pet or a toy",
+  "the wall talk was a TV show",
+  "the vent was someone practising a play",
+  "the call was about a surprise",
+  "the call was with Grandma about a recipe",
+  "the caller was a game or a pet shop",
+  "the whispers planned a surprise",
+  "the plan was about a pet",
+  "the plan was about the dishes",
+  "the note was a shopping list",
+  "the note was about a plant",
+  "the note was a chore list",
+  "the search was for a school project",
+  "the search was about a pet",
+  "the search was a recipe",
+  "the noises were a hobby",
+  "the noises were a pet's bath",
+  "the noises were furniture assembly",
+  "the secret was a surprise for Noncha",
+  "the secret was about a pet",
+  "the secret was that Noncha's thing broke and got replaced",
+  "the instructions were a recipe",
+  "the instructions were for a craft or a costume",
+  "the instructions were a gingerbread house",
+  "the label meant something else",
+  "the box held a harmless animal",
+  "the sign was half covered",
+  "the memo was a song or a play rehearsal",
+  "the memo was about a burnt dinner",
+  "the memo was a gift idea",
+  "the package was a present for Noncha",
+  "the package was a pet",
+  "the package was decorations",
+  "the bubble was about a toy or a pet",
+  "the bubble was meant for another player",
+  "the bubble was about the luggage",
+  "the message was about a different Noncha",
+  "the message was a game event",
+  "the removal was a costume or a hat"
  ]
 }
