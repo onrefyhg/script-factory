@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noncha · POV Scripts</title>
+<style>
+  :root { --bg:#0e1116; --card:#161b22; --line:#262d37; --text:#e8ebf0; --muted:#8b94a2; --blue:#4c8dff; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif }
+  .page { display:grid; grid-template-columns:320px minmax(0,760px) 320px; gap:40px; justify-content:center; padding:40px 24px 80px }
+  aside { position:sticky; top:24px; align-self:start; max-height:calc(100vh - 48px); overflow:auto }
+  h1 { font-size:22px; margin:0 0 24px }
+  h1 span { color:var(--muted); font-weight:400 }
+  .label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; margin:0 0 8px; display:flex; justify-content:space-between; align-items:center }
+  .label .lc { text-transform:none; letter-spacing:0 }
+  .trends { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:24px; min-height:30px }
+  .trend { background:none; border:1px solid var(--line); color:var(--muted); border-radius:99px; padding:4px 11px; font-size:13px; cursor:pointer }
+  .trend:hover { color:var(--text) }
+  .trend.on { border-color:var(--blue); color:var(--text) }
+  textarea { width:100%; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font:inherit; resize:vertical; outline:none }
+  textarea:focus, input:focus { border-color:var(--blue) }
+  input { flex:1; width:100%; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px 12px; font:inherit; outline:none }
+  button.main { background:var(--blue); color:#fff; border:0; border-radius:10px; padding:11px 20px; font-weight:600; font-size:15px; font-family:inherit; cursor:pointer; margin-top:10px }
+  button:disabled { opacity:.5; cursor:default }
+  .btn { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 14px; font:inherit; font-size:14px; cursor:pointer }
+  .link { background:none; border:0; color:var(--muted); cursor:pointer; font:inherit; font-size:13px; padding:0 }
+  .link:hover { color:var(--text) }
+  .row { display:flex; gap:8px; margin-top:10px; align-items:center }
+  .status { color:var(--muted); font-size:14px; margin-left:10px }
+  #out { display:none; margin-top:36px }
+  #script { min-height:520px; font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre-wrap }
+  .saved { margin-top:44px }
+  .item { display:flex; justify-content:space-between; gap:10px; padding:9px 2px; border-bottom:1px solid var(--line); cursor:pointer; font-size:14px }
+  .item .t { color:#c9cfd8 }
+  .item:hover .t { color:#fff }
+  .item .d { color:var(--muted); font-size:12px; white-space:nowrap }
+  .x { background:none; border:0; color:var(--muted); cursor:pointer; padding:0 4px }
+  .x:hover { color:#ff6b6b }
+  .idea { padding:12px; border:1px solid var(--line); border-radius:10px; margin-top:8px; cursor:pointer; background:var(--card) }
+  .idea:hover { border-color:#3a4553 }
+  .idea b { display:block; font-size:14px; font-weight:600 }
+  .idea span { color:var(--muted); font-size:13px }
+  #rules { min-height:360px; font-size:13.5px; line-height:1.55 }
+  .hint { color:var(--muted); font-size:13px; margin:8px 0 0 }
+  .nav { display:flex; gap:4px; justify-content:center; padding:18px 0 0 }
+  .nav button { background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); font:inherit; font-size:14px; padding:6px 14px; cursor:pointer }
+  .nav button.on { color:var(--text); border-bottom-color:var(--blue) }
+  .sfx-page { max-width:1000px; margin:0 auto; padding:30px 24px 80px }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; margin-top:14px }
+  th { text-align:left; color:var(--muted); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.06em; padding:8px 6px; border-bottom:1px solid var(--line) }
+  td { padding:6px; border-bottom:1px solid var(--line); vertical-align:middle }
+  td input { padding:5px 8px; font-size:13px }
+  .play { width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer }
+  .play.on { border-color:var(--blue); color:var(--blue) }
+  .risk { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:1px 6px; white-space:nowrap }
+  .risk.meme { color:#e9c48b; border-color:#5a4423 }
+  .tagf { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px }
+  .warn { color:#e9c48b; font-size:13px; margin-top:8px; white-space:pre-line }
+  @media (max-width:1300px) { .page { grid-template-columns:minmax(0,760px); } aside { position:static; max-height:none } }
+</style>
+</head>
+<body>
+<nav class="nav"><button class="on" data-tab="scripts">Scripts</button><button data-tab="sfx">SFX library</button></nav>
+<div class="page" id="tab-scripts">
+  <!-- left: brainstorm -->
+  <aside>
+    <p class="label">Ideas</p>
+    <input id="direction" placeholder="Direction (optional): e.g. school, Christmas">
+    <button class="main" id="brainstorm" style="width:100%">Brainstorm ideas</button>
+    <span class="status" id="ideaStatus" style="margin:0;display:block"></span>
+    <div id="ideas"></div>
+  </aside>
+
+  <!-- middle: write -->
+  <main>
+    <h1>Noncha <span>· POV scripts</span></h1>
+
+    <p class="label"><span>Trending this week</span><span class="lc"><span id="trendDate"></span> <button class="link" id="refresh" title="Search the web again">↻ refresh</button></span></p>
+    <div class="trends" id="trends"></div>
+
+    <p class="label"><span>Your idea</span></p>
+    <div class="trends" id="formats" style="margin-bottom:10px"><button class="trend" data-f="sus">Sus reveal</button><button class="trend" data-f="pov">Normal POV</button></div>
+    <textarea id="idea" rows="5" placeholder="- POV: the doctor says it's serious&#10;- Noncha thinks it's the end&#10;- it's about something dumb"></textarea>
+    <div><button class="main" id="go">Write script</button><span class="status" id="status"></span></div>
+
+    <section id="out">
+      <p class="label"><span>Script <span id="saved" class="lc"></span></span></p>
+      <textarea id="script" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="btn" id="copy">Copy</button>
+        <input id="change" placeholder="Change something: e.g. funnier punchline, make it 15 seconds">
+        <button class="btn" id="redo">Change</button>
+      </div>
+      <div class="row"><button class="btn" id="render">Render SFX track</button><span class="status" id="renderStatus" style="margin:0"></span></div>
+      <div class="warn" id="warn"></div>
+    </section>
+
+    <section class="saved">
+      <p class="label">Saved scripts</p>
+      <div id="list"></div>
+    </section>
+  </main>
+
+  <!-- right: rules -->
+  <aside>
+    <p class="label"><span>Rules for every video</span><button class="link" id="resetRules">reset</button></p>
+    <textarea id="rules" spellcheck="false"></textarea>
+    <div class="row"><button class="btn" id="saveRules">Save rules</button><span class="status" id="rulesStatus" style="margin:0"></span></div>
+    <p class="hint">Every new script and every change follows these.</p>
+  </aside>
+</div>
+<div class="sfx-page" id="tab-sfx" style="display:none">
+  <p class="label">Add a sound</p>
+  <div class="row" style="margin-top:0">
+    <input id="sfxLine" placeholder="search: metal pipe   or a Myinstants link / .mp3 link / local file">
+    <input id="sfxTags" placeholder="tags: punchline,fail" style="max-width:220px">
+    <button class="btn" id="sfxAdd">Add</button>
+  </div>
+  <span class="status" id="sfxStatus" style="margin:6px 0 0;display:block"></span>
+  <div class="row" style="margin-top:22px"><input id="sfxSearch" placeholder="Search sounds"><span class="status" id="sfxCount"></span></div>
+  <div class="tagf" id="sfxTagsFilter"></div>
+  <table><thead><tr><th></th><th>Name (id)</th><th>Tags</th><th>Length</th><th>Source</th><th></th></tr></thead><tbody id="sfxRows"></tbody></table>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const post = (url, body, method = "POST") => fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+let trend = "", cur = null, saveT = null, format = localStorage.getItem("sf-format") || "sus";
+function renderFormat() { document.querySelectorAll("#formats .trend").forEach((b) => b.classList.toggle("on", b.dataset.f === format)); $("#brainstorm").textContent = format === "sus" ? "Brainstorm sus ideas" : "Brainstorm ideas"; }
+document.querySelector("#formats").onclick = (e) => { const b = e.target.closest(".trend"); if (!b) return; format = b.dataset.f; localStorage.setItem("sf-format", format); renderFormat(); };
+
+async function wait(job) {
+  let j; do { await new Promise((r) => setTimeout(r, 1500)); j = await (await fetch(`/api/jobs/${job}`)).json(); } while (j.state === "running");
+  if (j.state === "error") throw new Error(j.error);
+  return j;
+}
+
+// trends
+async function loadTrends() {
+  const t = await (await fetch("/api/trends")).json();
+  $("#trends").innerHTML = t.items.map((x) => `<button class="trend ${x.name === trend ? "on" : ""}">${esc(x.name)}</button>`).join("");
+  if (t.job) {
+    $("#trendDate").textContent = "searching the web…"; $("#refresh").disabled = true;
+    try { await wait(t.job); } catch (e) { $("#trendDate").textContent = "update failed"; $("#refresh").disabled = false; return; }
+    return loadTrends();
+  }
+  $("#refresh").disabled = false;
+  $("#trendDate").textContent = t.updated ? `updated ${t.updated}` : "no trends yet";
+}
+$("#refresh").onclick = async () => { await post("/api/trends"); loadTrends(); };
+$("#trends").onclick = (e) => {
+  const b = e.target.closest(".trend"); if (!b) return;
+  const on = !b.classList.contains("on");
+  document.querySelectorAll(".trend").forEach((x) => x.classList.remove("on"));
+  b.classList.toggle("on", on); trend = on ? b.textContent : "";
+};
+
+// ideas
+async function loadIdeas() {
+  const l = await (await fetch("/api/ideas")).json();
+  $("#ideas").innerHTML = l.map((x, i) => `<div class="idea" data-i="${i}"><b>${esc(x.title)}</b><span>${esc(x.noncha)}</span></div>`).join("")
+    || `<p class="hint">Click Brainstorm to get ideas that mix this week's trends with POV situations.</p>`;
+  $("#ideas").onclick = (e) => {
+    const c = e.target.closest(".idea"); if (!c) return;
+    const x = l[+c.dataset.i];
+    $("#idea").value = `- ${x.title}\n- Noncha: ${x.noncha}`; $("#idea").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+}
+$("#brainstorm").onclick = async () => {
+  $("#brainstorm").disabled = true; const t0 = Date.now();
+  const tick = setInterval(() => $("#ideaStatus").textContent = `Thinking… ${Math.round((Date.now() - t0) / 1000)}s`, 500);
+  try { const { job } = await (await post("/api/ideas", { extra: $("#direction").value, format })).json(); await wait(job); await loadIdeas(); $("#ideaStatus").textContent = ""; }
+  catch (e) { $("#ideaStatus").textContent = "Something went wrong: " + e.message; }
+  clearInterval(tick); $("#brainstorm").disabled = false;
+};
+
+// rules
+async function loadRules() { $("#rules").value = await (await fetch("/api/rules")).text(); }
+$("#saveRules").onclick = async () => { $("#rules").value = await (await post("/api/rules", { text: $("#rules").value }, "PUT")).text(); $("#rulesStatus").textContent = "Saved"; setTimeout(() => $("#rulesStatus").textContent = "", 1500); };
+$("#resetRules").onclick = async () => { if (!confirm("Go back to the default rules?")) return; $("#rules").value = await (await post("/api/rules", { text: "" }, "PUT")).text(); };
+
+// scripts
+async function loadList() {
+  const l = await (await fetch("/api/scripts")).json();
+  $("#list").innerHTML = l.map((s) => `<div class="item" data-id="${s.id}"><span class="t">${esc(s.title)}</span><span><span class="d">${s.id.slice(6, 8)}/${s.id.slice(4, 6)} ${s.id.slice(9, 11)}:${s.id.slice(11, 13)}</span> <button class="x" data-del="${s.id}" title="Delete">✕</button></span></div>`).join("")
+    || `<span style="color:var(--muted);font-size:14px">Nothing yet.</span>`;
+}
+$("#list").onclick = async (e) => {
+  const d = e.target.dataset.del;
+  if (d) { if (confirm("Delete this script?")) { await fetch(`/api/scripts/${d}`, { method: "DELETE" }); if (cur === d) { cur = null; $("#out").style.display = "none"; } loadList(); } return; }
+  const it = e.target.closest(".item"); if (it) open(it.dataset.id);
+};
+async function open(id) {
+  cur = id; $("#script").value = await (await fetch(`/api/scripts/${id}`)).text();
+  $("#out").style.display = "block"; $("#saved").textContent = ""; $("#warn").textContent = ""; $("#renderStatus").textContent = ""; $("#out").scrollIntoView({ behavior: "smooth" });
+}
+async function run(url, body, label) {
+  $("#go").disabled = $("#redo").disabled = true;
+  const t0 = Date.now(); const tick = setInterval(() => $("#status").textContent = `${label}… ${Math.round((Date.now() - t0) / 1000)}s`, 500);
+  try { const { job } = await (await post(url, body)).json(); const j = await wait(job); await open(j.id.sid); loadList(); $("#status").textContent = ""; $("#warn").textContent = (j.id.warnings || []).length ? "Sound fixes: " + j.id.warnings.join("\n") : ""; }
+  catch (e) { $("#status").textContent = "Something went wrong: " + e.message; }
+  clearInterval(tick); $("#go").disabled = $("#redo").disabled = false;
+}
+$("#go").onclick = () => {
+  if (!$("#idea").value.trim() && !trend) return ($("#status").textContent = "Write an idea or pick a trend.");
+  run("/api/generate", { idea: $("#idea").value, trend, format }, "Writing");
+};
+$("#redo").onclick = () => { if (cur && $("#change").value.trim()) run(`/api/scripts/${cur}/change`, { change: $("#change").value }, "Changing"); };
+$("#script").oninput = () => {
+  clearTimeout(saveT); $("#saved").textContent = "";
+  saveT = setTimeout(async () => { await post(`/api/scripts/${cur}`, { text: $("#script").value }, "PUT"); $("#saved").textContent = "· saved"; loadList(); }, 700);
+};
+$("#copy").onclick = async () => { await navigator.clipboard.writeText($("#script").value); $("#copy").textContent = "Copied"; setTimeout(() => $("#copy").textContent = "Copy", 1200); };
+
+// render
+$("#render").onclick = async () => {
+  if (!cur) return; $("#render").disabled = true; $("#renderStatus").textContent = "Rendering…";
+  try {
+    if (saveT) { clearTimeout(saveT); await post(`/api/scripts/${cur}`, { text: $("#script").value }, "PUT"); }
+    const { job } = await (await post(`/api/scripts/${cur}/render`)).json(); await wait(job);
+    $("#renderStatus").innerHTML = `<a href="/api/scripts/${cur}/track" style="color:var(--blue)">Download sfx_track.wav</a>`;
+  } catch (e) { $("#renderStatus").textContent = "Render failed: " + e.message; }
+  $("#render").disabled = false;
+};
+
+// tabs
+document.querySelector(".nav").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll(".nav button").forEach((x) => x.classList.toggle("on", x === b));
+  $("#tab-scripts").style.display = b.dataset.tab === "scripts" ? "" : "none";
+  $("#tab-sfx").style.display = b.dataset.tab === "sfx" ? "" : "none";
+  if (b.dataset.tab === "sfx") loadSfx();
+};
+
+// SFX library
+let sfx = [], sfxTag = "", audio = new Audio(), playing = null;
+async function loadSfx() { const r = await (await fetch("/api/sfx")).json(); sfx = r.sounds; renderSfxTags(r.tags); renderSfx(); }
+function renderSfxTags(tags) {
+  $("#sfxTagsFilter").innerHTML = ["", ...tags].map((t) => `<button class="trend ${t === sfxTag ? "on" : ""}" data-t="${esc(t)}">${t ? esc(t) : "all"}</button>`).join("");
+}
+$("#sfxTagsFilter").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; sfxTag = b.dataset.t; document.querySelectorAll("#sfxTagsFilter button").forEach((x) => x.classList.toggle("on", x === b)); renderSfx(); };
+$("#sfxSearch").oninput = renderSfx;
+function renderSfx() {
+  const q = $("#sfxSearch").value.toLowerCase();
+  const list = sfx.filter((s) => (!sfxTag || s.tags.includes(sfxTag)) && (!q || s.id.includes(q) || s.tags.join(" ").includes(q)));
+  $("#sfxCount").textContent = `${list.length} of ${sfx.length}`;
+  $("#sfxRows").innerHTML = list.map((s) => `<tr data-id="${s.id}">
+    <td><button class="play ${playing === s.id ? "on" : ""}" data-play="${esc(s.file)}" title="Play">▶</button></td>
+    <td><input value="${esc(s.id)}" data-f="name"></td>
+    <td><input value="${esc(s.tags.join(", "))}" data-f="tags"></td>
+    <td style="color:var(--muted)">${s.duration.toFixed(1)}s</td>
+    <td><span class="risk ${s.risk}">${s.risk === "meme" ? "meme" : "own"}</span> ${s.resolved_url && s.resolved_url.startsWith("http") ? `<a href="${esc(s.resolved_url)}" target="_blank" style="color:var(--muted);font-size:12px">page</a>` : ""}</td>
+    <td style="white-space:nowrap">${s.source.startsWith("search:") ? `<button class="link" data-research>search again</button> ` : ""}<button class="x" data-del title="Delete">✕</button></td>
+  </tr>`).join("");
+}
+$("#sfxRows").onclick = async (e) => {
+  const tr = e.target.closest("tr"); if (!tr) return; const id = tr.dataset.id;
+  if (e.target.dataset.play) {
+    if (playing === id) { audio.pause(); playing = null; } else { audio.src = "/sfx/" + e.target.dataset.play + "?" + Date.now(); audio.play(); playing = id; audio.onended = () => { playing = null; renderSfx(); }; }
+    return renderSfx();
+  }
+  if (e.target.hasAttribute("data-del")) { if (confirm(`Delete ${id}? The file is removed too.`)) { await fetch(`/api/sfx/${id}`, { method: "DELETE" }); loadSfx(); } return; }
+  if (e.target.hasAttribute("data-research")) {
+    $("#sfxStatus").textContent = `Trying the next search result for ${id}…`;
+    try { const { job } = await (await post(`/api/sfx/${id}/research`)).json(); await wait(job); $("#sfxStatus").textContent = `${id} replaced. Press ▶ to listen.`; loadSfx(); }
+    catch (err) { $("#sfxStatus").textContent = err.message; }
+  }
+};
+$("#sfxRows").addEventListener("change", async (e) => {
+  const tr = e.target.closest("tr"); const f = e.target.dataset.f; if (!tr || !f) return;
+  const body = f === "name" ? { name: e.target.value } : { tags: e.target.value.split(",") };
+  const r = await post(`/api/sfx/${tr.dataset.id}`, body, "PUT"); const d = await r.json();
+  $("#sfxStatus").textContent = r.ok ? `Saved ${d.id}` : d.error; loadSfx();
+});
+$("#sfxAdd").onclick = async () => {
+  const src = $("#sfxLine").value.trim(); if (!src) return;
+  const line = src + ($("#sfxTags").value.trim() ? " | " + $("#sfxTags").value.trim() : "");
+  $("#sfxAdd").disabled = true; $("#sfxStatus").textContent = "Downloading and cleaning up…";
+  try { const { job } = await (await post("/api/sfx", { line })).json(); const j = await wait(job); $("#sfxStatus").textContent = `Added ${j.id}`; $("#sfxLine").value = ""; $("#sfxTags").value = ""; loadSfx(); }
+  catch (err) { $("#sfxStatus").textContent = "Failed: " + err.message; }
+  $("#sfxAdd").disabled = false;
+};
+
+renderFormat(); loadTrends(); loadIdeas(); loadRules(); loadList();
+</script>
+</body>
+</html>

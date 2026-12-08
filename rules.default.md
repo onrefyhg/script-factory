@@ -1,0 +1,10 @@
+- Noncha is always in it, plus 1 to 3 other characters (each has their own voice).
+- Maximum video length: 30 seconds. Shorter is fine if the joke is done.
+- 4 to 8 scenes.
+- The video starts at 0.0 s with sound + visual movement + dialogue immediately.
+- Every scene has a sound from the SFX library that fits the action, and a big one on the punchline.
+- One title that starts with "POV:" and ends with one emoji and #roblox #robloxanimation.
+- One description, never starting with "POV:", ending with one emoji and #roblox #robloxanimation.
+- For kids and teens, but adults watch too. Dark humour is fine, but keep it advertiser-friendly: no gore, nothing sexual, no drugs, no real people.
+- No real brands or companies (a trending Roblox game as the topic is fine).
+- Write like a real person, simple and funny. Don't explain the joke.

@@ -1,0 +1,34 @@
+# Een sound per regel:  link | tags | eigen naam (optioneel)
+# Link = Myinstants-pagina, directe .mp3-link, lokaal bestand, of  search: zoekterm
+# Handige tags: punchline, fail, shock, win, sus, awkward, transition, ui
+#
+# Voorbeelden (vervang door je eigen links):
+# https://www.myinstants.com/en/instant/vine-boom-sound-70972/ | punchline,shock
+# https://www.myinstants.com/en/instant/bruh-sound-effect-61847/ | fail
+# C:/Users/jij/Downloads/fahh.mp3 | punchline,fail | fahh
+
+search: vine boom | punchline,shock
+search: bruh | fail,awkward
+search: fahh | punchline,fail
+search: metal pipe falling | punchline,fail,shock
+search: emotional damage | punchline,fail
+search: sad violin | fail,awkward
+search: windows error | fail,ui
+search: taco bell bong | punchline,shock
+search: among us sus | sus
+search: discord notification | ui
+search: airhorn | win,punchline
+search: record scratch | transition,awkward,shock
+search: huh cat | awkward,sus
+search: augh | fail,shock
+search: anime wow | win,shock
+search: rizz | sus,win
+search: boing | transition,fail
+search: cartoon slip | fail
+search: dramatic dun dun dun | shock,transition
+search: crowd laugh | punchline,fail
+search: owen wilson wow | win,shock | wow
+search: oof | fail
+search: ding | ui,win
+search: whoosh | transition
+search: pop | ui,transition

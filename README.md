@@ -1,0 +1,22 @@
+# Noncha POV Script Factory
+
+One page, three parts:
+- **Left: Ideas.** Brainstorm 8 POV ideas that mix this week's trends with relatable situations. Each idea is a title plus Noncha's role. Click one to put it in the idea box.
+- **Middle: Write.** Trends of this week (click one to use it), your idea, then **Write script**. You get one script in the house format (`example.md`): one title, one description, the setting and scenes with Camera, FOV, Character, Dialogue, Tone and Sound. You can edit the script on the page (it saves itself), or ask for a change.
+- **Right: Rules.** The rules every video must follow, such as the 30-second maximum. Edit them and click **Save rules**; **reset** goes back to `rules.default.md`.
+
+Start: double-click `start.command` (or `python3 server.py`) → http://127.0.0.1:7790
+
+Everything runs through the local `claude` CLI, so it is free on your subscription. The trends are found with Claude's web search: they refresh by themselves when they are older than 3 days, and the **↻ refresh** button forces it.
+
+Data lives in `data/` (not in git): `scripts/*.md`, `trends.json`, `ideas.json`, `rules.md`.
+
+## SFX library
+- Tab **SFX library**: listen (▶), search, filter by tag, rename, edit tags, delete, add a sound (a link or `search: term`), and **search again** to try the next Myinstants result.
+- Command line: `python3 sfx_import.py` reads `meme_links.txt`; `--force` processes everything again; `--studio` adds the copyright-free SFX that Noncha Studio synthesized.
+- Every sound is trimmed (silence) and normalized to -14 LUFS, and stored in `sfx_library/` with `sfx_library.json` (not in git; rebuild it with the two commands above).
+- Scripts get a `Time:` line per scene and a `🔊 Audio track` block (`{"t", "sfx", "vol", "note"}`) that only uses ids from the library. Unknown ids are replaced by the closest match or dropped, with a warning.
+- **Render SFX track** writes `data/renders/<script>_sfx_track.wav` (48 kHz, exactly as long as the video) to put under the video in your editor.
+
+## Formats
+Above the idea box, choose **Sus reveal** (the default: 10-15 s, an innocent explanation and a visual reveal that disproves it; example in `example_sus.md`) or **Normal POV** (`example.md`). The brainstorm follows the chosen format.
