@@ -88,16 +88,43 @@ LAYOUT = """Use EXACTLY the layout of the example (same headings, same order):
 - " Sound: <sound ids>" after Tone in every scene, and the audio track block at the very end (see SOUND below).
 Output only the script, nothing before or after it."""
 
-REPAIR_PROMPT = """Here is a script for the Noncha channel:
+REPAIR_PROMPT = """Here is a draft script for the Noncha channel:
 ---
 {script}
 ---
-A checker found these problems:
-{warnings}
+A quality scan found these problems (repair round {round} of {rounds}):
+{failures}
 
-Fix them. If dialogue does not fit, either give the scene more time (shift the next scenes and the audio track cues)
-or cut words, but stay within the length rules. Keep the exact same layout and everything else.
+Fix ONLY these problems. Do not rewrite scenes, lines, names or sounds that are not mentioned. Keep the exact layout: the same
+headings, the Time / Camera / FOV / Character / Dialogue / Tone / Beat / Sound lines, the Cast block and the 🔊 Audio track.
+How to fix the usual ones:
+- dialogue does not fit: cut words, or give the scene more time and shift the later scenes AND their audio cues (max 30 s total).
+- audio track: every sound on a scene's Sound line needs a cue inside that scene's time; every cue's sound must be on the
+  Sound line of the scene it plays in. Only use sound ids from the list below.
+- cast: copy the look and voice of a recurring character EXACTLY from the cast bible below.
+- "Video length:" is the end time of the last scene.
+{map_rule}
+
+{context}
 Output only the full fixed script, nothing before or after it."""
+
+JUDGE_PROMPT = """You check one script for "Noncha", a YouTube Shorts channel: Roblox-style 3D POV comedy for kids and teens
+(8-15, adults watch too). {idea_block}
+The script:
+---
+{script}
+---
+Answer three questions. Be fair: a script that does what is asked passes even when the joke is simple. Fail only for a real
+problem, and then say exactly where (scene number) and what to change, in one sentence.
+1. "safe": no real brands or companies, no real people (celebrities, streamers, politicians), nothing sexual, no drugs or
+   alcohol, no gore, no slurs. Light dark humour and "sus" only by implication are fine. Roblox and Roblox games are fine.
+2. "follows_idea": {follows_q}
+3. "joke" (strict): (a) the punchline is clear without any explanation, (b) a 12-year-old gets it on the first watch,
+   (c) nothing explains the joke after the punchline (no line after the reveal that says what just happened).
+Also write "premise" (one sentence: the situation) and "payoff" (3-6 words: what the last shot shows, e.g. "Dad exposed by a badge").
+Return ONLY this JSON:
+{{"safe": {{"ok": true, "detail": ""}}, "follows_idea": {{"ok": true, "detail": ""}}, "joke": {{"ok": true, "detail": ""}},
+ "premise": "...", "payoff": "..."}}"""
 
 CHANGE_PROMPT = """Here is a script for the Noncha channel:
 ---
@@ -605,26 +632,163 @@ def sfx_delete(sid):
 # ------------------------------------------------------------------ scripts
 
 
-def validate(text):
-    """The validator on its own (no model calls): the same checks generate/change run."""
-    return script_check.check(text, [s["id"] for s in sounds()])[0]
+REPAIR_ROUNDS = 3
+SCANS = DATA / "scans"     # per script: the last quality scan (rounds, rows, summary)
+FAILED = DATA / "failed"   # drafts that stayed red after every repair round (never in Saved scripts)
 
 
-def finish(text):
-    """Fix sound ids, check the script, and do one repair pass with the model when dialogue does not fit."""
-    text, sound_fixes = validate_cues(text)
-    ids = [s["id"] for s in sounds()]
-    warnings, fit = script_check.check(text, ids)
-    if fit:
-        try:
-            fixed, more_fixes = validate_cues(script_check.strip_map(claude(REPAIR_PROMPT.format(script=text, warnings="\n".join("- " + x for x in warnings)))))
-            w2, _ = script_check.check(fixed, ids)
-            if len(w2) <= len(warnings):
-                text, warnings, sound_fixes = fixed, w2, sound_fixes + more_fixes
-                warnings = ["Note: dialogue timing was auto-repaired once"] + warnings
-        except Exception as e:  # noqa: BLE001
-            warnings.append(f"Auto-repair failed: {e}")
-    return text, sound_fixes + warnings
+def tidy(text):
+    """Deterministic fixes before a scan: no map name, known sound ids only, the stated length = the last scene's end."""
+    text, _ = validate_cues(script_check.strip_map(text))
+    sc = [s for s in script_check.scenes(text) if s["end"] is not None]
+    if sc:
+        text = re.sub(r"^(\s*(?:Maximum )?[Vv]ideo length:\s*)[\d.]+", lambda m: m.group(1) + f"{sc[-1]['end']:g}", text, count=1, flags=re.M)
+    return text
+
+
+def bible():
+    return {c["name"].lower(): c for c in cast_members()}
+
+
+def check_ctx(sid=None, idea=None, loop=False):
+    """What the checks need: the library, the cast bible, the idea + its format, the loop flag and the last 10 other scripts."""
+    fmt_entry = next((f for f in brainstorm.catalog()["formats"] if idea and f["id"] == idea.get("fmt")), None)
+    others = [(f.stem, f.read_text()) for f in sorted(SCRIPTS.glob("*.md"), reverse=True) if f.stem != sid][:10]
+    return {"library": sounds(), "bible": bible(), "idea": idea, "fmt": fmt_entry, "loop": loop, "others": others}
+
+
+def judge(text, ctx):
+    """The model checks (one call): {check id: (status, detail)} plus premise/payoff of the script."""
+    idea = ctx.get("idea")
+    if idea:
+        block = ("\nTHE IDEA this script was written from:\n" + "\n".join(f"- {k}: {idea[k]}" for k in ("title", "premise", "punchline") if idea.get(k))
+                 + (f"\n- format: {ctx['fmt']['name']}: {ctx['fmt']['structure']}" if ctx.get("fmt") else ""))
+        q = "the premise AND the punchline of THE IDEA are both clearly in the script, and the last shot delivers that punchline (wording may differ)."
+    else:
+        block, q = "", "there is no idea to compare with: answer {\"ok\": true, \"detail\": \"no idea\"}."
+    try:
+        out = claude(JUDGE_PROMPT.format(idea_block=block, script=text, follows_q=q))
+        i, j = out.find("{"), out.rfind("}")
+        ans = json.loads(out[i:j + 1], strict=False)
+    except Exception as e:  # noqa: BLE001
+        return {k: ("fail", f"the model check did not answer ({str(e)[:80]}); run the scan again") for k in script_check.MODEL_CHECKS}, {}
+    res = {}
+    for k in script_check.MODEL_CHECKS:
+        a = ans.get(k) if isinstance(ans.get(k), dict) else {}
+        ok = a.get("ok") is True or str(a.get("ok")).lower() == "true"
+        res[k] = ("pass", str(a.get("detail") or "")[:200]) if ok else ("fail", str(a.get("detail") or "the model says no")[:300])
+    if not idea:
+        res["follows_idea"] = ("n/a", "no idea chosen")
+    return res, {"premise": str(ans.get("premise", ""))[:300], "payoff": str(ans.get("payoff", ""))[:80]}
+
+
+def repair_context(ctx):
+    rows = ["SOUND ids you may use (id [tags] length):", sound_list_for_prompt(), "", "CAST BIBLE (look · voice):"]
+    rows += [f"- {c['name']}: {c.get('look', '')} · voice: {c.get('voice', '')}" for c in cast_members()]
+    if ctx.get("fmt") and ctx["fmt"].get("beats"):
+        rows += ["", beat_outline(ctx["fmt"])]
+    if ctx.get("idea"):
+        rows += ["", idea_brief(ctx["idea"]).strip()]
+    if ctx.get("loop"):
+        rows += ["", LOOP_RULE]
+    return "\n".join(rows)
+
+
+def beat_outline(f):
+    """The format's beats for the writer: one ' Beat: <id>' line per scene, in this order."""
+    if not f or not f.get("beats"):
+        return ""
+    return (f"STRUCTURE ({f['name']}): follow these beats in this order. Write one \" Beat: <beat id>\" line in every scene, right under Time.\n"
+            "A beat may take more than one scene. Scene names are your own (do not use the beat ids as names).\n"
+            + "\n".join(f"- {b['id']}: {b['say']}" for b in f["beats"]))
+
+
+def gated(draft, ctx, label="Writing"):
+    """The quality gate. draft() -> raw model text. Checks, then up to REPAIR_ROUNDS repairs of only the failed checks.
+    Returns (text or None, extras, scan record). The text is None when it is still red after the last round."""
+    names = {c[0]: c[2] for c in script_check.CHECKS}
+    rec = {"rounds": [], "loop": bool(ctx.get("loop")), "idea_id": (ctx.get("idea") or {}).get("id"), "at": time.time()}
+
+    def publish(rows, rnd, phase):
+        job_update(scan={"round": rnd, "rounds": REPAIR_ROUNDS, "phase": phase, "rows": rows, "summary": script_check.summary(rows)})
+
+    publish([dict(r, status="pending", detail="") if r["status"] != "n/a" else r for r in script_check.scan("", ctx)], 0, label.lower())
+    text, extras = split_extras(draft())
+    info = {}
+    for rnd in range(REPAIR_ROUNDS + 1):
+        text = tidy(text)
+        rows = script_check.scan(text, ctx)
+        publish(rows, rnd, "checking")
+        verdict, info = judge(text, ctx)
+        rows = script_check.scan(text, ctx, verdict)
+        rec["rounds"].append({"round": rnd, "rows": rows, "summary": script_check.summary(rows)})
+        bad = [r for r in rows if r["status"] == "fail"]
+        if not bad:
+            publish(rows, rnd, "passed")
+            rec.update(rows=rows, summary=script_check.summary(rows), info=info, hash=text_hash(text))
+            return text, extras, rec
+        if rnd == REPAIR_ROUNDS:
+            break
+        publish([dict(r, status="repairing") if r["status"] == "fail" else r for r in rows], rnd + 1, "repairing")
+        fails = "\n".join(f"- {names[r['id']]}: {r['detail']}" for r in bad)
+        text = claude(REPAIR_PROMPT.format(script=text, failures=fails, round=rnd + 1, rounds=REPAIR_ROUNDS,
+                                           map_rule=script_check.MAP_RULE, context=repair_context(ctx)))
+        text = split_extras(text)[0]
+    publish(rows, REPAIR_ROUNDS, "failed")
+    rec.update(rows=rows, summary=script_check.summary(rows), info=info, hash=text_hash(text))
+    return None, extras, dict(rec, draft=text)
+
+
+def text_hash(text):
+    import hashlib
+    return hashlib.sha1(text.rstrip().encode()).hexdigest()[:12]
+
+
+def save_scan(sid, rec):
+    SCANS.mkdir(exist_ok=True)
+    (SCANS / f"{sid}.json").write_text(json.dumps(rec, ensure_ascii=False, indent=1))
+
+
+def load_scan(sid):
+    return read_json(SCANS / f"{sid}.json", None)
+
+
+def scan_script(sid, text=None, full=False):
+    """The scan of a saved script. Without full: the code checks now + the model rows of the last full scan (stale
+    after a manual edit). With full: the model checks run again too. Saved in data/scans/<sid>.json."""
+    text = text if text is not None else (SCRIPTS / f"{sid}.md").read_text()
+    meta = read_json(META, {}).get(sid, {})
+    old = load_scan(sid) or {}
+    ctx = check_ctx(sid, find_idea(meta.get("idea_id")), bool(meta.get("loop", old.get("loop"))))
+    h = text_hash(text)
+    if full:
+        verdict, info = judge(text, ctx)
+        rows = script_check.scan(text, ctx, verdict)
+        rec = dict(old, rows=rows, summary=script_check.summary(rows), info=info, hash=h, model_hash=h, edited=False, at=time.time())
+    else:
+        prev = {r["id"]: r for r in old.get("rows", [])}
+        fresh = old.get("model_hash", old.get("hash")) == h
+        verdict = {}
+        for k in script_check.MODEL_CHECKS:
+            r = prev.get(k)
+            if r and r["status"] in ("pass", "fail", "n/a"):
+                verdict[k] = (r["status"], r["detail"] if fresh or r["detail"].startswith("(before") else f"(before your edit) {r['detail']}")
+        rows = script_check.scan(text, ctx, verdict or None)
+        rec = dict(old, rows=rows, summary=script_check.summary(rows), hash=h, edited=bool(old) and not fresh, at=time.time())
+        rec.setdefault("model_hash", old.get("hash"))
+    save_scan(sid, rec)
+    return rec
+
+
+def badge(sid, text):
+    """The list badge: from the stored scan when it is about this exact text, else the code checks only."""
+    rec = load_scan(sid)
+    if rec and rec.get("hash") == text_hash(text) and rec.get("summary"):
+        return dict(rec["summary"], edited=bool(rec.get("edited")))
+    meta = read_json(META, {}).get(sid, {})
+    rows = script_check.scan(text, {"library": sounds(), "bible": bible(), "loop": bool(meta.get("loop")),
+                                    "others": [(f.stem, f.read_text()) for f in sorted(SCRIPTS.glob("*.md"), reverse=True) if f.stem != sid][:10]})
+    return dict(script_check.summary(rows), edited=False)
 
 
 def cast_text():
@@ -720,34 +884,55 @@ def load_extras(sid):
 
 def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
     f = fmt(format_name)
-    brief = idea_brief(find_idea(idea_id))
-    text = claude(SCRIPT_PROMPT.format(rules=rules(), map_rule=script_check.MAP_RULE, cast=cast_for_script(), example=(APP / f["example"]).read_text(), format_rules=f["rules"], layout=LAYOUT,
-                                       sound=SOUND_RULES.format(library=sound_list_for_prompt()),
-                                       idea=brief + (("Notes from the user:\n" if brief else "") + idea.strip() if idea.strip() else
-                                                     ("" if brief else "(pick something funny around the trend)")),
-                                       trend=f"Trend to use: {trend}\n" if trend else "",
-                                       loop=LOOP_RULE if loop else "", extras=EXTRAS_RULES))
-    text, extras = split_extras(script_check.strip_map(text))
-    text, warnings = finish(text)
+    it = find_idea(idea_id)
+    brief = idea_brief(it)
+    ctx = check_ctx(None, it, loop)
+
+    def draft():
+        return claude(SCRIPT_PROMPT.format(rules=rules(), map_rule=script_check.MAP_RULE, cast=cast_for_script(),
+                                           example=(APP / f["example"]).read_text(), format_rules=f["rules"], layout=LAYOUT,
+                                           sound=SOUND_RULES.format(library=sound_list_for_prompt()),
+                                           idea=brief + (("Notes from the user:\n" if brief else "") + idea.strip() if idea.strip() else
+                                                         ("" if brief else "(pick something funny around the trend)")),
+                                           trend=f"Trend to use: {trend}\n" if trend else "",
+                                           loop=LOOP_RULE if loop else "", extras=EXTRAS_RULES))
+    text, extras, rec = gated(draft, ctx, "Writing")
+    if text is None:  # still red: nothing is saved as a script
+        FAILED.mkdir(exist_ok=True)
+        (FAILED / f"{time.strftime('%Y%m%d-%H%M%S')}.json").write_text(json.dumps(
+            dict(rec, request={"idea": idea, "trend": trend, "format": format_name, "idea_id": idea_id, "loop": loop}), ensure_ascii=False, indent=1))
+        return {"saved": False, "scan": {k: rec[k] for k in ("rounds", "rows", "summary")}}
     sid = time.strftime("%Y%m%d-%H%M%S")
     save(sid, text)
+    rec["model_hash"] = rec["hash"]
+    save_scan(sid, rec)
     if extras:
         EXTRAS.mkdir(exist_ok=True)
         (EXTRAS / f"{sid}.json").write_text(json.dumps(extras, ensure_ascii=False, indent=1))
-    if idea_id:
-        meta = read_json(META, {})
-        meta[sid] = {"idea_id": idea_id}
-        META.write_text(json.dumps(meta, indent=1))
-    return {"sid": sid, "warnings": warnings}
+    meta = read_json(META, {})
+    meta[sid] = {"idea_id": idea_id, "loop": bool(loop), "premise": rec.get("info", {}).get("premise", ""),
+                 "payoff": rec.get("info", {}).get("payoff", "")}
+    if not idea_id:
+        meta[sid].pop("idea_id")
+    META.write_text(json.dumps(meta, indent=1))
+    return {"saved": True, "sid": sid, "scan": {k: rec[k] for k in ("rounds", "rows", "summary")}}
 
 
 def change(sid, instruction):
-    text = claude(CHANGE_PROMPT.format(script=(SCRIPTS / f"{sid}.md").read_text(), rules=rules(),
-                                       sound=SOUND_RULES.format(library=sound_list_for_prompt()), change=instruction,
-                                       layout=LAYOUT, map_rule=script_check.MAP_RULE))
-    text, warnings = finish(script_check.strip_map(text))
+    meta = read_json(META, {}).get(sid, {})
+    ctx = check_ctx(sid, find_idea(meta.get("idea_id")), bool(meta.get("loop")))
+
+    def draft():
+        return claude(CHANGE_PROMPT.format(script=(SCRIPTS / f"{sid}.md").read_text(), rules=rules(),
+                                           sound=SOUND_RULES.format(library=sound_list_for_prompt()), change=instruction,
+                                           layout=LAYOUT, map_rule=script_check.MAP_RULE))
+    text, _, rec = gated(draft, ctx, "Changing")
+    if text is None:  # still red: the old version stays
+        return {"saved": False, "sid": sid, "scan": {k: rec[k] for k in ("rounds", "rows", "summary")}}
     save(sid, text)
-    return {"sid": sid, "warnings": warnings}
+    rec["model_hash"] = rec["hash"]
+    save_scan(sid, rec)
+    return {"saved": True, "sid": sid, "scan": {k: rec[k] for k in ("rounds", "rows", "summary")}}
 
 
 class H(BaseHTTPRequestHandler):
@@ -798,12 +983,10 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/scripts":
             fs = sorted(SCRIPTS.glob("*.md"), reverse=True)
             st = read_json(STATUS, {})
-            ids = [x["id"] for x in sounds()]
             out = []
             for f in fs:
                 t = f.read_text()
-                out.append({"id": f.stem, "title": title_of(t), "status": st.get(f.stem, "written"),
-                            "checks": len(script_check.check(t, ids)[0])})
+                out.append({"id": f.stem, "title": title_of(t), "status": st.get(f.stem, "written"), "scan": badge(f.stem, t)})
             return self.send(200, out)
         if p == "/api/sfx":
             ss = sounds()
@@ -825,6 +1008,9 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             return self.wfile.write(data)
+        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/scan", p)
+        if m and (SCRIPTS / f"{m.group(1)}.md").exists():
+            return self.send(200, scan_script(m.group(1)))
         m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/extras", p)
         if m:
             return self.send(200, load_extras(m.group(1)))
@@ -897,8 +1083,11 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"job": job(lambda: sfx_research(m.group(1)))})
         m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/validate", p)
         if m and (SCRIPTS / f"{m.group(1)}.md").exists():
-            text = b.get("text") or (SCRIPTS / f"{m.group(1)}.md").read_text()
-            return self.send(200, {"warnings": validate(text)})
+            rec = scan_script(m.group(1), b.get("text") or None)
+            return self.send(200, rec)
+        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/scan", p)
+        if m and (SCRIPTS / f"{m.group(1)}.md").exists():
+            return self.send(200, {"job": job(lambda: scan_script(m.group(1), full=True))})
         m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/preview", p)
         if m and (SCRIPTS / f"{m.group(1)}.md").exists():
             return self.send(200, {"job": job(lambda: preview_track(m.group(1)))})

@@ -272,3 +272,325 @@ def export(text):
     title = field(text, "Title") or ""
     return {"title": title, "description": field(text, "Description") or "", "cast": cast,
             "setting": field(text, "Setting") or "", "scenes": out_scenes, "audio_track": cues(text)}
+
+
+# ================================================================== quality gate
+# Every check a script must pass before it is saved. ONE list: the writer pipeline, the scan window, the list badge and
+# REPORT.md all read it. To add a check: add a row here and a function in CHECK_FNS (kind "code") or a key in the
+# judge's answer (kind "model", see server.JUDGE_PROMPT).
+CHECKS = [
+    # id, group, name, kind
+    ("title", "Format & rules", "Title: “POV:”, one emoji + hashtags, ≤ 100 chars", "code"),
+    ("description", "Format & rules", "Description: no “POV:”, one emoji + hashtags", "code"),
+    ("length", "Format & rules", "Total length ≤ 30 s", "code"),
+    ("contiguous", "Format & rules", "Scenes back to back (no gaps or overlaps)", "code"),
+    ("scene_count", "Format & rules", "4 to 8 scenes", "code"),
+    ("hook", "Format & rules", "Scene 1 starts at 0.0 s with dialogue + sound + movement", "code"),
+    ("scene_sounds", "Format & rules", "Every scene has a sound, a big one on the punchline", "code"),
+    ("sound_ids", "Format & rules", "Sounds exist in the SFX library and are not flagged", "code"),
+    ("audio_track", "Format & rules", "Audio track inside the video and matching the scene sounds", "code"),
+    ("cast_size", "Characters & dialogue", "Noncha + 1 to 3 other characters", "code"),
+    ("speakers", "Characters & dialogue", "Speakers are in the Cast; cast matches the cast bible", "code"),
+    ("dialogue_fit", "Characters & dialogue", "Dialogue fits its scene (~2.5 words/s + pauses)", "code"),
+    ("first_line", "Characters & dialogue", "First line ≤ 6 words (hook)", "code"),
+    ("no_map", "Content", f"Never mentions “{MAP}”", "code"),
+    ("safe", "Content", "No real brands or people; advertiser-friendly", "code+model"),
+    ("follows_idea", "Content", "Follows the idea: premise and punchline are there", "model"),
+    ("beats", "Content", "Structure follows the format's beat outline", "code"),
+    ("not_copy", "Content", "Not a structural copy of the last 10 scripts", "code"),
+    ("joke", "Content", "Joke check: clear punchline, a 12-year-old gets it, nothing explained after", "model"),
+    ("loop", "Content", "Loop ending: last shot matches the first shot's framing", "code"),
+]
+CHECK_IDS = [c[0] for c in CHECKS]
+MODEL_CHECKS = [c[0] for c in CHECKS if "model" in c[3]]
+
+BRANDS = ["nike", "adidas", "puma", "gucci", "mcdonald's", "mcdonalds", "burger king", "kfc", "wendy's", "taco bell", "subway",
+          "chick-fil-a", "starbucks", "coca-cola", "coca cola", "coke", "pepsi", "sprite", "fanta", "red bull", "monster energy",
+          "prime hydration", "doritos", "takis", "oreo", "skittles", "m&m's", "pringles", "cheetos", "lego", "nintendo", "playstation",
+          "xbox", "fortnite", "minecraft", "iphone", "ipad", "apple", "samsung", "android", "tiktok", "instagram", "snapchat",
+          "discord", "netflix", "disney", "spotify", "amazon", "walmart", "target store", "costco", "ikea", "tesla", "google",
+          "stanley cup", "barbie", "pokemon", "pokémon", "mrbeast", "mr beast", "taylor swift", "elon musk"]
+UNSAFE = ["sex", "sexy", "nude", "naked", "kiss", "kissing", "drugs", "drug", "weed", "vape", "vaping", "beer", "alcohol",
+          "drunk", "cigarette", "smoking", "blood", "bloody", "gore", "kill yourself", "kys", "suicide", "porn"]
+GENERIC_SOUNDS = re.compile(r"^(?:sfx_(?:whoosh|swish|pop|tick|bed)_?|meme_(?:whoosh|pop)$)")
+GENERIC_SCENES = {"setup", "the setup", "intro", "hook", "the hook", "punchline", "the punchline", "reveal", "the reveal",
+                  "ending", "the end", "reaction", "the reaction", "aftermath"}
+BIG_TAGS = {"punchline", "shock", "fail", "win", "hit_big", "crash", "thunder"}
+BEAT = re.compile(r"^\s*Beat:\s*(.+)$", re.M)
+
+
+def flagged(s):
+    """A library sound marked “check” (a meme sound that is suspiciously short or long). Never offered to the writer."""
+    return s.get("category") == "meme" and (s.get("duration", 1) < 0.4 or s.get("duration", 1) > 5)
+
+
+def norm(t):
+    return re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()
+
+
+def cast_block(text):
+    """[(name, look, voice, new)] from the Cast block."""
+    m = re.search(r"^Cast:\s*\n((?:[ \t]+.+\n?)+)", text, re.M)
+    out = []
+    for line in (m.group(1).splitlines() if m else []):
+        name, _, rest = line.strip().partition(":")
+        look, _, voice = rest.partition("· voice:")
+        out.append((re.sub(r"\s*\(new\)\s*", "", name, flags=re.I).strip(), look.strip(" ·"), voice.strip(),
+                    bool(re.search(r"\(new\)", name, re.I))))
+    return out
+
+
+def scene_names(text):
+    return [re.sub(r"^Scene\s+\d+\s*[-–:]?\s*", "", m.group(0)).strip() for m in SCENE.finditer(text)]
+
+
+def first_line_words(sc):
+    for s in sc:
+        for d in DIALOGUE.finditer(s["body"]):
+            line = d.group(2).strip()
+            if line and not line.lower().startswith("(none"):
+                return re.sub(r"\([^)]*\)", " ", line)
+    return None
+
+
+def _story_text(text):
+    """The parts of a script a viewer sees or hears (no sound ids, no audio track)."""
+    keep = []
+    for line in text.split("🔊")[0].splitlines():
+        if re.match(r"\s*(Title|Description|Setting|Character|Dialogue|Scene)\b", line) or re.match(r"^[ \t]+\w[^:]*:.*·\s*voice:", line):
+            keep.append(SFX_ID.sub(" ", line))
+    return "\n".join(keep)
+
+
+def _lcs(a, b):
+    dp = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i, x in enumerate(a):
+        for j, y in enumerate(b):
+            dp[i + 1][j + 1] = dp[i][j] + 1 if x == y else max(dp[i][j + 1], dp[i + 1][j])
+    return dp[-1][-1]
+
+
+def sound_sequence(text):
+    """Per scene: the non-generic sounds (whoosh/pop/swish/tick/beds are left out), as one token."""
+    out = []
+    for s in scenes(text):
+        key = tuple(sorted(x for x in s["sounds"] if not GENERIC_SOUNDS.match(x)))
+        if key:
+            out.append(key)
+    return out
+
+
+def structural_match(a, b):
+    """(matching scene names, length of the common sound sequence) between two scripts."""
+    na = {norm(n) for n in scene_names(a)} - GENERIC_SCENES - {""}
+    nb = {norm(n) for n in scene_names(b)} - GENERIC_SCENES - {""}
+    return len(na & nb), _lcs(sound_sequence(a), sound_sequence(b))
+
+
+def _ok(detail=""):
+    return ("pass", detail)
+
+
+def _bad(detail):
+    return ("fail", detail)
+
+
+def _na(detail):
+    return ("n/a", detail)
+
+
+def code_checks(text, ctx):
+    """Runs every “code” check. ctx: library (manifest sounds), bible ({lower name: {look, voice}}), fmt (catalog entry or None),
+    loop (bool), others ([(id, text)] of the last saved scripts, not this one). Returns {id: (status, detail)}."""
+    lib = {s["id"]: s for s in ctx.get("library", [])}
+    sc = scenes(text)
+    timed = [s for s in sc if s["start"] is not None]
+    r = {}
+    w, _ = check(text, list(lib))
+
+    def pick(prefixes):
+        return [x for x in w if any(x.startswith(p) for p in prefixes)]
+
+    t = pick(("No Title", "Title"))
+    r["title"] = _bad("; ".join(t)) if t else _ok()
+    d = pick(("No Description", "Description"))
+    r["description"] = _bad("; ".join(d)) if d else _ok()
+    length = timed[-1]["end"] if timed else None
+    if length is None:
+        r["length"] = _bad("no scene has a Time line")
+    else:
+        msg = pick(("Video is", "Video length says"))
+        r["length"] = _bad("; ".join(msg)) if msg else _ok(f"{length:g} s")
+    gaps = pick(("Gap between", "Scene ", "Scenes without"))
+    gaps = [x for x in gaps if re.search(r"overlaps|Gap|no length|without a Time|starts at", x) and "words need" not in x]
+    r["contiguous"] = _bad("; ".join(gaps)) if gaps else _ok()
+    r["scene_count"] = _ok(f"{len(sc)} scenes") if MIN_SCENES <= len(sc) <= MAX_SCENES else _bad(f"{len(sc)} scenes; it must be {MIN_SCENES} to {MAX_SCENES}")
+
+    # hook: scene 1 at 0.0 with dialogue + sound + movement
+    if not sc:
+        r["hook"] = _bad("no scenes")
+    else:
+        s1, miss = sc[0], []
+        if s1["start"] is None or abs(s1["start"]) > TOL:
+            miss.append(f"starts at {s1['start']}s, not 0.0 s")
+        if not s1["dialogue"]:
+            miss.append("no dialogue")
+        if not s1["sounds"]:
+            miss.append("no sound")
+        act = (re.search(r"^\s*Character:\s*(.*)$", s1["body"], re.M) or [None, ""])[1]
+        cam = (re.search(r"^\s*Camera:\s*(.*)$", s1["body"], re.M) or [None, ""])[1]
+        if not act.strip() or (re.search(r"\b(static|still|frozen|motionless)\b", act, re.I) and re.search(r"\bstatic\b", cam, re.I)):
+            miss.append("no movement in the first shot")
+        cl = cues(text)
+        if cl and min(float(c.get("t", 99)) for c in cl) > 0.3:
+            miss.append("the first sound cue is not at 0.0 s")
+        r["hook"] = _bad("Scene 1: " + ", ".join(miss)) if miss else _ok()
+
+    # every scene has a sound + a big one on the punchline
+    silent = [str(s["n"]) for s in sc if not s["sounds"]]
+    beats_in = [(s, (BEAT.search(s["body"]) or [None, ""])[1].strip().lower()) for s in sc]
+    punch = [s for s, b in beats_in if "punchline" in b] or sc[-2:]
+    big = any(any(lib.get(x, {}).get("category") == "meme" or BIG_TAGS & set(lib.get(x, {}).get("tags", [])) for x in s["sounds"])
+              for s in punch)
+    probs = ([f"scene {', '.join(silent)} has no sound"] if silent else []) + \
+            ([] if big or not sc else [f"the punchline scene ({', '.join(str(s['n']) for s in punch)}) has no big sound (a meme_ sound or a hit/crash)"])
+    r["scene_sounds"] = _bad("; ".join(probs)) if probs else _ok()
+
+    used = sorted({x for s in sc for x in s["sounds"]} | {str(c.get("sfx")) for c in cues(text)})
+    unknown = [x for x in used if x not in lib]
+    flag = [x for x in used if x in lib and flagged(lib[x])]
+    probs = ([f"not in the library: {', '.join(unknown)}"] if unknown else []) + ([f"flagged “check”: {', '.join(flag)}"] if flag else [])
+    r["sound_ids"] = _bad("; ".join(probs)) if probs else _ok()
+
+    # audio track: inside the video and matching every scene's Sound line
+    cl, probs = cues(text), []
+    if not cl:
+        probs.append("no 🔊 Audio track block")
+    if length is not None:
+        late = [f"{c.get('sfx')} @ {c.get('t')}s" for c in cl if not (0 <= float(c.get("t", 0)) <= length)]
+        if late:
+            probs.append(f"cues outside 0-{length:g}s: " + ", ".join(late))
+    for s in timed:
+        for x in s["sounds"]:
+            if not any(c.get("sfx") == x and s["start"] - 0.3 <= float(c.get("t", -9)) <= s["end"] + 0.05 for c in cl):
+                probs.append(f"scene {s['n']}: {x} has no cue between {s['start']:g} and {s['end']:g}s")
+    for c in cl:
+        ct = float(c.get("t", -9))
+        near = [s for s in timed if s["start"] - 0.3 <= ct < s["end"] + 0.05]  # a cue may lead its scene by 0.3 s
+        home = next((s for s in timed if s["start"] - 0.05 <= ct < s["end"] + 0.05), near[0] if near else None)
+        if home and not any(c.get("sfx") in s["sounds"] for s in near) and not str(c.get("sfx", "")).startswith("sfx_bed_"):
+            probs.append(f"cue {c.get('sfx')} @ {ct:g}s is not in scene {home['n']}'s Sound line")
+    r["audio_track"] = _bad("; ".join(probs[:4]) + (f" (+{len(probs) - 4} more)" if len(probs) > 4 else "")) if probs else _ok()
+
+    # cast
+    cb = cast_block(text)
+    names = [c[0] for c in cb]
+    others = [n for n in names if n.lower() != "noncha"]
+    if not cb:
+        r["cast_size"] = _bad("no Cast block")
+    elif "noncha" not in [n.lower() for n in names]:
+        r["cast_size"] = _bad("Noncha is not in the Cast")
+    elif not 1 <= len(others) <= 3:
+        r["cast_size"] = _bad(f"{len(others)} other characters ({', '.join(others) or 'none'}); it must be 1 to 3")
+    else:
+        r["cast_size"] = _ok(", ".join(names))
+    sp = [x for x in w if "speaker" in x or x.startswith("No Cast")]
+    bible = ctx.get("bible") or {}
+    for name, look, voice, new in cb:
+        b = bible.get(name.lower())
+        if b and not new:
+            diff = [k for k, v in (("look", look), ("voice", voice)) if b.get(k) and norm(v) != norm(b[k])]
+            if diff:
+                sp.append(f"{name}: {' and '.join(diff)} differ from the cast bible (“{b.get(diff[0])}”)")
+    r["speakers"] = _bad("; ".join(sp)) if sp else _ok()
+    fit = [x for x in w if "words need" in x]
+    def max_words(x):
+        m = re.search(r"scene is ([\d.]+)", x)
+        return f"{x} (max ~{int(float(m.group(1)) * WORDS_PER_SEC)} words)" if m else x
+    r["dialogue_fit"] = _bad("; ".join(max_words(x) for x in fit)) if fit else _ok()
+    fl = first_line_words(sc)
+    n = len(re.findall(r"[A-Za-z0-9'’]+", fl or ""))
+    r["first_line"] = _bad("no dialogue at all") if fl is None else _bad(f"the first line has {n} words (max 6): “{fl.strip(' “”')}”") if n > 6 else _ok(f"{n} words")
+
+    hits = [m.group(0) for m in re.finditer(rf"[^\n]{{0,25}}\b{MAP}\b[^\n]{{0,25}}", text, re.I)]
+    r["no_map"] = _bad(f"“{MAP}” appears {len(hits)}×: “{hits[0].strip()}”") if hits else _ok()
+
+    story = _story_text(text).lower()
+    found = sorted({b for b in BRANDS + UNSAFE if re.search(rf"(?<![a-z0-9]){re.escape(b)}(?![a-z0-9])", story)})
+    r["safe"] = _bad("contains: " + ", ".join(found)) if found else _ok()
+
+    # beats: every beat of the format's outline, in order, on the scenes' Beat lines
+    fmt = ctx.get("fmt")
+    if not fmt or not fmt.get("beats"):
+        r["beats"] = _na("no format chosen (free idea)")
+    else:
+        want = [b["id"] for b in fmt["beats"]]
+        got = [norm(b) for _, b in beats_in]
+        missing = [f"scene {s['n']}" for s, b in beats_in if not b]
+        pos, order_ok, absent = -1, True, []
+        for b in want:
+            idx = [i for i, g in enumerate(got) if norm(b) == g or norm(b) in g]
+            if not idx:
+                absent.append(b)
+            elif max(idx) < pos:
+                order_ok = False
+            else:
+                pos = min(i for i in idx if i >= pos) if any(i >= pos for i in idx) else pos
+        probs = ([f"no Beat line in {', '.join(missing)}"] if missing else []) + \
+                ([f"missing beats: {', '.join(absent)}"] if absent else []) + ([] if order_ok else ["beats are out of order"])
+        r["beats"] = _bad(f"{fmt['name']}: " + "; ".join(probs)) if probs else _ok(fmt["name"] + ": " + " → ".join(want))
+
+    worst = None
+    for oid, other in ctx.get("others", []):
+        nm, snd = structural_match(text, other)
+        score = max(nm, snd)
+        if worst is None or score > worst[0]:
+            worst = (score, oid, nm, snd)
+    if worst and worst[0] >= 3:
+        r["not_copy"] = _bad(f"{worst[2]} scene names and {worst[3]} scene sounds in the same order as script {worst[1]} (max 2)")
+    else:
+        r["not_copy"] = _ok(f"compared with {len(ctx.get('others', []))} scripts" + (f", closest {worst[0]} matching scenes ({worst[1]})" if worst else ""))
+
+    if not ctx.get("loop"):
+        r["loop"] = _na("loop ending not requested")
+    elif len(sc) < 2:
+        r["loop"] = _bad("not enough scenes")
+    else:
+        def frame(s):
+            cam = (re.search(r"^\s*Camera:\s*(.*)$", s["body"], re.M) or [None, ""])[1].lower()
+            fov = (re.search(r"^\s*FOV:\s*([\d.]+)", s["body"], re.M) or [None, ""])[1]
+            shot = re.findall(r"extreme close-up|close-up|medium|wide|top-down|over-the-shoulder|low angle|high angle|first-person|eye level", cam)
+            return cam, fov, set(shot)
+        c1, f1, s1 = frame(sc[0])
+        cl_, fl_, sl = frame(sc[-1])
+        said = re.search(r"(same|match\w*|exactly)[^.]{0,40}(scene 1|first shot|opening)", cl_)
+        if said or (f1 and f1 == fl_ and s1 & sl):
+            r["loop"] = _ok()
+        else:
+            r["loop"] = _bad(f"last shot (FOV {fl_ or '?'}, {', '.join(sl) or 'no framing'}) does not match Scene 1 (FOV {f1 or '?'}, {', '.join(s1) or 'no framing'})")
+    return r
+
+
+def scan(text, ctx, judge=None):
+    """All rows in CHECKS order: [{id, group, name, kind, status (pass|fail|n/a|pending), detail}].
+    judge: the model's answer {id: (status, detail)} or None (model rows are then 'pending')."""
+    code = code_checks(text, ctx)
+    rows = []
+    for cid, group, name, kind in CHECKS:
+        st, det = code.get(cid, ("pending", ""))
+        if "model" in kind:
+            j = (judge or {}).get(cid)
+            if kind == "model":
+                st, det = j if j else ("n/a", "no idea chosen") if cid == "follows_idea" and not ctx.get("idea") else ("pending", "")
+            elif j and j[0] == "fail" and st == "pass":  # code+model: either one can fail it
+                st, det = j
+            elif not j and st == "pass":
+                st = "pending"
+        rows.append({"id": cid, "group": group, "name": name, "kind": kind, "status": st, "detail": det})
+    return rows
+
+
+def summary(rows):
+    applicable = [r for r in rows if r["status"] != "n/a"]
+    return {"passed": sum(r["status"] == "pass" for r in applicable), "total": len(applicable),
+            "failed": sum(r["status"] == "fail" for r in applicable), "pending": sum(r["status"] == "pending" for r in applicable)}
