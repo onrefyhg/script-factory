@@ -22,6 +22,11 @@ DATA = APP / "data"
 SCRIPTS = DATA / "scripts"
 TRENDS = DATA / "trends.json"
 IDEAS = DATA / "ideas.json"
+HIDDEN_TRENDS = DATA / "hidden_trends.json"
+# terms that are not advertiser-friendly for a kids/teen channel (insults, slurs, sexual, drugs); checked as whole words
+BLOCKED_TREND_WORDS = ["chud", "gyatt", "rizzler sex", "sigma male grindset", "goon", "gooning", "edging", "fanum tax sex",
+                       "retard", "retarded", "simp", "incel", "porn", "nsfw", "sex", "sexy", "nude", "drug", "drugs", "weed",
+                       "vape", "vaping", "bop", "bops", "cocaine", "kys", "suicide", "skibidi toilet rizz sex"]
 RULES = DATA / "rules.md"
 CLAUDE = shutil.which("claude") or str(Path.home() / ".local/bin/claude")
 PORT = 7790
@@ -92,6 +97,8 @@ Keep everything that already works.
 
 TRENDS_PROMPT = """Today is {today}. Use web search to find what is trending THIS WEEK with kids and teens:
 Roblox games, memes, slang, viral moments, and holidays or events coming up.
+Only keep terms that are advertiser-friendly for a channel watched by kids and teens: leave out slurs and insults
+(for example "chud"), anything sexual or suggestive, drugs, vaping, self-harm, violence and real-person drama.
 Return ONLY a JSON array of max 15 objects {{"name": short name, "type": "game|meme|slang|event|moment"}}. No other text."""
 
 IDEAS_PROMPT = """You brainstorm YouTube Shorts for "Noncha" (Roblox-style 3D animation, POV comedy sketches, max 30 s).
@@ -187,19 +194,35 @@ def job(fn, key=None):
 
 def refresh_trends():
     items = json_array(claude(TRENDS_PROMPT.format(today=time.strftime("%Y-%m-%d")), web=True))
-    items = [{"name": str(x.get("name", "")).strip(), "type": x.get("type", "")} for x in items if isinstance(x, dict) and x.get("name")]
+    items = [{"name": str(x.get("name", "")).strip(), "type": x.get("type", "")} for x in items
+             if isinstance(x, dict) and x.get("name") and trend_ok(str(x.get("name")))]
     TRENDS.write_text(json.dumps({"updated": time.time(), "items": items[:15]}, ensure_ascii=False, indent=1))
     return "trends"
 
 
+def trend_ok(name):
+    low = name.lower()
+    return not any(re.search(rf"\b{re.escape(w)}\b", low) for w in BLOCKED_TREND_WORDS)
+
+
+def hidden_trends():
+    return set(read_json(HIDDEN_TRENDS, []))
+
+
+def visible_trends():
+    hidden = {h.lower() for h in hidden_trends()}
+    return [x for x in read_json(TRENDS, {"items": []})["items"] if trend_ok(x["name"]) and x["name"].lower() not in hidden]
+
+
 def trends_state():
     t = read_json(TRENDS, {"updated": 0, "items": []})
+    t["items"] = visible_trends()
     running = next((k for k, j in JOBS.items() if j.get("key") == "trends" and j["state"] == "running"), None)
     return {"items": t["items"], "updated": time.strftime("%d %b", time.localtime(t["updated"])) if t["updated"] else None, "job": running}
 
 
 def visible_trend_names():
-    return [x["name"] for x in read_json(TRENDS, {"items": []})["items"]]
+    return [x["name"] for x in visible_trends()]
 
 
 def make_ideas(extra, format_name="pov"):
@@ -535,6 +558,13 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"job": job(lambda: generate(b.get("idea", ""), b.get("trend", ""), b.get("format", "pov")))})
         if p == "/api/trends":
             return self.send(200, {"job": job(refresh_trends, "trends")})
+        if p == "/api/trends/hide":
+            name = (b.get("name") or "").strip()
+            if not name:
+                return self.send(400, {"error": "no trend name"})
+            h = hidden_trends() | {name}
+            HIDDEN_TRENDS.write_text(json.dumps(sorted(h), ensure_ascii=False, indent=1))
+            return self.send(200, trends_state())
         if p == "/api/ideas":
             return self.send(200, {"job": job(lambda: make_ideas(b.get("extra", ""), b.get("format", "pov")), "ideas")})
         if p == "/api/sfx":

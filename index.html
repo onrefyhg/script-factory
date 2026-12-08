@@ -18,6 +18,8 @@
   .trend { background:none; border:1px solid var(--line); color:var(--muted); border-radius:99px; padding:4px 11px; font-size:13px; cursor:pointer }
   .trend:hover { color:var(--text) }
   .trend.on { border-color:var(--blue); color:var(--text) }
+  .trend .tx { margin-left:6px; opacity:.45; font-size:11px }
+  .trend .tx:hover { opacity:1; color:#ff6b6b }
   textarea { width:100%; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font:inherit; resize:vertical; outline:none }
   textarea:focus, input:focus { border-color:var(--blue) }
   input { flex:1; width:100%; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px 12px; font:inherit; outline:none }
@@ -173,7 +175,7 @@ function cancellable(statusEl, onCancel) {
 // trends
 async function loadTrends() {
   let t; try { t = await getJSON("/api/trends"); } catch (e) { $("#trendDate").textContent = "couldn't load trends"; return; }
-  $("#trends").innerHTML = t.items.map((x) => `<button class="trend ${x.name === trend ? "on" : ""}">${esc(x.name)}</button>`).join("");
+  $("#trends").innerHTML = t.items.map((x) => `<button class="trend ${x.name === trend ? "on" : ""}" data-name="${esc(x.name)}">${esc(x.name)}<span class="tx" title="Hide this trend" aria-label="Hide ${esc(x.name)}">✕</span></button>`).join("");
   if (t.job) {
     $("#trendDate").textContent = "searching the web…"; $("#refresh").disabled = true;
     try { await wait(t.job); } catch (e) { $("#trendDate").textContent = "update failed"; $("#refresh").disabled = false; return; }
@@ -183,11 +185,16 @@ async function loadTrends() {
   $("#trendDate").textContent = t.updated ? `updated ${t.updated}` : "no trends yet";
 }
 $("#refresh").onclick = async () => { try { await post("/api/trends"); } catch (e) { $("#trendDate").textContent = e.message; } loadTrends(); };
-$("#trends").onclick = (e) => {
+$("#trends").onclick = async (e) => {
   const b = e.target.closest(".trend"); if (!b) return;
+  if (e.target.closest(".tx")) {
+    try { await post("/api/trends/hide", { name: b.dataset.name }); if (trend === b.dataset.name) trend = ""; b.remove(); }
+    catch (err) { $("#trendDate").textContent = "Couldn't hide: " + err.message; }
+    return;
+  }
   const on = !b.classList.contains("on");
   document.querySelectorAll("#trends .trend").forEach((x) => x.classList.remove("on"));
-  b.classList.toggle("on", on); trend = on ? b.textContent : "";
+  b.classList.toggle("on", on); trend = on ? b.dataset.name : "";
 };
 
 // ideas
