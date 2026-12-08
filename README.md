@@ -22,3 +22,11 @@ Data lives in `data/` (not in git): `scripts/*.md`, `trends.json`, `ideas.json`,
 
 ## Formats
 Above the idea box, choose **Sus reveal** (the default: 10-15 s, an innocent explanation and a visual reveal that disproves it; example in `example_sus.md`) or **Normal POV** (`example.md`). The brainstorm follows the chosen format.
+
+## Brainstorm, cast and tools (Dec 2026)
+- Brainstorm: `brainstorm.py` writes ~20 candidates, ranks them (forced ranking + verdicts) and selects 8 in code: unique format / title shape / setting / mechanic / props, 2-3 trend ideas (≥1 trending game as the setting), ≥2 Roblox-native, no format from the previous batch. Edit formats, mechanics, title shapes and settings in `idea_formats.json`. Check the last 3 batches with `python3 verify_ideas.py 3`.
+- Clicking an idea sends its premise and punchline to the script writer; the script must end on that punchline.
+- Cast panel (right column): the recurring characters; scripts copy their look and voice exactly.
+- Under a script: other openings and titles (use), Export for Studio (JSON), Preview with voices (macOS `say` over the SFX track).
+- Week tab: status per script (written / rendered / animated / posted), posted date, YouTube link.
+- Details and test results: `REPORT.md`.

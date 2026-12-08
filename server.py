@@ -779,7 +779,7 @@ class H(BaseHTTPRequestHandler):
         if not self.ok_host():
             return self.send(403, {})
         p = self.path
-        if p == "/":
+        if p.split("?")[0] == "/":
             return self.send(200, (APP / "index.html").read_text(), "text/html")
         if p == "/favicon.ico":
             return self.send(204, b"")
