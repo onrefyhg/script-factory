@@ -1,6 +1,6 @@
 # Follow-up fixes: report (8 Dec 2026, evening)
 
-Seven commits, one per section (0 to 6), plus this report. Backups made before section 0:
+One commit per section (0 to 6), then three fix commits found by the tests (prop clash, pause detection, list badge timing) and this report. Backups made before section 0:
 `../script-factory-data-backup-20261208b/` (data folder). The SFX folder backup in that step failed (wrong folder name, `sfx`
 instead of `sfx_library`), see section 6: the three sounds that were replaced are still in the earlier backup
 `../script-factory-sfx-backup-20261208/meme/`. No saved script, rule, pinned idea or trend setting was changed.
@@ -134,7 +134,93 @@ format, so the badge idea came out as the tree-lot script.
 
 Listen to the three new ones before using them: huh_cat is now a "confused cross-eyed kitten" meme (2.0 s), oof is a Minecraft-style "oof" (0.85 s), pop an anime pop (1.3 s). The originals are in `../script-factory-sfx-backup-20261208/meme/`. meme_discord_notification stays flagged and is never offered to the writer.
 
-TESTS
+## Tests
+
+### Brainstorms (sus, then pov)
+Sus: 8 ideas in 181 s (2 passes). Pov, first try: **7 ideas** in 404 s (5 passes). Cause: the prop check called two
+different compound props the same when they shared the last word ("sleeping bag" ~ "takeout bag", "cocoa cup" ~ "pudding cup",
+"shopping cart" ~ "luggage cart"); 20 candidates died on that. Fixed (they now only clash when equal, or when one is a single
+word that is the other's head noun, e.g. "paint" ~ "blue paint"), and the last top-up pass now relaxes the recent-props filter.
+Pov again: 8 ideas in 244 s (2 passes). That 7-idea batch stays in the history; the table shows the sus batch and the second pov batch.
+
+| Run | Title | Format (🟥 Roblox) | Mechanic (payoff type) | Payoff | Trend | Setting | ★ |
+|---|---|---|---|---|---|---|---|
+| sus | POV: you're the only one who sees the sunflower staring 🌻 | Nobody believes me | Noncha turns out to be the cause | flower follows his sunglasses' glare | Plants vs Brainrots (game) | plants vs brainrots | ★★ |
+| sus | POV: it's midnight and the tent grows claws ⛺ | Scary shadow | the scary shape is something tiny | tiny moth on the flashlight lens | – | camping trip | ★★★ |
+| sus | POV: Mom says he has to go tonight 👂 | Overheard out of context | the full sentence is harmless and dumb | giant inflatable reindeer fills garage | – | living room | ★★★ |
+| sus | POV: Dad tries to bury a shoebox at dawn 🌳 | Caught mid-act | the real reason is dumb | Photos of Dad's mullet | – | park | ★★★ |
+| sus | POV: the controller vanished and nobody is blinking 🎮 | Who did it | the culprit is the least likely one | Vacuum docks with stolen controller | – | gaming setup | ★★ |
+| sus | POV: you think nobody saw your 6-7 in the elevator 🛗 | Emote at the wrong time 🟥 | the emote spreads to everyone | Dad's cucumber eyes copy the wobble | 6-7 (slang) | hotel | ★★★ |
+| sus | POV: you respawn and the barn is full of eyes 👀 | Respawn 🟥 | respawning somewhere ridiculous | hens in party glasses | – | farm | ★★★ |
+| sus | POV: you and your big sister trade for a mystery egg 🥚 | Trade gone wrong 🟥 | the trade is a trick | chick holds dishes coupon | – | mall | ★★ |
+| pov | POV: you think nobody can find you in the library 📚 | Camera / first person glitch 🟥 | first person reveals Noncha's own mess | box labeled NONCHA with arrows | – | library | ★★★ |
+| pov | POV: you said 'I never play on school nights' 📅 | Badge pop-up 🟥 | a badge reveals Noncha's embarrassing stat | streak banner drops over Noncha | – | classroom | ★★★ |
+| pov | POV: you and your dad copy each other at drop-off 🎒 | Copycat | the copy does it worse and gets the credit | kids cheer for dragged Dad | 6-7 (slang) | car | ★★★ |
+| pov | POV: your best friend won't stop crunching at the sleepover 🥔 | The narrator is the problem | the camera shows Noncha's own habit | chip bags pile under his blanket | – | living room | ★★★ |
+| pov | POV: when the doctor says she'll be right back 🩺 | Time skip | the aftermath is bigger than the setup | waiting room became tiny town | – | doctor's office | ★★ |
+| pov | POV: nobody told you Mom is a pro miner ⛏️ | Unexpected expert | the expert does it without looking | Mom surfaces wearing golden crown | Depth Incremental (game) | depth incremental | ★★★ |
+| pov | POV: the deli counter wants you to take a number 🎟️ | Literal interpretation | the instruction is followed perfectly and ruins it | whole store queues behind Noncha | – | supermarket | ★★ |
+| pov | POV: it's dinner and one broccoli is hiding 🥦 | Escalation | each fix makes it bigger | tablecloth lifts, broccoli mountain | – | dinner table | ★★ |
+
+`python3 verify_ideas.py 3` on these batches: every rule passes (format and title shape unique, no format from the 2 batches
+before, payoff types belong to the format and are not repeated from the last 5 batches, no payoff/punchline overlap with
+earlier ideas or saved scripts, ≥ 2 Roblox-native, 2-3 trends with a game as the setting, every sus idea has a sus moment and a
+sus format), except "batch 2: 7 ideas", the pov run before the fix. "Brookhaven" appears 0 times in `data/ideas.json`.
+
+### Three scripts from ideas with different formats
+First attempt: the first script ("Mom says he has to go tonight") stayed red after 3 repair rounds, so it was correctly **not
+saved**, but the reason was a bug in the checker: the new " Beat:" line under "Time: 0.0-2.0s" was read as "2 seconds of beat",
+a pause, so every scene seemed too short and kept getting longer. Fixed (a pause is never read across a line break), the run
+stopped, and all three written again:
+
+```
+### POV: Mom says he has to go tonight 👂  [out_of_context, loop=False]  saved=True sid=20261208-210233 68s
+- Draft: 17/19 · red: audio_track: scene 2: sfx_creak_1 has no cue between 2 and 4s | dialogue_fit: Scene 3: 6 words need ~2.4s but the scene is 2.0s (max ~5 words)
+- Repair round 1: 19/19
+
+### POV: the deli counter wants you to take a number 🎟️  [literal, loop=False]  saved=True sid=20261208-210343 72s
+- Draft: 18/19 · red: audio_track: scene 2: sfx_tick_1 has no cue between 3 and 7s
+- Repair round 1: 19/19
+
+### POV: you said 'I never play on school nights' 📅  [badge_popup, loop=True]  saved=True sid=20261208-210433 48s
+- Draft: 20/20
+```
+All three: 19/19 (no loop) and 20/20 (with loop ending) on the final round; each has a Beat line per scene. Model calls:
+3 drafts + 5 judge calls + 2 repairs.
+
+Scene names and sound order next to the tree-lot script:
+
+| Script | Scenes (sounds) | vs tree lot: same names / same sounds in order |
+|---|---|---|
+| tree lot 20261208-153222 | Closing Time (sfx_whoosh_1) → Something's Off (meme_huh_cat) → Innocent Explanation (sfx_sparkle_1) → Don't Look (sfx_sting_1) → Half Believing (sfx_drip_1) → The Reveal (meme_vine_boom) → Noncha's Face (sfx_heartbeat_1) | – |
+| POV: Mom says he has to go tonight 👂 (20261208-210233) | Wrong Door To Walk Past (sfx_footsteps_1, sfx_creak_1) → Dad Makes It Worse (sfx_creak_1, meme_huh_cat) → Noncha Imagines Everything (sfx_heartbeat_1, sfx_riser_1) → One More Word (sfx_creak_1, sfx_sting_1) → The Rescue (sfx_door_1, sfx_whoosh_1) → Help Me Deflate Him (meme_vine_boom, sfx_pop_1) | 0 / 1 |
+| POV: the deli counter wants you to take a number 🎟️ (20261208-210343) | Next Customer (sfx_bed_chatter, sfx_pop_1) → Taking It (sfx_swish_1, sfx_tick_1) → The Whole Number (sfx_creak_1, sfx_hit_big_1) → Coming Through (sfx_footsteps_1, sfx_whoosh_2) → Follow the One (sfx_footsteps_1, meme_huh_cat) → Number One (meme_vine_boom, meme_crowd_laugh) | 0 / 0 |
+| POV: you said 'I never play on school nights' 📅 (20261208-210433) | Roll Call (sfx_bed_chatter) → Hand Up (sfx_swish_1) → Early Bedtime (sfx_creak_1) → Suspicious Glow (meme_huh_cat) → Ping (meme_ding) → Something Above (sfx_riser_1) → Four Hundred Days (sfx_hit_big_1, meme_vine_boom, sfx_bed_chatter) | 0 / 1 |
+
+None shares a scene name with the tree-lot script; at most 1 scene sound in the same order (the limit is 2). The badge script
+(the one that used to copy the tree lot) now follows the badge beat outline: action → hiding → badge → punchline.
+
+### Forced failure
+On "the deli counter wants you to take a number" (one of the test scripts) in the page: "Brookhaven" added to the Setting and
+Scene 2's line made 16 words. After the autosave the badge went from "✅ 19/19" to "❌ 2" (list and editor), and the scan
+window shows both in red:
+- Dialogue fits its scene: "Scene 2: 16 words need ~6.4s but the scene is 4.0s (max ~10 words)"
+- Never mentions "Brookhaven": "“Brookhaven” appears 1×: “Setting: Brookhaven supermarket deli counter”"
+The model rows say "(before your edit)". The text was then put back (byte-identical to before, checked with diff) and it is
+19/19 again. Found on the way: the list could show the badge of the moment before the scan finished; fixed.
+
+### Brookhaven
+0 times in the 3 new scripts and in the 23 new ideas (and in all of `data/ideas.json`).
+
+## Decisions you should review
+- Model checks do not re-run on every autosave (marked "(before your edit)"; **Run full scan** re-runs them).
+- Not-applicable checks are left out of the count (19/19 without loop, 20/20 with loop).
+- The judge was calibrated to be fair, not harsh: it passed all scripts so far. If you want it stricter, the wording is in
+  `JUDGE_PROMPT` in `server.py`.
+- The three sounds that came back from "search again" are different recordings (see the SFX table); listen before using them.
+- `example.md` / `example_sus.md` are unused now; delete them if you like.
+- Old history ideas keep their old prop stems and old mechanic labels; the verifier flags those old batches (that is the "before").
+
 
 
 ---
