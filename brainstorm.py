@@ -413,7 +413,7 @@ def props_overlap(a, b):
 # ------------------------------------------------------------------ checks
 def quotes_sus_line(title, sus_line=None):
     """The title has a quote ('…' or “…”) of 2+ words; with a sus line: sharing at least 2 words with it."""
-    q = re.findall(r"(?<![A-Za-z])['‘“\"]([^'’”\"]{4,})['’”\"](?![A-Za-z])", title)
+    q = script_check.quoted(title)
     words = lambda t: set(re.findall(r"[a-z0-9]+", t.lower()))
     good = [x for x in q if len(words(x)) >= 2]
     return bool(good) and (not sus_line or any(len(words(x) & words(sus_line)) >= 2 for x in good))

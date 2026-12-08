@@ -347,6 +347,14 @@ def catchphrase_uses(text, phrases):
     return sum(len(re.findall(rf"(?<![a-z0-9]){re.escape(norm(p))}(?![a-z0-9])", said)) for p in phrases if norm(p))
 
 
+QUOTE = re.compile(r"(?:^|(?<=[\s:(]))['‘“\"](.+?)['’”\"](?=[\s.,!?:;)]|$)")
+
+
+def quoted(text):
+    """The quoted parts of a title: 'he can't know' counts as one quote (apostrophes inside words are fine)."""
+    return QUOTE.findall(text or "")
+
+
 def flagged(s):
     """A library sound marked “check” (a meme sound that is suspiciously short or long). Never offered to the writer."""
     return s.get("category") == "meme" and (s.get("duration", 1) < 0.4 or s.get("duration", 1) > 5)
@@ -441,7 +449,7 @@ def code_checks(text, ctx):
 
     t = pick(("No Title", "Title"))
     tt = field(text, "Title") or ""
-    if ctx.get("mode") == "sus" and tt and not re.search(r"(?<![A-Za-z])['‘“\"][^'’”\"]*\w+\W+\w+[^'’”\"]*['’”\"](?![A-Za-z])", tt):
+    if ctx.get("mode") == "sus" and tt and not any(len(re.findall(r"\w+", x)) >= 2 for x in quoted(tt)):
         t.append("a sus title quotes the sus line in quotes (e.g. POV: Mom says 'he has to go tonight')")
     r["title"] = _bad("; ".join(t)) if t else _ok()
     d = pick(("No Description", "Description"))
