@@ -4,7 +4,7 @@ Description: The argument started normal and then it became… whatever this is.
 Cast:
  Noncha: white messy hair, black sunglasses pushed up on his head, blue UwU puffer sweater · voice: upbeat, cocky teen boy
  Friend: messy brown hair, red hoodie, headset around his neck · voice: loud, fast, overconfident
-Setting: Brookhaven house bedroom, two gaming chairs next to each other
+Setting: bedroom, two gaming chairs next to each other
  Video length: 18 seconds
  Mandatory Hook Rule: The video starts at 0.0s with sound + visual movement + dialogue immediately.
 🎥 Scene Breakdown

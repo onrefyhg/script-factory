@@ -23,6 +23,22 @@ PAUSE = re.compile(r"(?:(\d+(?:\.\d+)?)|(half a|one|two|three|a))\s*(?:-\s*)?(?:
                    r"|(?:pause|silence)\D{0,12}?(\d+(?:\.\d+)?)\s*(?:s|sec|second)", re.I)
 
 
+MAP = "Brookhaven"  # the map is ALWAYS Brookhaven: implied, never written
+MAP_RULE = (f"MAP: every video plays in the Roblox map {MAP}. It is implied: NEVER write the word \"{MAP}\" anywhere. "
+            "The Setting only describes the place inside the map, e.g. \"backyard barbecue, sunny afternoon, big black grill\".")
+_MAP_IN = re.compile(rf"[ \t]*,?[ \t]*\b(?:in|at|on|inside|around|across|of)[ \t]+(?:the[ \t]+)?{MAP}(?:'s|’s)?(?:[ \t]+(?:map|town|city))?\b", re.I)
+_MAP = re.compile(rf"\b{MAP}(?:'s|’s)?(?:[ \t]+(?:map|town|city))?[ \t]*[,:-]?[ \t]*", re.I)
+
+
+def strip_map(text):
+    """Removes the map name from generated text ("Brookhaven house bedroom" -> "house bedroom")."""
+    if not text or MAP.lower() not in text.lower():
+        return text
+    text = _MAP_IN.sub("", text)
+    text = _MAP.sub("", text)
+    return re.sub(r"(:[ \t]*)([a-z])", lambda m: m.group(1) + m.group(2), re.sub(r"[ \t]{2,}", " ", text))
+
+
 def is_emoji(ch):
     return ch and (unicodedata.category(ch[0]) == "So" or ord(ch[0]) >= 0x1F000)
 
@@ -196,6 +212,8 @@ def check(text, library_ids):
             w.append("Audio cues outside the video (0-%gs): " % length + ", ".join(f"{c.get('sfx')} @ {c.get('t')}s" for c in late))
     if not cl:
         w.append("No 🔊 Audio track block")
+    if re.search(rf"\b{MAP}\b", text, re.I):
+        w.append(f"Mentions “{MAP}” (the map is implied, never written)")
     return w, fit
 
 

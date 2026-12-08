@@ -4,7 +4,7 @@ Description: It was just the remote. Right? 💀 #roblox #robloxanimation
 Cast:
  Noncha: white messy hair, black sunglasses pushed up on his head, blue UwU puffer sweater · voice: upbeat, cocky teen boy
  Friend: spiky red-blue hair, oversized grey pyjama shirt · voice: calm, slow, a little too friendly
-Setting: Brookhaven house bedroom at night, one bed, a nightstand with a red TV remote on it, dark blue night light
+Setting: bedroom at night, one bed, a nightstand with a red TV remote on it, dark blue night light
  Video length: 12.5 seconds
  Mandatory Hook Rule: The video starts at 0.0s with sound + visual movement + dialogue immediately.
 🎥 Scene Breakdown

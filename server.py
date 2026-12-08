@@ -44,6 +44,7 @@ Noncha is a boy (he/him).
 
 The rules every video must follow:
 {rules}
+{map_rule}
 {format_rules}
 {layout}
 
@@ -105,6 +106,7 @@ CHANGE_PROMPT = """Here is a script for the Noncha channel:
 ---
 The rules every video must follow:
 {rules}
+{map_rule}
 
 {sound}
 
@@ -215,7 +217,7 @@ def hidden_trends():
 
 
 def visible_trends():
-    hidden = {h.lower() for h in hidden_trends()}
+    hidden = {h.lower() for h in hidden_trends()} | {script_check.MAP.lower()}  # the map itself is never a trend
     return [x for x in read_json(TRENDS, {"items": []})["items"] if trend_ok(x["name"]) and x["name"].lower() not in hidden]
 
 
@@ -616,7 +618,7 @@ def finish(text):
     warnings, fit = script_check.check(text, ids)
     if fit:
         try:
-            fixed, more_fixes = validate_cues(claude(REPAIR_PROMPT.format(script=text, warnings="\n".join("- " + x for x in warnings))))
+            fixed, more_fixes = validate_cues(script_check.strip_map(claude(REPAIR_PROMPT.format(script=text, warnings="\n".join("- " + x for x in warnings)))))
             w2, _ = script_check.check(fixed, ids)
             if len(w2) <= len(warnings):
                 text, warnings, sound_fixes = fixed, w2, sound_fixes + more_fixes
@@ -720,13 +722,13 @@ def load_extras(sid):
 def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
     f = fmt(format_name)
     brief = idea_brief(find_idea(idea_id))
-    text = claude(SCRIPT_PROMPT.format(rules=rules(), cast=cast_for_script(), example=(APP / f["example"]).read_text(), format_rules=f["rules"], layout=LAYOUT,
+    text = claude(SCRIPT_PROMPT.format(rules=rules(), map_rule=script_check.MAP_RULE, cast=cast_for_script(), example=(APP / f["example"]).read_text(), format_rules=f["rules"], layout=LAYOUT,
                                        sound=SOUND_RULES.format(library=sound_list_for_prompt()),
                                        idea=brief + (("Notes from the user:\n" if brief else "") + idea.strip() if idea.strip() else
                                                      ("" if brief else "(pick something funny around the trend)")),
                                        trend=f"Trend to use: {trend}\n" if trend else "",
                                        loop=LOOP_RULE if loop else "", extras=EXTRAS_RULES))
-    text, extras = split_extras(text)
+    text, extras = split_extras(script_check.strip_map(text))
     text, warnings = finish(text)
     sid = time.strftime("%Y%m%d-%H%M%S")
     save(sid, text)
@@ -743,8 +745,8 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
 def change(sid, instruction):
     text = claude(CHANGE_PROMPT.format(script=(SCRIPTS / f"{sid}.md").read_text(), rules=rules(),
                                        sound=SOUND_RULES.format(library=sound_list_for_prompt()), change=instruction,
-                                       layout=LAYOUT))
-    text, warnings = finish(text)
+                                       layout=LAYOUT, map_rule=script_check.MAP_RULE))
+    text, warnings = finish(script_check.strip_map(text))
     save(sid, text)
     return {"sid": sid, "warnings": warnings}
 

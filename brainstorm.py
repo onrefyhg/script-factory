@@ -15,6 +15,8 @@ import time
 import unicodedata
 from pathlib import Path
 
+import script_check
+
 APP = Path(__file__).resolve().parent
 CATALOG = APP / "idea_formats.json"
 HISTORY = APP / "data" / "idea_history.json"
@@ -256,6 +258,7 @@ people want to see the end, without spoiling the punchline. At most {per_pattern
 {patterns}
 
 SETTING: pick from {settings} (or the trending game, written as its name). Use a different setting for every candidate.
+{map_rule}
 {mode_rule}
 {extra}
 NEVER repeat or closely rephrase any of these earlier ideas (✗ = the user rejected it, so nothing like it at all):
@@ -356,7 +359,7 @@ def check_candidate(raw, ctx):
     cat, trends = ctx["cat"], ctx["trends"]
     if not isinstance(raw, dict) or not raw.get("title"):
         return None, "no title"
-    c = {k: str(raw.get(k) or "").strip() for k in ("format", "trend", "trend_role", "setting", "other", "title", "premise",
+    c = {k: script_check.strip_map(str(raw.get(k) or "")).strip() for k in ("format", "trend", "trend_role", "setting", "other", "title", "premise",
                                                    "punchline", "noncha", "mechanic")}
     c["title"] = clean_title(c["title"])
     c["props"] = sorted(prop_set(raw.get("props") if isinstance(raw.get("props"), list) else []))
@@ -546,7 +549,7 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
             title_max=TITLE_MAX, per_pattern=1 if n <= 10 else 2,
             patterns="\n".join(f"- {p['name']}" for p in cat["title_patterns"] if p["id"] != "other"),
             settings=", ".join(cat["settings"]), cast=cast or "Noncha, his little brother, big sister, mom, dad, best friend",
-            mode_rule=SUS_MODE if mode == "sus" else "",
+            mode_rule=SUS_MODE if mode == "sus" else "", map_rule=script_check.MAP_RULE,
             extra=(f"Direction from the user: {extra}\n" if extra.strip() else "") + note,
             avoid=avoid_lines(hist, scripts, chosen + seen))
 
