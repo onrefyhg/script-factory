@@ -329,6 +329,7 @@ Use a reject verdict for roughly the bottom third only (the ideas you would real
 - "same_as": the title of an EARLIER item below when the idea is basically the same situation or the same joke (even with other
   words, e.g. "trade a secret for dessert" = "ask your little brother to keep a secret"), else ""
 {sus_rule}
+{taste}
 EARLIER (saved scripts and recent ideas):
 {earlier}
 
@@ -628,7 +629,7 @@ def select(cands, chosen, cat, target, stale, quotas, fixed_format=None, on_pick
 
 # ------------------------------------------------------------------ pipeline
 def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=False, target=BATCH, cast="",
-        progress=None, on_pick=None, script_ideas=()):
+        progress=None, on_pick=None, script_ideas=(), taste=""):
     """model(prompt) -> text. Returns (ideas, report). progress(text) and on_pick(candidate) report as it goes."""
     from concurrent.futures import ThreadPoolExecutor
     progress = progress or (lambda *_: None)
@@ -699,7 +700,7 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
             patterns="\n".join(f"- {p['name']}" for p in cat["title_patterns"] if p["id"] != "other"),
             settings=", ".join(cat["settings"]), cast=cast or "Noncha, his little brother, big sister, mom, dad, best friend",
             mode_rule=SUS_MODE if mode == "sus" else "", map_rule=script_check.MAP_RULE,
-            extra=(f"Direction from the user: {extra}\n" if extra.strip() else "") + note,
+            extra=(f"Direction from the user: {extra}\n" if extra.strip() else "") + note + (taste + "\n" if taste else ""),
             avoid=avoid_lines(hist, scripts, chosen + seen))
 
     def one_pass(fmts, n, note="", relaxed=False):
@@ -735,7 +736,8 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
                                      ensure_ascii=False) for c in ok)
         earlier = "\n".join([f"- {x['title']}" + (f" — {x['premise'][:110]}" if x.get("premise") else "") for x in scripts[-25:]] +
                             [f"- {h.get('title')}" for h in recent_batches[-30:]]) or "(none)"
-        got = {s.get("id"): s for s in json_array(model(RANK.format(
+        got = {s.get("id"): s for s in json_array(model(RANK.format(taste=(taste + "\nRank ideas like the ones the user hates "
+                                                                            "low, and give them a reject verdict.") if taste else "",
             n=len(ok), items=items, earlier=earlier, sus_rule=RANK_SUS if mode == "sus" else "",
             sus_field=', "sus": n, "guessable": false, "limits": false' if mode == "sus" else ""))) if isinstance(s, dict)}
         kept = []

@@ -56,6 +56,9 @@
   .idea-tools button { font-size:12px }
   .idea-main .sit { display:block; color:var(--text); opacity:.85; margin-top:4px }
   .idea-main .line { display:block; color:var(--text); margin-top:6px; font-weight:500 }
+  .idea .why { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:0 12px 10px; font-size:12px; color:var(--muted) }
+  .chip { background:none; border:1px solid var(--line); color:var(--text); border-radius:12px; padding:2px 9px; font:inherit; font-size:12px; cursor:pointer }
+  .chip:hover, .chip.on { border-color:var(--blue) }
   .idea-main .ready { display:inline-block; margin-left:6px; font-size:11px; color:#9fd3a7; border:1px solid #2f5a38; border-radius:6px; padding:0 6px; font-weight:500 }
   .idea-tools button { background:none; border:0; color:var(--muted); cursor:pointer; font-size:14px; padding:2px 5px }
   .idea-tools button:hover { color:var(--text) }
@@ -130,6 +133,7 @@
   .progress { display:flex; gap:10px; align-items:center; margin-top:10px; font-size:14px; color:var(--muted) }
   .progress .bar { flex:1; max-width:320px; height:6px; border-radius:3px; background:rgba(255,255,255,.08); overflow:hidden }
   .progress .bar i { display:block; height:100%; background:var(--blue); transition:width .6s ease }
+  .btn.vote.on { border-color:var(--blue); background:rgba(76,141,255,.12) }
   .progress .secs { font-variant-numeric:tabular-nums; min-width:40px }
   @media (max-width:1300px) {
     .page { grid-template-columns:minmax(0,760px); gap:28px; padding-top:24px }
@@ -172,6 +176,7 @@
       <div id="scenes" style="display:none"></div>
       <div class="row">
         <button class="btn" id="copy">Copy</button>
+        <button class="btn vote" id="up" title="I like this script" aria-label="Thumbs up">👍</button><button class="btn vote" id="down" title="Not for me" aria-label="Thumbs down">👎</button>
         <input id="change" placeholder="Change something: e.g. funnier punchline, make it 15 seconds" aria-label="What to change (Enter to apply)">
         <button class="btn" id="redo">Change</button>
       </div>
@@ -333,8 +338,16 @@ async function loadIdeas() {
     $("#idea").focus(); $("#idea").scrollIntoView({ behavior: "smooth", block: "center" });
   };
 }
-async function dismissIdea(x) {
-  await req(`/api/ideas/${x.id}`, { method: "DELETE" }); loadIdeas();
+const REASONS = ["not sus enough", "boring", "seen it", "unsafe", "doesn't make sense", "other"];
+function dismissIdea(x, card) {
+  if (card.querySelector(".why")) return;
+  card.insertAdjacentHTML("beforeend", `<div class="why"><span>Why not?</span>${REASONS.map((r) => `<button class="chip" data-r="${esc(r)}">${esc(r)}</button>`).join("")}</div>`);
+  card.querySelector(".why").onclick = async (e) => {
+    const b = e.target.closest("[data-r]"); if (!b) return;
+    e.stopPropagation();
+    try { await req(`/api/ideas/${x.id}?reason=${encodeURIComponent(b.dataset.r)}`, { method: "DELETE" }); } catch (err) { $("#ideaStatus").textContent = err.message; }
+    loadIdeas();
+  };
 }
 const ideaBtns = () => ["#brainstorm", "#surprise", "#clearIdeas"].map((q) => $(q));
 async function brainstorm(extraBody = {}) {
@@ -411,11 +424,20 @@ $("#list").onclick = async (e) => {
   const it = e.target.closest(".item"); if (it) openScript(it.dataset.id);
 };
 // the quality gate is invisible: only a progress bar while writing
+function renderVote() {
+  const v = (scriptList.find((s) => s.id === cur) || {}).vote;
+  $("#up").classList.toggle("on", v === "up"); $("#down").classList.toggle("on", v === "down");
+}
+for (const [btn, vote] of [["#up", "up"], ["#down", "down"]]) $(btn).onclick = async () => {
+  if (!cur) return;
+  const s = scriptList.find((x) => x.id === cur); const nv = s && s.vote === vote ? null : vote;
+  try { await postJSON(`/api/scripts/${cur}/react`, { vote: nv }); if (s) s.vote = nv; renderVote(); } catch (e) { $("#renderStatus").textContent = e.message; }
+};
 async function openScript(id) {
   try { $("#script").value = await getText(`/api/scripts/${id}`); } catch (e) { $("#status").textContent = "Couldn't open the script: " + e.message; return; }
   cur = id;
   $("#out").style.display = "block"; $("#saved").textContent = ""; $("#renderStatus").textContent = "";
-  renderScenes(); $("#out").scrollIntoView({ behavior: "smooth" });
+  renderScenes(); renderVote(); $("#out").scrollIntoView({ behavior: "smooth" });
   loadExtras();
 }
 // alternative openings + titles that came with the script

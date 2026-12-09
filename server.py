@@ -377,7 +377,8 @@ def make_ideas(extra, format_name="pov", like_id=None, surprise=False):
 
     chosen, report = brainstorm.run(claude, format_name, visible_trends(), extra, [SCRIPTS, DATA / "trash", DATA / "archive"],
                                     like=like, surprise=surprise, cast=cast_for_brainstorm(),
-                                    progress=lambda t: job_update(progress=t), on_pick=picked, script_ideas=script_ideas)
+                                    progress=lambda t: job_update(progress=t), on_pick=picked, script_ideas=script_ideas,
+                                    taste=taste_text())
     if not chosen:
         raise RuntimeError("no idea survived the checks; try again or change the direction")
     new = [as_idea(c) for c in chosen]
@@ -976,6 +977,28 @@ def cast_for_script():
 
 
 IDEA_MAX = 10  # per mode, pinned ones included
+REACTIONS = DATA / "reactions.json"  # the user's 👍/👎 on scripts and reasons for dismissed ideas (newest last)
+DISMISS_REASONS = ["not sus enough", "boring", "seen it", "unsafe", "doesn't make sense", "other"]
+
+
+def react(entry):
+    with ILOCK:
+        items = read_json(REACTIONS, [])
+        if entry.get("sid"):  # one vote per script: the newest counts
+            items = [x for x in items if x.get("sid") != entry["sid"]]
+        items.append(dict(entry, at=time.time()))
+        REACTIONS.write_text(json.dumps(items[-500:], ensure_ascii=False, indent=1))
+
+
+def taste_text(n=30):
+    """The last n reactions as 'what the user likes / hates' for the brainstorm and the critic."""
+    items = read_json(REACTIONS, [])[-n:]
+    likes = [f"- {x['title']}" for x in items if x.get("vote") == "up"]
+    hates = [f"- {x['title']}" + (f" (why: {x['reason']})" if x.get("reason") else "") for x in items if x.get("vote") == "down" or x.get("reason")]
+    if not likes and not hates:
+        return ""
+    return ("THE USER'S TASTE (their latest reactions; do more of what they like, nothing like what they hate):\n"
+            + ("LIKES:\n" + "\n".join(likes) + "\n" if likes else "") + ("HATES:\n" + "\n".join(hates) if hates else ""))
 
 
 def idea_mode(i):
@@ -1338,10 +1361,11 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/scripts":
             fs = sorted(SCRIPTS.glob("*.md"), reverse=True)
             st = read_json(STATUS, {})
+            votes = {x["sid"]: x.get("vote") for x in read_json(REACTIONS, []) if x.get("sid")}
             out = []
             for f in fs:
                 t = f.read_text()
-                out.append({"id": f.stem, "title": title_of(t), "status": st.get(f.stem, "written")})
+                out.append({"id": f.stem, "title": title_of(t), "status": st.get(f.stem, "written"), "vote": votes.get(f.stem)})
             return self.send(200, out)
         if p == "/api/sfx":
             ss = [dict(x, flagged=script_check.flagged(x)) for x in sounds()]
@@ -1459,6 +1483,12 @@ class H(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/render", p)
         if m and (SCRIPTS / f"{m.group(1)}.md").exists():
             return self.send(200, {"job": job(lambda: render_track(m.group(1)))})
+        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/react", p)
+        if m and (SCRIPTS / f"{m.group(1)}.md").exists():
+            vote = b.get("vote") if b.get("vote") in ("up", "down") else None
+            react({"kind": "script", "sid": m.group(1), "title": title_of((SCRIPTS / f"{m.group(1)}.md").read_text()),
+                   "mode": read_json(META, {}).get(m.group(1), {}).get("mode", "pov"), "vote": vote})
+            return self.send(200, {"ok": True, "vote": vote})
         m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/variants/(\d+)/use", p)
         if m and (SCRIPTS / f"{m.group(1)}.md").exists():
             sid, k = m.group(1), int(m.group(2))
@@ -1511,7 +1541,7 @@ class H(BaseHTTPRequestHandler):
         self.send(200, {"ok": True})
 
     def do_DELETE(self):
-        m = re.fullmatch(r"/api/ideas/([a-f0-9]+)", self.path)
+        m = re.fullmatch(r"/api/ideas/([a-f0-9]+)", self.path.split("?")[0])
         if m and self.ok_host():
             with ILOCK:
                 items = ideas()
@@ -1520,6 +1550,11 @@ class H(BaseHTTPRequestHandler):
                     return self.send(404, {"error": "idea not found"})
                 brainstorm.remember(gone, dismissed=True)  # dismissed = never suggest anything like this again
                 save_ideas([i for i in items if i["id"] != m.group(1)])
+            reason = re.search(r"[?&]reason=([^&]+)", self.path)
+            if reason:
+                from urllib.parse import unquote
+                react({"kind": "idea", "id": m.group(1), "title": gone[0]["title"], "mode": idea_mode(gone[0]),
+                       "reason": unquote(reason.group(1))[:80]})
             return self.send(200, {"ok": True})
         m = re.fullmatch(r"/api/sfx/([a-z0-9_]+)", self.path)
         if m and self.ok_host():
