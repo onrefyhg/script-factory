@@ -549,10 +549,20 @@ def code_checks(text, ctx):
                 sp.append(f"{name}: {' and '.join(diff)} differ from the cast bible (“{b.get(diff[0])}”)")
     r["speakers"] = _bad("; ".join(sp)) if sp else _ok()
     fit = [x for x in w if "words need" in x]
+    speech = ctx.get("speech")
+    if speech is not None:  # measured with the preview voices instead of the 2.5 words/s estimate
+        fit = []
+        for s in timed:
+            if s["n"] in speech:
+                need = speech[s["n"]] + pause_seconds(s["body"])
+                have = s["end"] - s["start"]
+                if need > have + 0.2:
+                    fit.append(f"Scene {s['n']}: the lines take {need:.1f}s spoken (measured with the preview voices) but the scene is "
+                               f"{have:.1f}s: cut words or make the scene longer")
     def max_words(x):
         m = re.search(r"scene is ([\d.]+)", x)
         return f"{x} (max ~{int(float(m.group(1)) * WORDS_PER_SEC)} words)" if m else x
-    r["dialogue_fit"] = _bad("; ".join(max_words(x) for x in fit)) if fit else _ok()
+    r["dialogue_fit"] = _bad("; ".join(max_words(x) for x in fit)) if fit else _ok("measured with the preview voices" if speech is not None else "estimated at 2.5 words/s")
     fl = first_line_words(sc)
     n = len(re.findall(r"[A-Za-z0-9'’]+", fl or ""))
     cap = 8 if ctx.get("mode") == "sus" else 6  # the sus hook may take 8 words

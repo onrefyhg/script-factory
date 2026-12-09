@@ -556,6 +556,54 @@ def pick_voices(speakers):
     return voices
 
 
+TTS_CACHE = DATA / "tts_cache.json"  # "voice|line" -> seconds, measured with the preview voices
+TTS_LOCK = threading.Lock()
+
+
+def speech_seconds(text):
+    """Real spoken length per scene {scene n: seconds}, measured with the same local voices as "Preview with voices"
+    (cached per line). None when local speech is not available: the checks then use the 2.5 words/s estimate."""
+    if not shutil.which("say"):
+        return None
+    import tempfile
+    from concurrent.futures import ThreadPoolExecutor
+    sc = script_check.scenes(text)
+    lines = [(s["n"], (d.group(1) or "Noncha").strip(), re.sub(r"\([^)]*\)", " ", d.group(2)).strip().strip("“”\" "))
+             for s in sc for d in script_check.DIALOGUE.finditer(s["body"])
+             if d.group(2).strip() and not d.group(2).strip().lower().startswith("(none")]
+    if not lines:
+        return {}
+    try:
+        voices = pick_voices(list(dict.fromkeys(sp for _, sp, _ in lines)))
+        cache = read_json(TTS_CACHE, {})
+
+        def measure(line):
+            _, sp, said = line
+            key = f"{voices.get(sp)}|{said}"
+            if key in cache:
+                return cache[key]
+            with tempfile.TemporaryDirectory() as tmp:
+                f = Path(tmp) / "l.aiff"
+                subprocess.run(["say", "-r", "150", "-o", str(f)] + (["-v", voices[sp]] if voices.get(sp) else []) + [said],
+                               check=True, timeout=30, capture_output=True)
+                secs = round(sfx_import.duration(f), 2)
+            cache[key] = secs
+            return secs
+        with ThreadPoolExecutor(4) as ex:
+            secs = list(ex.map(measure, lines))
+        with TTS_LOCK:
+            old = read_json(TTS_CACHE, {})
+            old.update(cache)
+            TTS_CACHE.write_text(json.dumps(old, ensure_ascii=False))
+    except Exception as e:  # noqa: BLE001
+        gate_log(f"speech timing failed, using the estimate: {str(e)[:120]}")
+        return None
+    out = {}
+    for (n, _, _), t in zip(lines, secs):
+        out[n] = out.get(n, 0) + t + 0.1  # 0.1 s between two lines, like the preview
+    return out
+
+
 def preview_track(sid):
     """The SFX track with every dialogue line spoken by a local macOS voice at its scene time, to check timing by ear."""
     if not shutil.which("say"):
@@ -841,6 +889,7 @@ def gated(draft, ctx, label="Writing"):
         cancelled()
         text = tidy(text)
         publish([], rnd, "checking")
+        ctx["speech"] = speech_seconds(text)  # real line lengths for "dialogue fits its scene"
         verdict, info = judge(text, ctx)
         rows = script_check.scan(text, ctx, verdict)
         rec["rounds"].append({"round": rnd, "rows": rows, "summary": script_check.summary(rows)})
@@ -889,6 +938,7 @@ def scan_script(sid, text=None, full=False):
     meta = read_json(META, {}).get(sid, {})
     old = load_scan(sid) or {}
     ctx = check_ctx(sid, find_idea(meta.get("idea_id")), bool(meta.get("loop", old.get("loop"))), meta.get("mode"))
+    ctx["speech"] = speech_seconds(text)
     h = text_hash(text)
     if full:
         verdict, info = judge(text, ctx)
