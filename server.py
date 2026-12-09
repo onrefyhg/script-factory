@@ -108,7 +108,12 @@ REPAIR_PROMPT = """Here is a draft script for the Noncha channel:
 A quality scan found these problems (repair round {round} of {rounds}):
 {failures}
 
-Fix ONLY these problems. Do not rewrite scenes, lines, names or sounds that are not mentioned. Keep the exact layout: the same
+EVERY check below must pass after your fix, not only the failed ones. These PASS now and must STILL pass (do not break them):
+{passing}
+In particular: when you add words to a line, give its scene more time (about 2.5 words per second) and shift every later
+scene and its audio cues; keep the total at most 22 s.
+
+Fix the problems. Do not rewrite scenes, lines, names or sounds that are not involved. Keep the exact layout: the same
 headings, the Time / Camera / FOV / Character / Dialogue / Tone / Beat / Sound lines, the Cast block and the 🔊 Audio track.
 How to fix the usual ones:
 - dialogue does not fit: cut words, or give the scene more time and shift the later scenes AND their audio cues (max 22 s total).
@@ -257,13 +262,32 @@ def job(fn, key=None):
     JOBS[jid] = {"state": "running", "key": key}
 
     def run():
-        threading.current_thread().jid = jid  # lets job_update() find this job
+        threading.current_thread().jid = jid  # lets job_update() find this job and cancelled() see a cancel
         try:
             JOBS[jid] = {"state": "done", "key": key, "id": fn()}
         except Exception as e:  # noqa: BLE001
             JOBS[jid] = {"state": "error", "key": key, "error": str(e)}
     threading.Thread(target=run, daemon=True).start()
     return jid
+
+
+class Cancelled(Exception):
+    pass
+
+
+def cancelled():
+    """Raises Cancelled when the page cancelled this job (checked between model calls)."""
+    jid = getattr(threading.current_thread(), "jid", None)
+    if jid in JOBS and JOBS[jid].get("cancel"):
+        raise Cancelled("cancelled")
+
+
+def gate_log(line):
+    """Failures of the gate go to a server log file only (data/logs/gate.log), never to the page."""
+    d = DATA / "logs"
+    d.mkdir(exist_ok=True)
+    with open(d / "gate.log", "a") as f:
+        f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + line.replace("\n", " ") + "\n")
 
 
 def job_update(**kw):
@@ -343,7 +367,7 @@ def make_ideas(extra, format_name="pov", like_id=None, surprise=False):
             save_ideas(pinned + [it] + [i for i in items if not i.get("pinned")])
         job_update(picked=len(partial))
 
-    chosen, report = brainstorm.run(claude, format_name, visible_trends(), extra, [SCRIPTS, DATA / "trash"],
+    chosen, report = brainstorm.run(claude, format_name, visible_trends(), extra, [SCRIPTS, DATA / "trash", DATA / "archive"],
                                     like=like, surprise=surprise, cast=cast_for_brainstorm(),
                                     progress=lambda t: job_update(progress=t), on_pick=picked, script_ideas=script_ideas)
     if not chosen:
@@ -684,6 +708,9 @@ def sfx_delete(sid):
 
 
 REPAIR_ROUNDS = 3
+ATTEMPTS = 3  # 1 + 2 fresh attempts when the gate stays red
+FAIL_WRITE = "Couldn't make a good script from this idea — try another one."
+FAIL_CHANGE = "Couldn't apply that change cleanly."
 SCANS = DATA / "scans"     # per script: the last quality scan (rounds, rows, summary)
 FAILED = DATA / "failed"   # drafts that stayed red after every repair round (never in Saved scripts)
 
@@ -790,36 +817,43 @@ def beat_outline(f):
 
 
 def gated(draft, ctx, label="Writing"):
-    """The quality gate. draft() -> raw model text. Checks, then up to REPAIR_ROUNDS repairs of only the failed checks.
-    Returns (text or None, extras, scan record). The text is None when it is still red after the last round."""
+    """The quality gate. draft() -> raw model text. ALL checks, then up to REPAIR_ROUNDS repairs; every repair gets every check
+    (failed AND passing) and is checked in full again. A repair that makes it worse is thrown away (the next round repairs the
+    best version so far). Returns (text or None, extras, scan record). The text is None when it is still red after the last round."""
     names = {c[0]: c[2] for c in script_check.CHECKS}
     rec = {"rounds": [], "loop": bool(ctx.get("loop")), "idea_id": (ctx.get("idea") or {}).get("id"), "at": time.time()}
 
     def publish(rows, rnd, phase):
         job_update(scan={"round": rnd, "rounds": REPAIR_ROUNDS, "phase": phase, "rows": rows, "summary": script_check.summary(rows)})
 
-    publish([dict(r, status="pending", detail="") if r["status"] != "n/a" else r for r in script_check.scan("", ctx)], 0, label.lower())
+    publish([], 0, label.lower())
     text, extras = split_extras(draft())
-    info = {}
+    best = None  # (fails, text, rows, info)
     for rnd in range(REPAIR_ROUNDS + 1):
+        cancelled()
         text = tidy(text)
-        rows = script_check.scan(text, ctx)
-        publish(rows, rnd, "checking")
+        publish([], rnd, "checking")
         verdict, info = judge(text, ctx)
         rows = script_check.scan(text, ctx, verdict)
         rec["rounds"].append({"round": rnd, "rows": rows, "summary": script_check.summary(rows)})
         bad = [r for r in rows if r["status"] == "fail"]
+        if best is None or len(bad) < best[0]:
+            best = (len(bad), text, rows, info)
         if not bad:
             publish(rows, rnd, "passed")
             rec.update(rows=rows, summary=script_check.summary(rows), info=info, hash=text_hash(text))
             return text, extras, rec
         if rnd == REPAIR_ROUNDS:
             break
-        publish([dict(r, status="repairing") if r["status"] == "fail" else r for r in rows], rnd + 1, "repairing")
-        fails = "\n".join(f"- {names[r['id']]}: {r['detail']}" for r in bad)
-        text = claude(REPAIR_PROMPT.format(script=text, failures=fails, round=rnd + 1, rounds=REPAIR_ROUNDS,
+        cancelled()
+        n, base, brows, _ = best  # repair the best version so far, never a worse one
+        publish(brows, rnd + 1, "repairing")
+        fails = "\n".join(f"- {names[r['id']]}: {r['detail']}" for r in brows if r["status"] == "fail")
+        passing = "\n".join(f"- {names[r['id']]}" for r in brows if r["status"] == "pass")
+        text = claude(REPAIR_PROMPT.format(script=base, failures=fails, passing=passing, round=rnd + 1, rounds=REPAIR_ROUNDS,
                                            map_rule=script_check.MAP_RULE, writing=writing_rules(ctx), context=repair_context(ctx)))
         text = split_extras(text)[0]
+    _, text, rows, info = best
     publish(rows, REPAIR_ROUNDS, "failed")
     rec.update(rows=rows, summary=script_check.summary(rows), info=info, hash=text_hash(text))
     return None, extras, dict(rec, draft=text)
@@ -932,6 +966,18 @@ def cast_for_script():
             "(the part in brackets is only for you, do not copy it). Only invent a new character when the idea needs one, and mark it "
             "with \"(new)\" after the name in the Cast block, e.g. \" Lunch Lady (new): ...\". Dialogue lines use the name without \"(new)\".\n"
             + "\n".join(rows))
+
+
+def idea_used(idea_id):
+    """An idea that became a script leaves the idea list (it stays in the history for the no-repeat check)."""
+    if not idea_id:
+        return
+    with ILOCK:
+        items = ideas()
+        left = [i for i in items if i["id"] != idea_id]
+        if len(left) != len(items):
+            brainstorm.remember([i for i in items if i["id"] == idea_id])
+            save_ideas(left)
 
 
 def find_idea(idea_id):
@@ -1063,6 +1109,7 @@ def write_variants(prompt, ctx):
     job_update(scan={"round": 0, "rounds": REPAIR_ROUNDS, "phase": "variants", "rows": [], "summary": {}})
     with ThreadPoolExecutor(N_VARIANTS) as ex:  # prompt(k): the prompt for version k (its own pair of style examples)
         outs = list(ex.map(lambda k: _try(lambda: claude(prompt(k) + "\n\n" + VARIANT_STEER[k])), range(N_VARIANTS)))
+    cancelled()
     drafts = [(tidy(split_extras(o)[0]), split_extras(o)[1]) for o in outs if o]
     if not drafts:
         raise RuntimeError("none of the 3 versions could be written")
@@ -1101,7 +1148,8 @@ def use_variant(sid, k):
     ctx = check_ctx(sid, find_idea(meta.get("idea_id")), bool(meta.get("loop")), meta.get("mode"))
     text, _, rec = gated(lambda: v["variants"][k]["text"], ctx, "Checking")
     if text is None:
-        return {"saved": False, "sid": sid, "scan": {k2: rec[k2] for k2 in ("rounds", "rows", "summary")}}
+        gate_log(f"use version {k} of {sid} red")
+        return {"saved": False, "sid": sid, "message": "Couldn't use that version cleanly; the current one stays."}
     old = (SCRIPTS / f"{sid}.md").read_text()
     picked = v["variants"][k]
     v["variants"][k] = {"rank": picked.get("rank"), "version": "previous", "text": old, "note": "the version that was used before"}
@@ -1110,7 +1158,7 @@ def use_variant(sid, k):
     rec["model_hash"] = rec["hash"]
     rec["tournament"] = (load_scan(sid) or {}).get("tournament")
     save_scan(sid, rec)
-    return {"saved": True, "sid": sid, "scan": {k2: rec[k2] for k2 in ("rounds", "rows", "summary")}}
+    return {"saved": True, "sid": sid}
 
 
 def split_extras(text):
@@ -1152,19 +1200,27 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
                                                          ("" if brief else "(pick something funny around the trend)")),
                                            trend=f"Trend to use: {trend}\n" if trend else "",
                                            loop=LOOP_RULE if loop else "", extras=EXTRAS_RULES))
-    won = {}
+    t0 = time.time()
+    for attempt in range(1, ATTEMPTS + 1):  # a fresh attempt (3 new versions) when the gate stays red
+        won = {}
+        job_update(attempt=attempt, attempts=ATTEMPTS)
 
-    def draft():  # 3 versions, the tournament winner goes through the gate
-        raw, won["info"], won["rest"] = write_variants(prompt, ctx)
-        return raw
-    text, extras, rec = gated(draft, ctx, "Writing")
-    rec["tournament"] = won.get("info")
-    if text is None:  # still red: nothing is saved as a script
-        FAILED.mkdir(exist_ok=True)
+        def draft():  # 3 versions, the tournament winner goes through the gate
+            raw, won["info"], won["rest"] = write_variants(prompt, ctx)
+            return raw
+        text, extras, rec = gated(draft, ctx, "Writing")
+        rec["tournament"] = won.get("info")
+        rec["attempt"], rec["seconds"] = attempt, round(time.time() - t0)
+        if text is not None:
+            break
+        FAILED.mkdir(exist_ok=True)  # still red: nothing is saved as a script; the details go to the log only
         (FAILED / f"{time.strftime('%Y%m%d-%H%M%S')}.json").write_text(json.dumps(
             dict(rec, request={"idea": idea, "trend": trend, "format": format_name, "idea_id": idea_id, "loop": loop},
                  runners_up=won.get("rest")), ensure_ascii=False, indent=1))
-        return {"saved": False, "scan": {k: rec[k] for k in ("rounds", "rows", "summary")}}
+        gate_log(f"generate attempt {attempt}/{ATTEMPTS} red (idea {idea_id or '-'}): "
+                 + "; ".join(f"{r['id']}: {r['detail'][:120]}" for r in rec["rows"] if r["status"] == "fail"))
+    else:
+        return {"saved": False, "message": FAIL_WRITE, "attempts": ATTEMPTS, "seconds": round(time.time() - t0)}
     sid = time.strftime("%Y%m%d-%H%M%S")
     save(sid, text)
     rec["model_hash"] = rec["hash"]
@@ -1180,7 +1236,8 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
     if not idea_id:
         meta[sid].pop("idea_id")
     META.write_text(json.dumps(meta, indent=1))
-    return {"saved": True, "sid": sid, "scan": {k: rec[k] for k in ("rounds", "rows", "summary")}}
+    idea_used(idea_id)
+    return {"saved": True, "sid": sid, "attempts": rec["attempt"], "seconds": rec["seconds"]}
 
 
 def change(sid, instruction):
@@ -1193,12 +1250,14 @@ def change(sid, instruction):
                                            layout=LAYOUT, map_rule=script_check.MAP_RULE, writing=writing_rules(ctx, sid)))
     text, _, rec = gated(draft, ctx, "Changing")
     if text is None:  # still red: the old version stays
-        return {"saved": False, "sid": sid, "scan": {k: rec[k] for k in ("rounds", "rows", "summary")}}
+        gate_log(f"change of {sid} red ({instruction[:80]}): "
+                 + "; ".join(f"{r['id']}: {r['detail'][:120]}" for r in rec["rows"] if r["status"] == "fail"))
+        return {"saved": False, "sid": sid, "message": FAIL_CHANGE}
     save(sid, text)
     rec["model_hash"] = rec["hash"]
     rec["tournament"] = (load_scan(sid) or {}).get("tournament")
     save_scan(sid, rec)
-    return {"saved": True, "sid": sid, "scan": {k: rec[k] for k in ("rounds", "rows", "summary")}}
+    return {"saved": True, "sid": sid}
 
 
 class H(BaseHTTPRequestHandler):
@@ -1252,7 +1311,7 @@ class H(BaseHTTPRequestHandler):
             out = []
             for f in fs:
                 t = f.read_text()
-                out.append({"id": f.stem, "title": title_of(t), "status": st.get(f.stem, "written"), "scan": badge(f.stem, t)})
+                out.append({"id": f.stem, "title": title_of(t), "status": st.get(f.stem, "written")})
             return self.send(200, out)
         if p == "/api/sfx":
             ss = [dict(x, flagged=script_check.flagged(x)) for x in sounds()]
@@ -1302,6 +1361,11 @@ class H(BaseHTTPRequestHandler):
         if not self.ok_host():
             return self.send(403, {})
         b, p = self.body(), self.path
+        m = re.fullmatch(r"/api/jobs/([a-f0-9]+)/cancel", p)
+        if m:  # the job stops at its next model call; nothing half-done is saved
+            if JOBS.get(m.group(1), {}).get("state") == "running":
+                JOBS[m.group(1)]["cancel"] = True
+            return self.send(200, {"ok": True})
         if p == "/api/generate":
             return self.send(200, {"job": job(lambda: generate(b.get("idea", ""), b.get("trend", ""), b.get("format", "pov"), b.get("idea_id"),
                                                                   bool(b.get("loop"))))})

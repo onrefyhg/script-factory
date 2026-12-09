@@ -121,22 +121,10 @@
   .tag-st.scan-ok { color:#9fd3a7; border-color:#2f5a38; background:none; font-family:inherit; cursor:pointer }
   .tag-st.scan-bad { color:#ff9b9b; border-color:#5a2f2f; background:none; font-family:inherit; cursor:pointer }
   .tag-st.scan-part { color:var(--muted); background:none; font-family:inherit; cursor:pointer }
-  .scanbg { position:fixed; inset:0; background:rgba(5,8,12,.72); display:none; align-items:flex-start; justify-content:center; z-index:50; padding:7vh 16px; overflow:auto }
-  .scanbg.on { display:flex }
-  .scanbox { width:min(640px,100%); background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 22px 18px }
-  .scanbox h2 { font-size:16px; margin:0 0 4px; display:flex; justify-content:space-between; align-items:baseline; gap:12px }
-  .scanbox h2 span { color:var(--muted); font-weight:400; font-size:13px }
-  .scanbox .sg { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; margin:14px 0 2px }
-  .scanbox .sr { display:grid; grid-template-columns:24px 1fr; gap:6px; padding:5px 0; border-top:1px solid var(--line); font-size:13.5px }
-  .scanbox .sr small { display:block; color:var(--muted); font-size:12.5px }
-  .scanbox .sr.fail small { color:#ff9b9b }
-  .scanbox .sr.na { opacity:.5 }
-  .scanbox .hist { color:var(--muted); font-size:12.5px; margin-top:12px; white-space:pre-line }
-  .sbig { margin-top:14px; padding:14px; border-radius:10px; text-align:center; font-weight:600; font-size:16px }
-  .sbig.ok { background:#13261a; color:#9fd3a7; border:1px solid #2f5a38 }
-  .sbig.bad { background:#2a1616; color:#ff9b9b; border:1px solid #5a2f2f; font-size:14px }
-  .scanfoot { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; align-items:center }
-  #warn .sline { color:#ff9b9b; display:block }
+  .progress { display:flex; gap:10px; align-items:center; margin-top:10px; font-size:14px; color:var(--muted) }
+  .progress .bar { flex:1; max-width:320px; height:6px; border-radius:3px; background:rgba(255,255,255,.08); overflow:hidden }
+  .progress .bar i { display:block; height:100%; background:var(--blue); transition:width .6s ease }
+  .progress .secs { font-variant-numeric:tabular-nums; min-width:40px }
   @media (max-width:1300px) {
     .page { grid-template-columns:minmax(0,760px); gap:28px; padding-top:24px }
     main { display:contents }
@@ -146,7 +134,6 @@
 </style>
 </head>
 <body>
-<div class="scanbg" id="scanBg" role="dialog" aria-modal="true" aria-label="Quality scan"><div class="scanbox" id="scanBox"></div></div>
 <nav class="nav"><button class="on" data-tab="scripts">Scripts</button><button data-tab="sfx">SFX library</button></nav>
 <div class="page" id="tab-scripts">
   <!-- left: brainstorm -->
@@ -171,6 +158,7 @@
     <div class="trends" id="formats" style="margin-bottom:10px"><button class="trend" data-f="sus">Sus reveal</button><button class="trend" data-f="pov">Normal POV</button></div>
     <textarea id="idea" rows="5" aria-label="Your idea" title="Cmd/Ctrl+Enter writes the script" placeholder="- POV: the doctor says it's serious&#10;- Noncha thinks it's the end&#10;- it's about something dumb"></textarea>
     <div><button class="main" id="go">Write script</button><label class="chk" title="The last shot cuts seamlessly back into the first shot"><input type="checkbox" id="loop"> loop ending</label><span class="status" id="status"></span></div>
+    <div class="progress" id="progress" role="status" aria-live="polite" style="display:none"></div>
 
     <section id="out">
       <p class="label"><span>Script <span id="saved" class="lc"></span></span><span class="view lc" role="group" aria-label="Script view"><button class="on" data-view="text">Text</button><button data-view="scenes">Scenes</button></span></p>
@@ -182,7 +170,6 @@
         <button class="btn" id="redo">Change</button>
       </div>
       <div class="row"><button class="btn" id="render">Render SFX track</button><button class="btn" id="preview" title="Hear the lines with simple local voices over the SFX track, to check the timing">Preview with voices</button><button class="btn" id="export" title="Download the scenes as JSON for the Roblox Studio engine">Export for Studio</button><span class="status" id="renderStatus" style="margin:0"></span></div>
-      <div class="warn" id="warn"></div>
       <div id="variants"></div>
       <div id="extras"></div>
     </section>
@@ -401,7 +388,7 @@ function renderList() {
   const q = $("#listSearch").value.toLowerCase();
   const all = scriptList.filter((s) => !q || s.title.toLowerCase().includes(q));
   const l = q || showAllScripts ? all : all.slice(0, 5);
-  $("#list").innerHTML = l.map((s) => `<div class="item" data-id="${s.id}"><span class="t">${esc(s.title)}</span><span>${badgeHTML(s.scan, s.id)}<span class="tag-st ${s.status}">${s.status}</span><span class="d">${s.id.slice(6, 8)}/${s.id.slice(4, 6)} ${s.id.slice(9, 11)}:${s.id.slice(11, 13)}</span> <button class="x" data-del="${s.id}" title="Delete">✕</button></span></div>`).join("")
+  $("#list").innerHTML = l.map((s) => `<div class="item" data-id="${s.id}"><span class="t">${esc(s.title)}</span><span><span class="tag-st ${s.status}">${s.status}</span><span class="d">${s.id.slice(6, 8)}/${s.id.slice(4, 6)} ${s.id.slice(9, 11)}:${s.id.slice(11, 13)}</span> <button class="x" data-del="${s.id}" title="Delete">✕</button></span></div>`).join("")
     || `<span style="color:var(--muted);font-size:14px">${scriptList.length ? "No match." : "Nothing yet."}</span>`;
   if (!q && all.length > 5) $("#list").insertAdjacentHTML("beforeend", `<button class="link" id="allScripts" style="margin-top:8px">${showAllScripts ? "show latest 5" : `show all (${all.length})`}</button>`);
 }
@@ -413,80 +400,14 @@ $("#list").onclick = async (e) => {
     try { await req(`/api/scripts/${d}`, { method: "DELETE" }); if (cur === d) { cur = null; $("#out").style.display = "none"; } } catch (err) { $("#status").textContent = "Delete failed: " + err.message; }
     return loadList();
   }
-  const sb = e.target.closest("[data-scan]"); if (sb) return openScanFor(sb.dataset.scan);
   const it = e.target.closest(".item"); if (it) openScript(it.dataset.id);
 };
-// quality scan: one row per check (see CHECKS in script_check.py)
-const ICON = { pending: "⏳", pass: "✅", fail: "❌", repairing: "🔧", "n/a": "–" };
-let scanView = null, curScan = null;
-function badgeHTML(sum, id) {
-  if (!sum) return "";
-  const cls = sum.failed ? "scan-bad" : sum.pending ? "scan-part" : "scan-ok";
-  const txt = sum.failed ? `❌ ${sum.failed}` : `${sum.pending ? "" : "✅ "}${sum.passed}/${sum.total}`;
-  const tip = sum.failed ? `${sum.failed} check${sum.failed > 1 ? "s" : ""} failing` : sum.pending ? "model checks not run yet" : "all checks passed";
-  return `<button class="tag-st ${cls}" data-scan="${id}" title="${tip}${sum.edited ? " (edited by hand)" : ""} · open the scan">${txt}</button>`;
-}
-function renderScan() {
-  const v = scanView; if (!v) return;
-  const rows = v.rows || [], sum = v.summary || {};
-  const phase = { variants: "writing 3 versions…", ranking: "picking the best version…", writing: "writing the draft…", changing: "writing the change…", checking: "checking…", repairing: `repair round ${v.round}/${v.rounds || 3}`,
-                  passed: v.round ? `green after ${v.round} repair round${v.round > 1 ? "s" : ""}` : "green on the first draft", failed: "not saved", stored: v.edited ? "edited by hand" : "last scan" }[v.phase] || "";
-  let groups = "", g = null;
-  for (const r of rows) {
-    if (r.group !== g) { g = r.group; groups += `<p class="sg">${esc(g)}</p>`; }
-    const det = r.status === "fail" || r.status === "n/a" || (r.status === "pass" && r.detail) ? r.detail : r.status === "repairing" ? "repairing…" : "";
-    groups += `<div class="sr ${r.status === "fail" ? "fail" : r.status === "n/a" ? "na" : ""}"><span>${ICON[r.status] || "⏳"}</span><span>${esc(r.name)}${det ? `<small>${esc(det)}</small>` : ""}</span></div>`;
-  }
-  if (!rows.length) groups = `<p class="hint">Writing the draft… the checks start when it is done.</p>`;
-  const hist = (v.history || []).length > 1 || (v.history || []).some((h) => h.summary.failed)
-    ? (v.history || []).map((h) => { const f = h.rows.filter((r) => r.status === "fail").map((r) => r.id); return `${h.round ? `Repair round ${h.round}` : "Draft"}: ${f.length ? `${f.length} red (${f.join(", ")})` : "all green"}`; }).join("\n") : "";
-  let foot = "";
-  if (v.phase === "passed" || (v.phase === "stored" && !sum.failed && !sum.pending)) foot = `<div class="sbig ok">✅ All ${sum.total} checks passed</div>`;
-  else if (v.phase === "failed") foot = `<div class="sbig bad">Not saved: ${sum.failed} check${sum.failed > 1 ? "s" : ""} still red after ${v.rounds || 3} repair rounds.${v.kind === "change" ? " The old version stays." : " Nothing was added to Saved scripts."}</div>`;
-  else if (v.phase === "stored" && sum.failed) foot = `<div class="sbig bad">${sum.failed} check${sum.failed > 1 ? "s" : ""} failing${v.edited ? " after your edit" : ""}</div>`;
-  const btns = (v.phase === "failed" && v.retry ? `<button class="main" id="scanRetry" style="margin:0">Try again</button>` : "")
-    + (v.phase === "stored" && v.sid ? `<button class="btn" id="scanFull" title="Runs the model checks again (one model call)">Run full scan</button>` : "")
-    + (["passed", "failed", "stored"].includes(v.phase) ? `<button class="btn" id="scanClose">${v.phase === "passed" ? "Show script" : "Close"}</button>` : `<span class="status">${esc(v.wait || "")}</span>`);
-  $("#scanBox").innerHTML = `<h2>Quality scan <span>${esc(phase)}${sum.total && rows.length ? ` · ${sum.passed}/${sum.total}` : ""}</span></h2>${groups}${hist ? `<div class="hist">${esc(hist)}</div>` : ""}${foot}<div class="scanfoot">${btns}</div>`;
-}
-function openScan(v) { scanView = v; $("#scanBg").classList.add("on"); renderScan(); }
-function closeScan() { $("#scanBg").classList.remove("on"); if (scanView && scanView.onClose) scanView.onClose(); scanView = null; }
-$("#scanBg").onclick = async (e) => {
-  if (e.target.id === "scanBg" && scanView && ["passed", "failed", "stored"].includes(scanView.phase)) return closeScan();
-  if (e.target.id === "scanClose") return closeScan();
-  if (e.target.id === "scanRetry") { const r = scanView.retry; scanView = null; return r(); }
-  if (e.target.id === "scanFull") {
-    const sid = scanView.sid; e.target.disabled = true; e.target.textContent = "Scanning…";
-    try { const { job } = await postJSON(`/api/scripts/${sid}/scan`); const j = await wait(job, {}, 5 * 60 * 1000); showScanInline(j.id); openScan({ phase: "stored", sid, rows: j.id.rows, summary: j.id.summary, history: j.id.rounds, edited: j.id.edited }); loadList(); }
-    catch (err) { e.target.textContent = "Scan failed: " + err.message; }
-  }
-};
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && scanView && ["passed", "failed", "stored"].includes(scanView.phase)) closeScan(); });
-function showScanInline(rec) {
-  curScan = rec; if (!rec || !rec.summary) { $("#warn").textContent = ""; return; }
-  const bad = rec.rows.filter((r) => r.status === "fail");
-  $("#warn").classList.remove("ok");
-  $("#warn").innerHTML = `${badgeHTML(Object.assign({}, rec.summary, { edited: rec.edited }), cur)}`
-    + `<button class="link" data-scan="${cur}" style="font-size:12px;margin-left:4px">${bad.length ? "open the scan" : "view the scan"}</button>`
-    + (rec.summary.pending ? ` <span style="color:var(--muted)">· model checks not run yet</span>` : rec.edited ? ` <span style="color:var(--muted)">· model checks are from before your edit</span>` : "")
-    + bad.map((r) => `<span class="sline">❌ ${esc(r.name)}: ${esc(r.detail)}</span>`).join("");
-}
-async function openScanFor(id) {
-  try { const rec = await getJSON(`/api/scripts/${id}/scan`); openScan({ phase: "stored", sid: id, rows: rec.rows, summary: rec.summary, history: rec.rounds, edited: rec.edited }); }
-  catch (e) { $("#status").textContent = "Couldn't load the scan: " + e.message; }
-}
-async function validateNow() {
-  if (!cur) return;
-  try { showScanInline(await postJSON(`/api/scripts/${cur}/validate`, {})); }
-  catch (e) { $("#warn").classList.remove("ok"); $("#warn").textContent = "Couldn't check the script: " + e.message; }
-}
-$("#warn").onclick = (e) => { const b = e.target.closest("[data-scan]"); if (b) openScanFor(b.dataset.scan); };
-async function openScript(id, check = true) {
+// the quality gate is invisible: only a progress bar while writing
+async function openScript(id) {
   try { $("#script").value = await getText(`/api/scripts/${id}`); } catch (e) { $("#status").textContent = "Couldn't open the script: " + e.message; return; }
   cur = id;
-  $("#out").style.display = "block"; $("#saved").textContent = ""; $("#warn").textContent = ""; $("#renderStatus").textContent = "";
+  $("#out").style.display = "block"; $("#saved").textContent = ""; $("#renderStatus").textContent = "";
   renderScenes(); $("#out").scrollIntoView({ behavior: "smooth" });
-  if (check) validateNow();
   loadExtras();
 }
 // alternative openings + titles that came with the script
@@ -545,28 +466,30 @@ $("#export").onclick = async () => {
   a.download = `${cur}_studio.json`; a.click(); URL.revokeObjectURL(a.href);
   $("#renderStatus").textContent = `Exported ${d.scenes.length} scenes`;
 };
+// progress of a writing job: 3 versions → pick the best → checks/repairs; a fresh attempt starts over (max 3)
+function progressOf(jj) {
+  const v = jj.scan || {}, att = (jj.attempt || 1) - 1, n = jj.attempts || 1;
+  const step = { variants: 0.05, ranking: 0.3, writing: 0.05, changing: 0.05, checking: 0.4 + 0.15 * (v.round || 0), repairing: 0.45 + 0.15 * (v.round || 0), passed: 1, failed: 1 }[v.phase] ?? 0.02;
+  return Math.min(0.98, (att + Math.min(step, 0.97)) / n);
+}
+function showProgress(label, frac, secs, onCancel) {
+  $("#progress").innerHTML = `<span>${esc(label)}…</span><span class="bar"><i style="width:${Math.round(frac * 100)}%"></i></span><span class="secs">${secs}s</span><button class="link" id="progCancel">cancel</button>`;
+  $("#progress").style.display = "flex";
+  $("#progCancel").onclick = onCancel;
+}
 async function run(url, body, label) {
-  $("#go").disabled = $("#redo").disabled = true;
-  const t0 = Date.now(), secs = () => `${label}… ${Math.round((Date.now() - t0) / 1000)}s`;
-  const kind = label === "Writing" ? "write" : "change";
-  openScan({ phase: { Writing: "variants", Changing: "changing", Checking: "checking" }[label], kind, rows: [], round: 0, rounds: 3, wait: secs() });
-  const tick = setInterval(() => { $("#status").textContent = secs(); if (scanView && !["passed", "failed"].includes(scanView.phase)) { scanView.wait = secs(); const w = $("#scanBox .scanfoot .status"); if (w) w.textContent = scanView.wait; } }, 500);
-  const ctl = cancellable($("#status"), () => { clearInterval(tick); closeScan(); $("#status").textContent = "Stopped watching (the server finishes the scan; a green script still appears in Saved scripts)."; $("#go").disabled = $("#redo").disabled = false; });
-  const again = () => run(url, body, label);
+  $("#go").disabled = $("#redo").disabled = true; $("#status").textContent = "";
+  const t0 = Date.now(), ctl = { cancelled: false }; let jid = null, frac = 0.02;
+  const draw = () => showProgress(label, frac, Math.round((Date.now() - t0) / 1000), async () => { ctl.cancelled = true; if (jid) post(`/api/jobs/${jid}/cancel`, {}).catch(() => {}); });
+  draw(); const tick = setInterval(draw, 1000);
   try {
-    const { job } = await postJSON(url, body);
-    const j = await wait(job, ctl, 30 * 60 * 1000, (jj) => { if (jj.scan && scanView) { Object.assign(scanView, jj.scan); renderScan(); } });
+    const { job } = await postJSON(url, body); jid = job;
+    const j = await wait(job, ctl, 75 * 60 * 1000, (jj) => { frac = progressOf(jj); });
     const r = j.id;
-    if (!scanView) openScan({ kind });
-    Object.assign(scanView, { rows: r.scan.rows, summary: r.scan.summary, history: r.scan.rounds, round: r.scan.rounds.length - 1, phase: r.saved ? "passed" : "failed", retry: again });
-    renderScan(); $("#status").textContent = r.saved ? "" : "Not saved: the scan stayed red.";
-    if (r.saved) {
-      const show = async () => { await openScript(r.sid, false); showScanInline(Object.assign({}, r.scan, { edited: false })); loadList(); };
-      scanView.onClose = show;
-      setTimeout(() => { if (scanView && scanView.phase === "passed" && scanView.onClose === show) closeScan(); }, 1600);
-    }
-  } catch (e) { if (!ctl.cancelled) { closeScan(); $("#status").textContent = "Something went wrong: " + e.message; } }
-  ctl.done(); clearInterval(tick); $("#go").disabled = $("#redo").disabled = false;
+    if (r.saved) { await openScript(r.sid); loadList(); if (label === "Writing") loadIdeas(); }
+    else $("#status").textContent = r.message || "Couldn't make a good script from this idea — try another one.";
+  } catch (e) { $("#status").textContent = ctl.cancelled ? "Cancelled." : "Something went wrong: " + e.message; }
+  clearInterval(tick); $("#progress").style.display = "none"; $("#go").disabled = $("#redo").disabled = false;
 }
 $("#go").onclick = () => {
   if (!$("#idea").value.trim() && !trend) return ($("#status").textContent = "Write an idea or pick a trend.");
@@ -580,7 +503,7 @@ $("#script").oninput = () => {
   clearTimeout(saveT); $("#saved").textContent = "";
   saveT = setTimeout(async () => {
     saveT = null;
-    try { await post(`/api/scripts/${cur}`, { text: $("#script").value }, "PUT"); $("#saved").textContent = "· saved"; await validateNow(); loadList(); }
+    try { await post(`/api/scripts/${cur}`, { text: $("#script").value }, "PUT"); $("#saved").textContent = "· saved"; loadList(); }
     catch (e) { $("#saved").textContent = "· save failed"; $("#saved").title = e.message; }
   }, 700);
 };
