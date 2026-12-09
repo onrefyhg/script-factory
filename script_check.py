@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 WORDS_PER_SEC = 2.5
-RULES_VERSION = 6  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
+RULES_VERSION = 7  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
 MAX_SECONDS = 22  # hard maximum; aim for 10-18 s
 MIN_SCENES, MAX_SCENES = 4, 8
 HASHTAGS = "#roblox #robloxanimation"
@@ -283,7 +283,7 @@ def export(text):
 CHECKS = [
     # id, group, name, kind
     ("title", "Format & rules", "Title: “POV:”, one emoji + hashtags, ≤ 100 chars", "code"),
-    ("description", "Format & rules", "Description: no “POV:”, one emoji + hashtags", "code"),
+    ("description", "Format & rules", "Description: no “POV:”, ends with a question + one emoji + hashtags", "code"),
     ("length", "Format & rules", "Total length ≤ 22 s (aim 10-18 s)", "code"),
     ("contiguous", "Format & rules", "Scenes back to back (no gaps or overlaps)", "code"),
     ("scene_count", "Format & rules", "4 to 8 scenes", "code"),
@@ -458,6 +458,11 @@ def code_checks(text, ctx):
         t.append("a sus title quotes the sus line in quotes (e.g. POV: Mom says 'he has to go tonight')")
     r["title"] = _bad("; ".join(t)) if t else _ok()
     d = pick(("No Description", "Description"))
+    dd = field(text, "Description") or ""
+    body = re.sub(r"\s*#roblox #robloxanimation\s*$", "", dd).rstrip().rstrip("\ufe0f\u200d")
+    body = body[:-1].rstrip() if body and is_emoji(body[-1]) else body
+    if dd and not re.search(r"\?[!?]*$", body):
+        d.append("Description must end with a question viewers want to answer, before the emoji (e.g. “who took the 4th bite? 👀”)")
     r["description"] = _bad("; ".join(d)) if d else _ok()
     length = timed[-1]["end"] if timed else None
     if length is None:

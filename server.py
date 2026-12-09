@@ -72,10 +72,13 @@ WRITING_RULES = """WRITING RULES (they win over anything above that says otherwi
   In sus mode that one line is the re-sus ending.
 - TITLE: never gives away the mechanic or the reveal. A sus title quotes the sus line WITHOUT the answer, e.g.
   "POV: Mom says 'he has to go tonight' 👂", never "POV: Mom deflates the reindeer".
+- DESCRIPTION (comment bait): it ends with a question viewers WANT to answer in the comments, then one emoji and the hashtags,
+  e.g. "Description: Three suspects, one missing gingerbread man. Who took the 4th bite? 👀 #roblox #robloxanimation".
 - {catchphrase}"""
 
 EXTRAS_RULES = """AFTER the script, write one line with exactly ===EXTRAS=== and then ONE JSON object (no other text after it):
-{"hooks": [3 alternative openings, each different from your Scene 1: {"speaker": cast name, "line": "max 6 words", "shot": "camera + action of the first shot"}],
+{"pinned_comment": "a short comment the channel pins under the video to start replies (a question, a poll or a bold take; no spoilers of the reveal; max 15 words)",
+ "hooks": [3 alternative openings, each different from your Scene 1: {"speaker": cast name, "line": "max 6 words", "shot": "camera + action of the first shot"}],
  "titles": [3 title options in different styles (a question, a bold claim, a situation): {"style": "...", "title": "POV: ... <one emoji> #roblox #robloxanimation"}]}"""
 
 LOOP_RULE = """LOOP ENDING (whenever it fits): make the last shot cut seamlessly back into the first shot: end on the same framing,
