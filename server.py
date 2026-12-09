@@ -338,7 +338,7 @@ def visible_trend_names():
     return [x["name"] for x in visible_trends()]
 
 
-def make_ideas(extra, format_name="pov", like_id=None, surprise=False):
+def make_ideas(extra, format_name="pov", like_id=None, surprise=False, prewrite=3):
     for _ in range(120):  # if the trends are being refreshed, wait for them first
         if not any(j.get("key") == "trends" and j["state"] == "running" for j in JOBS.values()):
             break
@@ -389,10 +389,70 @@ def make_ideas(extra, format_name="pov", like_id=None, surprise=False):
         pin_ids = {i["id"] for i in pinned}
         rest = [i for i in old if not i.get("pinned") and i.get("batch") != batch]  # drops picks that were replaced later
         save_ideas(prune_ideas(pinned + [i for i in new if i["id"] not in pin_ids] + rest))  # max 10 per mode, pinned first
+    for it in sorted(new, key=lambda i: i.get("rank") or 99)[:prewrite]:  # scripts ready in advance for the best ideas
+        enqueue(it, "after brainstorm")
     return "ideas"
 
 
 ILOCK = threading.Lock()
+
+# ---------------------------------------------------------------- the writing queue (scripts ready in advance)
+PREWRITE = 3  # after a brainstorm, the top 3 ideas get a script in the background
+QUEUE = []    # [{qid, idea_id, title, mode, group, state: waiting|writing|done|failed, sid, message, seconds, attempts}]
+QLOCK = threading.Lock()
+QWAKE = threading.Event()
+
+
+def enqueue(it, group):
+    with QLOCK:
+        if any(q["idea_id"] == it["id"] and q["state"] in ("waiting", "writing", "done") for q in QUEUE):
+            return
+        QUEUE.append({"qid": uuid.uuid4().hex[:8], "idea_id": it["id"], "title": it["title"], "mode": idea_mode(it),
+                      "group": group, "state": "waiting", "sid": None, "message": "", "at": time.time()})
+    QWAKE.set()
+
+
+def set_idea(idea_id, **kw):
+    with ILOCK:
+        items = ideas()
+        for i in items:
+            if i["id"] == idea_id:
+                i.update(kw)
+        save_ideas(items)
+
+
+def queue_worker():
+    """One script at a time, through the full gate. A saved script marks its idea card "script ready"."""
+    while True:
+        with QLOCK:
+            q = next((x for x in QUEUE if x["state"] == "waiting"), None)
+            if q:
+                q["state"] = "writing"
+        if not q:
+            QWAKE.wait(30)
+            QWAKE.clear()
+            continue
+        try:
+            r = generate("", "", q["mode"], q["idea_id"], prewrite=True)
+            q.update(state="done" if r["saved"] else "failed", sid=r.get("sid"), message=r.get("message", ""),
+                     seconds=r.get("seconds"), attempts=r.get("attempts"))
+            if r["saved"]:
+                set_idea(q["idea_id"], script_ready=r["sid"])
+        except Exception as e:  # noqa: BLE001
+            q.update(state="failed", message=FAIL_WRITE)
+            gate_log(f"queue: {q['title']}: {str(e)[:200]}")
+
+
+def make_five(mode, n=5):
+    """'Make 5 scripts': brainstorm when there are not enough fresh ideas, then queue 5 (written one by one)."""
+    def fresh():
+        busy = {q["idea_id"] for q in QUEUE if q["state"] in ("waiting", "writing", "done")}
+        return [i for i in idea_list(ideas(), mode) if not i.get("script_ready") and i["id"] not in busy]
+    if len(fresh()) < n:
+        make_ideas("", mode, prewrite=0)
+    for it in sorted(fresh(), key=lambda i: (-i.get("created", 0), i.get("rank") or 99))[:n]:
+        enqueue(it, "make 5")
+    return {"queued": n}
 
 
 IDEA_DAYS = 7
@@ -1288,7 +1348,7 @@ def load_extras(sid):
     return ex
 
 
-def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
+def generate(idea, trend, format_name="pov", idea_id=None, loop=False, prewrite=False):
     it = find_idea(idea_id)
     ctx = check_ctx(None, it, loop, format_name if format_name in ("sus", "pov") else None)
     brief = idea_brief(it, ctx["mode"])
@@ -1338,7 +1398,8 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
     if not idea_id:
         meta[sid].pop("idea_id")
     META.write_text(json.dumps(meta, indent=1))
-    idea_used(idea_id)
+    if not prewrite:  # a script written in advance keeps its card ("script ready") until the user opens it
+        idea_used(idea_id)
     return {"saved": True, "sid": sid, "attempts": rec["attempt"], "seconds": rec["seconds"]}
 
 
@@ -1454,6 +1515,9 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, script_check.export((SCRIPTS / f"{m.group(1)}.md").read_text()))
             except ValueError as e:
                 return self.send(422, {"error": "The script can't be parsed cleanly", "problems": e.args[0]})
+        if p == "/api/queue":
+            with QLOCK:
+                return self.send(200, {"items": QUEUE[-20:], "busy": any(q["state"] in ("waiting", "writing") for q in QUEUE)})
         if p.startswith("/api/jobs/"):
             return self.send(200, JOBS.get(p.rsplit("/", 1)[1], {"state": "error", "error": "unknown job"}))
         sid = self.sid()
@@ -1490,6 +1554,14 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/ideas":
             return self.send(200, {"job": job(lambda: make_ideas(b.get("extra", ""), b.get("format", "pov"), b.get("like"),
                                                                  bool(b.get("surprise"))), "ideas")})
+        if p == "/api/make5":
+            mode = "sus" if b.get("format") == "sus" else "pov"
+            threading.Thread(target=lambda: _try(lambda: make_five(mode)), daemon=True).start()
+            return self.send(200, {"ok": True})
+        m = re.fullmatch(r"/api/ideas/([a-f0-9]+)/used", p)
+        if m:
+            idea_used(m.group(1))
+            return self.send(200, {"ok": True})
         if p == "/api/ideas/clear":
             with ILOCK:
                 items = ideas()
@@ -1626,6 +1698,7 @@ if __name__ == "__main__":
     SCRIPTS.mkdir(parents=True, exist_ok=True)
     if time.time() - read_json(TRENDS, {"updated": 0})["updated"] > TRENDS_MAX_AGE:
         job(refresh_trends, "trends")
+    threading.Thread(target=queue_worker, daemon=True).start()
     print(f"Noncha POV Script Factory on http://127.0.0.1:{PORT}")
     if "--no-browser" not in sys.argv:
         threading.Timer(0.6, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}")).start()
