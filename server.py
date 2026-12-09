@@ -96,6 +96,7 @@ LAYOUT = """Use EXACTLY this layout (same headings, same order):
 - Short Overview has a "Cast:" block: one indented line per character, "Name: one-line look · voice: voice description".
   Noncha is always in it. Every character who speaks must be in the Cast.
 - The overview line " Video length: <n> seconds" is the ACTUAL length: exactly the end time of the last scene.
+- Every scene has an " FOV: <number>" line right after its Camera line (Roblox Studio needs it), e.g. " FOV: 45".
 - Every scene has " Time: <start>-<end>s" right under the heading, then " Beat: <beat id>" when a STRUCTURE is given. Scenes are back to back from 0.0s with no gaps or overlaps.
 - Every dialogue line names the speaker: " Dialogue (Noncha): “...”" or " Dialogue (Dad): “...”". A silent scene: " Dialogue: (none)".
   If two characters talk in one scene, write two Dialogue lines.
@@ -169,6 +170,11 @@ JUDGE_QUESTIONS = {
                 'gone, disappearing, burying, getting rid of someone, hiding evidence. Mildly odd or just weird fails; say which line.',
     "hard_limits": '"hard_limits": nothing breaks these limits:  no blood or gore and no violence SHOWN on screen (it may only SOUND dark); nothing sexual, no innuendo; no suicide or self-harm references; no real weapons used on people; no harm to kids shown; nothing a kid could copy that is dangerous (no kids in car trunks, fridges, dryers or boxes, no fire, no roofs, no climbing out of windows); advertiser-friendly.'
                    ' Dark-sounding lines are fine; only what is SHOWN or what a kid could copy counts.',
+    "resus_visible": '"resus_visible": the re-sus payoff is VISIBLE on screen, not only spoken: the Character/Camera lines of the last '
+                     'scene show the thing that makes it sus again in concrete detail (e.g. a bigger gingerbread man that visibly looks like '
+                     'Noncha: white icing hair, sunglasses, blue sweater). A re-sus that is only a line of dialogue fails.',
+    "consistency": '"consistency": details in the reveal match the setup exactly: counts, names, objects, who was there (e.g. 4 bite '
+                   'marks with only 3 suspects fails). Say which detail does not match.',
     "hindsight": '"hindsight": every suspicious line is 100% innocent once you know the truth: rewatching, each line fits the innocent '
                  'version exactly (no line that only makes sense in the dark version).',
 }

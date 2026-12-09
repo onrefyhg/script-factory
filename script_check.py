@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 WORDS_PER_SEC = 2.5
-RULES_VERSION = 5  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
+RULES_VERSION = 6  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
 MAX_SECONDS = 22  # hard maximum; aim for 10-18 s
 MIN_SCENES, MAX_SCENES = 4, 8
 HASHTAGS = "#roblox #robloxanimation"
@@ -302,6 +302,8 @@ CHECKS = [
     ("not_copy", "Content", "Not a structural copy of the last 10 scripts", "code"),
     ("joke", "Content", "Joke check: clear punchline, a 12-year-old gets it", "model"),
     ("loop", "Content", "Loop ending (when the script declares one): last shot matches the first shot's framing", "code"),
+    ("fov", "Format & rules", "Every scene has an FOV line (Roblox Studio)", "code"),
+    ("consistency", "Story", "Reveal details match the setup (counts, names, objects)", "model"),
     ("lines_before", "Story", "At most 5 dialogue lines before the reveal/punchline", "code"),
     ("catchphrase", "Story", "Catchphrase max once, and not when one of the last 2 scripts had one", "code"),
     ("no_explain", "Story", "Nothing after the punchline explains it (max 1 short line)", "model"),
@@ -312,6 +314,7 @@ CHECKS = [
     ("hard_limits", "Sus mode", "Hard limits: no gore/violence shown, nothing sexual, no self-harm, nothing dangerous to copy", "code+model"),
     ("reaction", "Sus mode", "Reaction shot (Noncha freezes, close-up) within the first 3 s", "code"),
     ("resus", "Sus mode", "Re-sus ending in the last 1-2 s, darker than the hook", "code+model"),
+    ("resus_visible", "Sus mode", "Re-sus payoff is visible on screen, not only spoken", "model"),
     ("hindsight", "Sus mode", "Hindsight: every sus line is 100% innocent once you know the truth", "model"),
 ]
 CHECK_IDS = [c[0] for c in CHECKS]
@@ -583,6 +586,9 @@ def code_checks(text, ctx):
                 ([f"missing beats: {', '.join(absent)}"] if absent else []) + ([] if order_ok else ["beats are out of order"])
         r["beats"] = _bad(f"{fmt['name']}: " + "; ".join(probs)) if probs else _ok(fmt["name"] + ": " + " → ".join(want))
 
+    nofov = [str(s["n"]) for s in sc if not re.search(r"^\s*FOV:\s*\d", s["body"], re.M)]
+    r["fov"] = _bad(f"no FOV line in scene {', '.join(nofov)}") if nofov else _ok()
+    r["consistency"] = ("pending", "")
     # story rules (every mode)
     ri = reveal_index(sc)
     dl = dialogue_lines(text)
@@ -608,6 +614,7 @@ def code_checks(text, ctx):
     else:
         r["hook_sus"] = ("pending", "")
         r["sus_dark"] = ("pending", "")
+        r["resus_visible"] = ("pending", "")
         hits = sorted({m.group(0).lower() for m in DANGER.finditer(_story_text(text))})
         r["hard_limits"] = _bad("check this (hard limits): " + ", ".join(hits)) if hits else _ok()
         r["hindsight"] = ("pending", "")
@@ -663,7 +670,7 @@ def code_checks(text, ctx):
     return r
 
 
-SUS_ONLY = ("hook_sus", "sus_dark", "hard_limits", "reaction", "resus", "hindsight")
+SUS_ONLY = ("hook_sus", "sus_dark", "hard_limits", "reaction", "resus", "resus_visible", "hindsight")
 # things a kid could copy, or harm shown: checked in the story text of sus scripts (the model check covers the rest)
 DANGER = re.compile(r"\b(?:(?:in|into|inside)\s+(?:the\s+|a\s+)?(?:car\s+)?(?:trunk|fridge|freezer|dryer|washing machine|oven)|"
                     r"on\s+the\s+roof|lighter|matches|set\s+(?:it\s+)?on\s+fire|knife|knives|gun|stab\w*|suicid\w*|"
