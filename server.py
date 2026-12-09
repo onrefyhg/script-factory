@@ -78,8 +78,10 @@ EXTRAS_RULES = """AFTER the script, write one line with exactly ===EXTRAS=== and
 {"hooks": [3 alternative openings, each different from your Scene 1: {"speaker": cast name, "line": "max 6 words", "shot": "camera + action of the first shot"}],
  "titles": [3 title options in different styles (a question, a bold claim, a situation): {"style": "...", "title": "POV: ... <one emoji> #roblox #robloxanimation"}]}"""
 
-LOOP_RULE = """LOOP ENDING: the last shot must cut seamlessly back into the first shot: end on the same framing, position, lighting and sound
-that Scene 1 starts with, so the video loops without a visible cut. Describe that match in the last scene's Camera line."""
+LOOP_RULE = """LOOP ENDING (whenever it fits): make the last shot cut seamlessly back into the first shot: end on the same framing,
+position, lighting and sound that Scene 1 starts with, so the video loops without a visible cut (sus: after the re-sus line, cut back
+into the first shot's framing). Describe that match in the last scene's Camera line. Add one overview line right under
+" Video length:": " Loop: yes" when the video loops, or " Loop: no" when a loop doesn't fit."""
 
 SOUND_RULES = """SOUND: sound effects make these videos fun for kids. You may ONLY use these sound ids (id [tags] length):
 {library}
@@ -802,8 +804,7 @@ def repair_context(ctx):
         rows += ["", beat_outline(ctx["fmt"])]
     if ctx.get("idea"):
         rows += ["", idea_brief(ctx["idea"]).strip()]
-    if ctx.get("loop"):
-        rows += ["", LOOP_RULE]
+    rows += ["", LOOP_RULE]
     return "\n".join(rows)
 
 
@@ -1221,7 +1222,7 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
                                            idea=brief + (("Notes from the user:\n" if brief else "") + idea.strip() if idea.strip() else
                                                          ("" if brief else "(pick something funny around the trend)")),
                                            trend=f"Trend to use: {trend}\n" if trend else "",
-                                           loop=LOOP_RULE if loop else "", extras=EXTRAS_RULES))
+                                           loop=LOOP_RULE, extras=EXTRAS_RULES))
     t0 = time.time()
     for attempt in range(1, ATTEMPTS + 1):  # a fresh attempt (3 new versions) when the gate stays red
         won = {}
@@ -1253,7 +1254,7 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False):
         EXTRAS.mkdir(exist_ok=True)
         (EXTRAS / f"{sid}.json").write_text(json.dumps(extras, ensure_ascii=False, indent=1))
     meta = read_json(META, {})
-    meta[sid] = {"idea_id": idea_id, "loop": bool(loop), "mode": ctx["mode"], "premise": rec.get("info", {}).get("premise", ""),
+    meta[sid] = {"idea_id": idea_id, "loop": bool(re.search(r"^\s*Loop:\s*yes\b", text, re.M | re.I)), "mode": ctx["mode"], "premise": rec.get("info", {}).get("premise", ""),
                  "payoff": rec.get("info", {}).get("payoff", "")}
     if not idea_id:
         meta[sid].pop("idea_id")

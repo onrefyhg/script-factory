@@ -163,7 +163,7 @@
     <p class="label"><span>Your idea</span></p>
     <div class="trends" id="formats" style="margin-bottom:10px"><button class="trend" data-f="sus">Sus reveal</button><button class="trend" data-f="pov">Normal POV</button></div>
     <textarea id="idea" rows="5" aria-label="Your idea" title="Cmd/Ctrl+Enter writes the script" placeholder="- POV: the doctor says it's serious&#10;- Noncha thinks it's the end&#10;- it's about something dumb"></textarea>
-    <div><button class="main" id="go">Write script</button><label class="chk" title="The last shot cuts seamlessly back into the first shot"><input type="checkbox" id="loop"> loop ending</label><span class="status" id="status"></span></div>
+    <div><button class="main" id="go">Write script</button><span class="status" id="status"></span></div>
     <div class="progress" id="progress" role="status" aria-live="polite" style="display:none"></div>
 
     <section id="out">
@@ -502,7 +502,7 @@ async function run(url, body, label) {
 $("#go").onclick = () => {
   if (!$("#idea").value.trim() && !trend) return ($("#status").textContent = "Write an idea or pick a trend.");
   if (ideaId && !$("#idea").value.includes(ideaTitle)) ideaId = null;  // the user replaced the idea with their own
-  run("/api/generate", { idea: $("#idea").value, trend, format, idea_id: ideaId, loop: $("#loop").checked }, "Writing");
+  run("/api/generate", { idea: $("#idea").value, trend, format, idea_id: ideaId }, "Writing");
 };
 $("#idea").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#go").click(); } });
 $("#change").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#redo").click(); } });

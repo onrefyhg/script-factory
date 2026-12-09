@@ -301,7 +301,7 @@ CHECKS = [
     ("beats", "Content", "Structure follows the format's beat outline", "code"),
     ("not_copy", "Content", "Not a structural copy of the last 10 scripts", "code"),
     ("joke", "Content", "Joke check: clear punchline, a 12-year-old gets it", "model"),
-    ("loop", "Content", "Loop ending: last shot matches the first shot's framing", "code"),
+    ("loop", "Content", "Loop ending (when the script declares one): last shot matches the first shot's framing", "code"),
     ("lines_before", "Story", "At most 5 dialogue lines before the reveal/punchline", "code"),
     ("catchphrase", "Story", "Catchphrase max once, and not when one of the last 2 scripts had one", "code"),
     ("no_explain", "Story", "Nothing after the punchline explains it (max 1 short line)", "model"),
@@ -642,8 +642,9 @@ def code_checks(text, ctx):
     else:
         r["not_copy"] = _ok(f"compared with {len(ctx.get('others', []))} scripts" + (f", closest {worst[0]} matching scenes ({worst[1]})" if worst else ""))
 
-    if not ctx.get("loop"):
-        r["loop"] = _na("loop ending not requested")
+    declared = re.search(r"^\s*Loop:\s*yes\b", text, re.M | re.I)
+    if not (ctx.get("loop") or declared):
+        r["loop"] = _na("the script doesn't declare a loop")
     elif len(sc) < 2:
         r["loop"] = _bad("not enough scenes")
     else:
