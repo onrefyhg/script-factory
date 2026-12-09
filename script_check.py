@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 WORDS_PER_SEC = 2.5
-RULES_VERSION = 4  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
+RULES_VERSION = 5  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
 MAX_SECONDS = 22  # hard maximum; aim for 10-18 s
 MIN_SCENES, MAX_SCENES = 4, 8
 HASHTAGS = "#roblox #robloxanimation"
@@ -308,8 +308,10 @@ CHECKS = [
     ("title_spoil", "Story", "Title doesn't give away the mechanic or the reveal", "model"),
     ("early_guess", "Story", "Not guessable early: a critic who sees only the first half can't name the reveal", "model"),
     ("hook_sus", "Sus mode", "Hook: the first line is suspicious out of context", "model"),
+    ("sus_dark", "Sus mode", "Sus lines are DARK out of context (not just odd)", "model"),
+    ("hard_limits", "Sus mode", "Hard limits: no gore/violence shown, nothing sexual, no self-harm, nothing dangerous to copy", "code+model"),
     ("reaction", "Sus mode", "Reaction shot (Noncha freezes, close-up) within the first 3 s", "code"),
-    ("resus", "Sus mode", "Re-sus ending in the last 1-2 s that makes it suspicious again", "code+model"),
+    ("resus", "Sus mode", "Re-sus ending in the last 1-2 s, darker than the hook", "code+model"),
     ("hindsight", "Sus mode", "Hindsight: every sus line is 100% innocent once you know the truth", "model"),
 ]
 CHECK_IDS = [c[0] for c in CHECKS]
@@ -605,6 +607,9 @@ def code_checks(text, ctx):
             r[k] = _na("sus mode only")
     else:
         r["hook_sus"] = ("pending", "")
+        r["sus_dark"] = ("pending", "")
+        hits = sorted({m.group(0).lower() for m in DANGER.finditer(_story_text(text))})
+        r["hard_limits"] = _bad("check this (hard limits): " + ", ".join(hits)) if hits else _ok()
         r["hindsight"] = ("pending", "")
         beats_l = [(s, (BEAT.search(s["body"]) or [None, ""])[1].lower()) for s in timed]
         rx = [s for s, b in beats_l if "reaction" in b]
@@ -657,7 +662,11 @@ def code_checks(text, ctx):
     return r
 
 
-SUS_ONLY = ("hook_sus", "reaction", "resus", "hindsight")
+SUS_ONLY = ("hook_sus", "sus_dark", "hard_limits", "reaction", "resus", "hindsight")
+# things a kid could copy, or harm shown: checked in the story text of sus scripts (the model check covers the rest)
+DANGER = re.compile(r"\b(?:(?:in|into|inside)\s+(?:the\s+|a\s+)?(?:car\s+)?(?:trunk|fridge|freezer|dryer|washing machine|oven)|"
+                    r"on\s+the\s+roof|lighter|matches|set\s+(?:it\s+)?on\s+fire|knife|knives|gun|stab\w*|suicid\w*|"
+                    r"hang(?:s|ed|ing)?\s+(?:him|her|them)self)\b", re.I)
 
 
 def reveal_index(sc):

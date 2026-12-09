@@ -298,7 +298,12 @@ SUS_MODE = """MODE: SUS: a dark misunderstanding, an innocent reveal, then it tu
 seen line ("sus_beat") that sounds terrible out of context (max 8 words: someone says it, a note, a message, a sign). Noncha hears or
 sees it, it escalates, he acts, the reveal ("punchline") shows the innocent truth in one shot, and a last line makes it sus again.
 Each format above says how it plays sus ("Sus:"). Use a different format AND a different kind of reveal for every idea.
-Dark but safe: pets, objects, food, holidays (December!), family. Never sexual, no gore, nobody really gets hurt. The sus line must be
+ALWAYS DARK / EXTREME: the sus line must sound like the darkest possible thing out of context (murder, someone "gone",
+disappearing, "getting rid of him", burying, "he won't wake up", "nobody can know", hiding evidence), said calmly by an adult.
+Each escalation line is darker, and the re-sus ending is darker than the sus line. Mildly odd ("nobody can know I still do this")
+is wrong. The truth is innocent: pets, objects, food, holidays (December!), family. HARD LIMITS: no blood, gore or violence shown,
+nothing sexual, no self-harm, no real weapons on people, no harm to kids shown, nothing dangerous a kid could copy (kids in car
+trunks, fridges, dryers, fire, roofs). The sus line must be
 100% innocent once you know the truth, and the truth must NOT be guessable from the sus line. An idea without a sus line is wrong here.
 TITLE in sus mode: quote the sus line (or its scariest part) in single quotes, without the answer, and still use the title shapes above,
 e.g. "POV: you hear Mom whisper 'he has to go tonight' 👂", "POV: your sister's search bar: 'how to make Noncha disappear' 💻"."""
@@ -332,8 +337,11 @@ Return ONLY a JSON array with every id exactly once, best first:
 [{{"id": ..., "rank": 1, "verdict": "keep", "sense": n, "safe": n, "curiosity": n, "title_spoils": false, "title_clear": n{sus_field},
   "same_as": "", "critique": "..."}}]"""
 
-RANK_SUS = """- "sus": 1-5, this is SUS mode: how suspicious the "sus_line" sounds ON ITS OWN, out of context. 5 = a kid hears it and goes
-  "WAIT WHAT"; 3 = a bit odd; 1 = a normal sentence. Also judge the re-sus ending: weak re-sus = lower score.
+RANK_SUS = """- "sus": 1-5, this is SUS mode (always DARK): how DARK the "sus_line" sounds ON ITS OWN, out of context. 5 = sounds like
+  murder, someone gone for good, burying, hiding evidence, said calmly; 3 = a bit odd or creepy; 1 = a normal sentence. Mildly odd
+  ("nobody can know I still do this") is a 2. A re-sus ending that is not darker than the sus line = lower score.
+- "limits": true when the idea breaks a hard limit (gore or violence SHOWN, anything sexual, self-harm, real weapons on people, harm to
+  kids shown, something dangerous a kid could copy like a kid in a car trunk, fridge or dryer, fire, roofs). Dark WORDS are fine.
 - "guessable": true when you can guess the innocent truth (the punchline) from the sus line alone (e.g. "we need to stuff him" at
   Thanksgiving = obviously the turkey). The reveal must surprise."""
 
@@ -716,7 +724,7 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
                             [f"- {h.get('title')}" for h in recent_batches[-30:]]) or "(none)"
         got = {s.get("id"): s for s in json_array(model(RANK.format(
             n=len(ok), items=items, earlier=earlier, sus_rule=RANK_SUS if mode == "sus" else "",
-            sus_field=', "sus": n, "guessable": false' if mode == "sus" else ""))) if isinstance(s, dict)}
+            sus_field=', "sus": n, "guessable": false, "limits": false' if mode == "sus" else ""))) if isinstance(s, dict)}
         kept = []
         for c in ok:
             s = got.get(c["cid"])
@@ -739,6 +747,7 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
                    f"sense {c['sense']}" if c["sense"] < MIN_SENSE else
                    f"safe {c['safe']}" if c["safe"] < 4 else
                    f"sus {c['sus']} (the sus line isn't suspicious enough)" if mode == "sus" and c["sus"] < 4 else
+                   "breaks a hard limit" if mode == "sus" and str(s.get("limits")).lower() == "true" else
                    "the reveal is guessable from the sus line" if mode == "sus" and (s.get("guessable") is True or
                                                                                     str(s.get("guessable")).lower() == "true") else
                    "the title spoils the punchline" if spoils else
