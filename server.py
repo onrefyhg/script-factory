@@ -1555,8 +1555,9 @@ class H(BaseHTTPRequestHandler):
             HIDDEN_TRENDS.write_text(json.dumps(sorted(h), ensure_ascii=False, indent=1))
             return self.send(200, trends_state())
         if p == "/api/ideas":
+            pre = int(b["prewrite"]) if str(b.get("prewrite", "")).isdigit() else 3
             return self.send(200, {"job": job(lambda: make_ideas(b.get("extra", ""), b.get("format", "pov"), b.get("like"),
-                                                                 bool(b.get("surprise"))), "ideas")})
+                                                                 bool(b.get("surprise")), prewrite=pre), "ideas")})
         if p == "/api/make5":
             mode = "sus" if b.get("format") == "sus" else "pov"
             threading.Thread(target=lambda: _try(lambda: make_five(mode)), daemon=True).start()
