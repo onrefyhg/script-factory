@@ -50,7 +50,13 @@
   .idea-main { display:block; width:100%; text-align:left; background:none; border:0; color:var(--text); font:inherit; padding:12px 56px 12px 12px; cursor:pointer; border-radius:10px }
   .idea-main b { display:block; font-size:14px; font-weight:600 }
   .idea-main span { color:var(--muted); font-size:13px }
-  .idea-tools { position:absolute; top:8px; right:6px; display:flex }
+  .idea-tools { position:absolute; top:8px; right:6px; display:flex; opacity:0; transition:opacity .15s }
+  .idea:hover .idea-tools, .idea:focus-within .idea-tools, .idea.pinned .idea-tools .pin { opacity:1 }
+  .idea.pinned .idea-tools { opacity:1 } .idea.pinned:not(:hover) .idea-tools [data-dismiss] { visibility:hidden }
+  .idea-tools button { font-size:12px }
+  .idea-main .sit { display:block; color:var(--text); opacity:.85; margin-top:4px }
+  .idea-main .line { display:block; color:var(--text); margin-top:6px; font-weight:500 }
+  .idea-main .ready { display:inline-block; margin-left:6px; font-size:11px; color:#9fd3a7; border:1px solid #2f5a38; border-radius:6px; padding:0 6px; font-weight:500 }
   .idea-tools button { background:none; border:0; color:var(--muted); cursor:pointer; font-size:14px; padding:2px 5px }
   .idea-tools button:hover { color:var(--text) }
   .idea-tools .pin.on { color:#e9c48b }
@@ -239,7 +245,7 @@ function stars(x) {
   return ` <span title="${["", "lower", "middle", "top"][n]} third of its batch" aria-label="${n} of 3 stars" style="color:#e9c48b;letter-spacing:1px">${"★".repeat(n)}<span style="opacity:.25">${"★".repeat(3 - n)}</span></span>`;
 }
 function renderFormat() { document.querySelectorAll("#formats .trend").forEach((b) => b.classList.toggle("on", b.dataset.f === format)); $("#brainstorm").textContent = format === "sus" ? "Brainstorm sus ideas" : "Brainstorm ideas"; }
-document.querySelector("#formats").onclick = (e) => { const b = e.target.closest(".trend"); if (!b) return; format = b.dataset.f; localStorage.setItem("sf-format", format); renderFormat(); };
+document.querySelector("#formats").onclick = (e) => { const b = e.target.closest(".trend"); if (!b) return; format = b.dataset.f; localStorage.setItem("sf-format", format); renderFormat(); loadIdeas(); };
 
 const MAX_WAIT = 3 * 60 * 1000;
 async function wait(job, ctl = {}, maxWait = MAX_WAIT, onPoll = null) {
@@ -301,32 +307,34 @@ $("#trends").onclick = async (e) => {
 
 // ideas
 async function loadIdeas() {
-  let l; try { l = await getJSON("/api/ideas"); } catch (e) { $("#ideaStatus").textContent = "Couldn't load ideas: " + e.message; return; }
+  let l; try { l = await getJSON(`/api/ideas?mode=${format}`); } catch (e) { $("#ideaStatus").textContent = "Couldn't load ideas: " + e.message; return; }
+  const who = (x) => (x.sus_who || "").replace(/[,(].*$/, "").trim() || "Someone";
   $("#ideas").innerHTML = l.map((x, i) => `<div class="idea ${x.pinned ? "pinned" : ""}" data-i="${i}">
-      ${x.sus_line ? `<div class="susline">“${esc(x.sus_line)}”<small>${esc([x.sus_who, x.sus_where].filter(Boolean).join(" · "))}</small></div>` : ""}
-      ${x.premise ? `<button class="idea-main" title="Use this idea"><b>${esc(x.title)}</b><span class="prem">${esc(x.premise)}</span></button>
-      ${x.punchline ? `<details class="idea-extra"><summary>${x.sus_line ? "escalation, reveal, re-sus" : "punchline"} <span class="arr">▸</span></summary>${x.sus_line ? `<p>${(x.escalation || []).map((e) => "↗ " + esc(e)).join("<br>")}</p><p>Reveal: ${esc(x.punchline)}</p>${x.resus ? `<p>Re-sus: ${esc(x.resus)}</p>` : ""}` : `<p>${esc(x.punchline)}</p>`}</details>` : ""}
-      ${x.noncha ? `<div class="idea-role">Noncha: ${esc(x.noncha)}</div>` : ""}`
-      : `<button class="idea-main" title="Use this idea"><b>${esc(x.title)}</b><span>${esc(x.noncha || "")}</span></button>`}
-      ${x.fmt_name || x.trend ? `<div class="idea-tags"><span>${esc([x.fmt_name, x.trend].filter(Boolean).join(" · "))}${stars(x)}</span>${x.fmt ? `<button class="link" data-more title="Same format, everything else different">more like this</button>` : ""}</div>` : ""}
+      <button class="idea-main" title="Use this idea"><b>${esc(x.title)}</b>${x.script_ready ? `<span class="ready">script ready</span>` : ""}
+        <span class="sit">${esc(x.situation || x.premise || x.noncha || "")}</span>
+        ${x.sus_line ? `<span class="line">🤫 ${esc(who(x))}: “${esc(x.sus_line)}”</span>` : x.hint ? `<span class="line">${esc(x.hint)}</span>` : ""}</button>
       <span class="idea-tools"><button class="pin ${x.pinned ? "on" : ""}" data-pin aria-label="${x.pinned ? "Unpin" : "Pin"} idea" title="${x.pinned ? "Unpin" : "Pin"}">${x.pinned ? "★" : "☆"}</button><button data-dismiss aria-label="Dismiss idea" title="Dismiss">✕</button></span>
     </div>`).join("")
-    || `<p class="hint">Click Brainstorm to get ideas that mix this week's trends with POV situations.</p>`;
+    || `<p class="hint">Click Brainstorm to get ideas.</p>`;
   $("#ideas").onclick = async (e) => {
     const c = e.target.closest(".idea"); if (!c) return;
     const x = l[+c.dataset.i];
     try {
       if (e.target.closest("[data-pin]")) { await post(`/api/ideas/${x.id}`, { pinned: !x.pinned }, "PUT"); return loadIdeas(); }
-      if (e.target.closest("[data-dismiss]")) { await req(`/api/ideas/${x.id}`, { method: "DELETE" }); return loadIdeas(); }
-      if (e.target.closest("[data-more]")) return brainstorm({ like: x.id, format: x.format || format });
+      if (e.target.closest("[data-dismiss]")) return dismissIdea(x, c);
       if (!e.target.closest(".idea-main")) return;
     } catch (err) { $("#ideaStatus").textContent = err.message; return; }
-    $("#idea").value = [x.title, x.premise && "Premise: " + x.premise, x.punchline && "Punchline: " + x.punchline, x.noncha && "Noncha: " + x.noncha]
+    $("#idea").value = [x.title, x.premise && "Premise: " + x.premise,
+      x.sus_line && `Sus line (${who(x)}${x.sus_where ? ", " + x.sus_where : ""}): “${x.sus_line}”`,
+      (x.escalation || []).length && "Escalation: " + x.escalation.join(" → "),
+      x.punchline && (x.sus_line ? "Reveal: " : "Punchline: ") + x.punchline, x.resus && "Re-sus: " + x.resus, x.noncha && "Noncha: " + x.noncha]
       .filter(Boolean).map((l) => "- " + l).join("\n");
     ideaId = x.id; ideaTitle = x.title;
-    if (x.format && x.format !== format) { format = x.format; localStorage.setItem("sf-format", format); renderFormat(); }
     $("#idea").focus(); $("#idea").scrollIntoView({ behavior: "smooth", block: "center" });
   };
+}
+async function dismissIdea(x) {
+  await req(`/api/ideas/${x.id}`, { method: "DELETE" }); loadIdeas();
 }
 const ideaBtns = () => ["#brainstorm", "#surprise", "#clearIdeas"].map((q) => $(q));
 async function brainstorm(extraBody = {}) {

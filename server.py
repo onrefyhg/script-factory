@@ -349,7 +349,7 @@ def make_ideas(extra, format_name="pov", like_id=None, surprise=False):
     def as_idea(c):
         return {"id": c.setdefault("idea_id", uuid.uuid4().hex[:8]), "title": c["title"], "noncha": c["noncha"],
                 "premise": c["premise"], "punchline": c["punchline"], "payoff": c.get("payoff", ""), "sus_beat": c.get("sus_beat", ""),
-                **({k: c[k] for k in ("sus_line", "sus_who", "sus_where", "escalation", "resus") if c.get(k)}),
+                **({k: c[k] for k in ("sus_line", "sus_who", "sus_where", "escalation", "resus", "situation", "hint") if c.get(k)}),
                 "fmt": c["format"],
                 "fmt_name": c.get("fmt_name") or names.get(c["format"], c["format"]), "family": c["family"],
                 "pattern": c["pattern"], "mechanic": c["mechanic"], "props": c["props"], "trend": c["trend"],
@@ -379,7 +379,7 @@ def make_ideas(extra, format_name="pov", like_id=None, surprise=False):
         pinned = [i for i in old if i.get("pinned")]
         pin_ids = {i["id"] for i in pinned}
         rest = [i for i in old if not i.get("pinned") and i.get("batch") != batch]  # drops picks that were replaced later
-        save_ideas(pinned + [i for i in new if i["id"] not in pin_ids] + rest[:40])  # pinned, new batch, older (capped)
+        save_ideas(prune_ideas(pinned + [i for i in new if i["id"] not in pin_ids] + rest))  # max 10 per mode, pinned first
     return "ideas"
 
 
@@ -968,6 +968,28 @@ def cast_for_script():
             + "\n".join(rows))
 
 
+IDEA_MAX = 10  # per mode, pinned ones included
+
+
+def idea_mode(i):
+    return i.get("format") if i.get("format") in ("sus", "pov") else "pov"
+
+
+def idea_list(items, mode):
+    """The list the page shows: this mode only, pinned on top, then newest first, max IDEA_MAX."""
+    mine = [i for i in items if idea_mode(i) == mode]
+    return sorted(mine, key=lambda i: (not i.get("pinned"), -i.get("created", 0)))[:max(IDEA_MAX, sum(1 for i in mine if i.get("pinned")))]
+
+
+def prune_ideas(items):
+    """Unpinned ideas beyond the newest IDEA_MAX of their mode leave the list (they stay in the history for the no-repeat check)."""
+    keep = {i["id"] for m in ("sus", "pov") for i in idea_list(items, m)}
+    gone = [i for i in items if i["id"] not in keep]
+    if gone:
+        brainstorm.remember(gone)
+    return [i for i in items if i["id"] in keep]
+
+
 def idea_used(idea_id):
     """An idea that became a script leaves the idea list (it stays in the history for the no-repeat check)."""
     if not idea_id:
@@ -1296,11 +1318,12 @@ class H(BaseHTTPRequestHandler):
             return self.send(204, b"")
         if p == "/api/trends":
             return self.send(200, trends_state())
-        if p == "/api/ideas":
+        if p.split("?")[0] == "/api/ideas":
+            mode = "sus" if "mode=sus" in p else "pov" if "mode=pov" in p else None
             with ILOCK:
-                items = ideas()
+                items = prune_ideas(ideas())
                 save_ideas(items)  # persist ids for old files
-            return self.send(200, items)
+            return self.send(200, idea_list(items, mode) if mode else items)
         if p == "/api/rules":
             return self.send(200, rules(), "text/plain")
         if p == "/api/cast":

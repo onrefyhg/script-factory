@@ -289,7 +289,8 @@ NEVER repeat or closely rephrase any of these earlier ideas (✗ = the user reje
 
 Give {n} candidates. Return ONLY a JSON array of objects:
 {{"format": format id, "trend": exact trend name or "", "trend_role": "setting|line|timing|", "setting": ...,
- "other": main other character, "title": ..., "premise": one sentence situation,{sus_field}
+ "other": main other character, "title": ..., "premise": one sentence situation,
+ "situation": the situation in ONE short sentence, max 15 words (shown on the idea card),{sus_field}
  "punchline": the visual punchline in one sentence, "payoff": "3-6 words", "mechanic": payoff label of the chosen format,
  "props": ["..."], "noncha": one short sentence on Noncha's role}}
 No other text."""
@@ -305,8 +306,9 @@ is wrong. The truth is innocent: pets, objects, food, holidays (December!), fami
 nothing sexual, no self-harm, no real weapons on people, no harm to kids shown, nothing dangerous a kid could copy (kids in car
 trunks, fridges, dryers, fire, roofs). The sus line must be
 100% innocent once you know the truth, and the truth must NOT be guessable from the sus line. An idea without a sus line is wrong here.
-TITLE in sus mode: quote the sus line (or its scariest part) in single quotes, without the answer, and still use the title shapes above,
-e.g. "POV: you hear Mom whisper 'he has to go tonight' 👂", "POV: your sister's search bar: 'how to make Noncha disappear' 💻"."""
+TITLE in sus mode (this replaces TITLE SHAPES above): the natural form "POV: [who] says/whispers '[sus line]'" or
+"POV: you hear '[sus line]'", quoting the sus line (or its darkest part) without the answer. E.g. "POV: Mom whispers 'he has to go
+tonight' 👂", "POV: you hear 'dig deeper, he can't be found' 💬". Never "Dad tries to explain '…'" or "you finally hear '…'"."""
 
 RANK = """You are a strict comedy editor for a kids' YouTube Shorts channel (Roblox POV comedy, max 30 s, US kids and teens 8-15).
 Below are {n} candidate ideas. RANK them all against each other, from best (1) to worst ({n}). Judge: does it make sense on first read,
@@ -419,6 +421,10 @@ def props_overlap(a, b):
 
 
 # ------------------------------------------------------------------ checks
+SUS_TITLE = re.compile(r"^POV:\s+(?:you\s+(?:hear|overhear)|[^'‘“\"]{1,40}?\b(?:says|said|whispers|whispered|texts|writes|wrote|asks|"
+                       r"yells|screams|mutters|tells you|reads|on the phone:?|chat bubble says|note says))\b[^'‘“\"]{0,20}['‘“\"]", re.I)
+
+
 def quotes_sus_line(title, sus_line=None):
     """The title has a quote ('…' or “…”) of 2+ words; with a sus line: sharing at least 2 words with it."""
     q = script_check.quoted(title)
@@ -435,7 +441,7 @@ def check_candidate(raw, ctx):
         return None, "no title"
     c = {k: script_check.strip_map(str(raw.get(k) or "")).strip() for k in ("format", "trend", "trend_role", "setting", "other", "title", "premise",
                                                    "punchline", "noncha", "mechanic", "payoff", "sus_beat", "sus_line", "sus_who",
-                                                   "sus_where", "resus")}
+                                                   "sus_where", "resus", "situation", "hint")}
     c["escalation"] = [script_check.strip_map(str(x)).strip() for x in (raw.get("escalation") or []) if str(x).strip()][:2] \
         if isinstance(raw.get("escalation"), list) else ([str(raw["escalation"]).strip()] if raw.get("escalation") else [])
     if ctx.get("mode") == "sus" and c["sus_line"]:
@@ -466,8 +472,14 @@ def check_candidate(raw, ctx):
             return None, "sus mode: no escalation lines or no re-sus ending"
         if not quotes_sus_line(c["title"], c["sus_line"]):
             return None, "sus mode: the title does not quote the sus line"
+        if not SUS_TITLE.match(c["title"]):
+            return None, "sus mode: the title is not “POV: [who] says/whispers '…'” or “POV: you hear '…'”"
     if not c["props"]:
         return None, "no props listed"
+    if not c["situation"]:
+        c["situation"] = c["premise"]
+    if len(c["situation"].split()) > 18:
+        return None, "situation longer than 15 words"
     names = {t["name"].lower(): t for t in trends}
     if c["trend"] and c["trend"].lower() not in names:
         c["trend"] = ""
@@ -494,7 +506,7 @@ def check_candidate(raw, ctx):
             c["trend_role"] = "setting"
     c["other"] = norm_character(c["other"], cat)
     p = pattern_of(c["title"], cat)
-    c["pattern"] = p["id"]
+    c["pattern"] = p["id"] if ctx.get("mode") != "sus" else "sus:" + c["title"]  # sus titles share one natural form, no rotation
     c["denial"] = is_denial(c["title"])
     for h in ctx["history"]:
         r = too_similar(c, h, cat, dismissed=bool(h.get("dismissed")))
@@ -680,7 +692,8 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
             sus_field=('\n "sus_line": the hook quote, max 8 words, the most suspicious line out of context (said, written or shown),'
                        '\n "sus_who": who says or writes it, "sus_where": where Noncha hears or sees it (through the door, a note on the fridge…),'
                        '\n "escalation": [1-2 lines or sounds that make it worse, each worse than the last],'
-                       '\n "resus": the last 1-2 s: one line or image that makes it suspicious again after the reveal,') if mode == "sus" else "",
+                       '\n "resus": the last 1-2 s: one line or image that makes it suspicious again after the reveal,') if mode == "sus" else
+                      '\n "hint": a one-line twist hint for the idea card that makes people curious WITHOUT spoiling the punchline,',
             recent_props=", ".join(used_props) or "(none)",
             title_max=TITLE_MAX, per_pattern=1 if n <= 10 else 2,
             patterns="\n".join(f"- {p['name']}" for p in cat["title_patterns"] if p["id"] != "other"),

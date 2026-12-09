@@ -60,7 +60,7 @@ for bi, (bid, items) in enumerate(batches, 1):
     pt = [i["_pat"] for i in items]
     if len(set(fm)) != len(fm):
         fails.append(f"batch {bi}: a format is repeated")
-    if len(set(pt)) != len(pt):
+    if len(set(pt)) != len(pt) and items[0].get("format") != "sus":  # sus titles share one natural form
         fails.append(f"batch {bi}: a title pattern is repeated: {sorted(p for p in pt if pt.count(p) > 1)}")
     if sum(i["_den"] for i in items) > 1:
         fails.append(f"batch {bi}: more than one quoted-denial title")
