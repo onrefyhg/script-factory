@@ -759,3 +759,53 @@ def summary(rows):
     applicable = [r for r in rows if r["status"] != "n/a"]
     return {"passed": sum(r["status"] == "pass" for r in applicable), "total": len(applicable),
             "failed": sum(r["status"] == "fail" for r in applicable), "pending": sum(r["status"] == "pending" for r in applicable)}
+
+
+TIME_LINE = re.compile(r"^(\s*Time:\s*)([\d.]+)\s*[-–]\s*([\d.]+)\s*s", re.I)
+SCENE_HEAD = re.compile(r"^\s*Scene\s+(\d+)\b", re.I)
+
+
+def fit_timing(text, speech, max_len=22.0):
+    """In code, no model: every scene whose spoken lines (measured, {scene n: s}) don't fit gets longer, and the later scenes and
+    audio cues shift. Returns the new text, or None when nothing needs to change or the video would get longer than max_len."""
+    if not speech:
+        return None
+    sc = [s for s in scenes(text) if s.get("end") is not None]
+    grow, shift_at = {}, []
+    shift = 0.0
+    for s in sc:
+        need = speech.get(s["n"], 0) + pause_seconds(s["body"])
+        have = s["end"] - s["start"]
+        d = round(need - have + 0.15, 1) if need > have + 0.2 else 0.0
+        shift_at.append((s["start"], s["end"], shift, d))
+        grow[s["n"]] = (round(s["start"] + shift, 1), round(s["end"] + shift + d, 1))
+        shift += d
+    if shift == 0 or sc[-1]["end"] + shift > max_len:
+        return None
+
+    def moved(t):
+        for a, b, sh, d in shift_at:
+            if a - 1e-6 <= t < b - 1e-6:
+                return round(t + sh, 1)
+        return round(t + shift, 1)
+    out, cur = [], None
+    for line in text.split("\n"):
+        m = SCENE_HEAD.match(line)
+        if m:
+            cur = int(m.group(1))
+        m = TIME_LINE.match(line)
+        if m and cur in grow:
+            a, b = grow[cur]
+            line = f"{m.group(1)}{a:.1f}-{b:.1f}s" + line[m.end():]
+            cur = None  # only the first Time line of a scene
+        elif CUE.match(line):
+            try:
+                cue = json.loads(line)
+                cue["t"] = moved(float(cue.get("t", 0)))
+                line = json.dumps(cue, ensure_ascii=False)
+            except (ValueError, TypeError):
+                pass
+        elif re.match(r"^\s*Video length:\s*[\d.]+", line):
+            line = re.sub(r"[\d.]+", f"{round(sc[-1]['end'] + shift, 1):g}", line, count=1)
+        out.append(line)
+    return "\n".join(out)

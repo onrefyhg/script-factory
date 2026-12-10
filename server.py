@@ -66,6 +66,8 @@ The layout (everything in <> is a placeholder: fill in your own story, scene nam
 
 WRITING_RULES = """WRITING RULES (they win over anything above that says otherwise, e.g. a longer maximum length):
 - LENGTH: aim for 10-18 seconds. Hard maximum: 22 seconds. Cut setup, never the payoff.
+- TIMING: the voices speak about 2 words per second (a 6-word line takes ~3 s, an 8-word line ~4 s). Make every scene with
+  dialogue at least that long, plus any pause you write.
 - The joke must NOT be guessable before the last 30% of the video: the first half only builds the wrong picture.
 - At most 5 dialogue lines before the reveal/punchline. Every line pushes the misunderstanding or the reveal: no random lines,
   no side jokes, no small talk ("I'm just here for the ham" is a random line).
@@ -252,6 +254,7 @@ def rules():
 
 
 FAST_MODEL = "haiku"    # simple yes/no checks
+FAST_CHECKS = ("title_spoil", "no_explain")  # title, explain-after-punchline (hook length + catchphrase are code checks)
 BRAINSTORM_MODEL = "sonnet"  # ideas are cheap: one fast call
 STRONG_MODEL = ""       # writing, tournament, joke and not-guessable checks: the CLI's default model
 CLI_FLAGS = ["--strict-mcp-config", "--disable-slash-commands"]  # no MCP servers or skills: faster start
@@ -902,6 +905,7 @@ def sfx_delete(sid):
 
 
 REPAIR_ROUNDS = 3
+FATAL = ("length", "safe", "hard_limits", "scene_count", "no_map")  # broken by the tournament winner: skip repairs, fresh attempt
 ATTEMPTS = 3  # 1 + 2 fresh attempts when the gate stays red
 FAIL_WRITE = "Couldn't make a good script from this idea — try another one."
 FAIL_CHANGE = "Couldn't apply that change cleanly."
@@ -953,7 +957,8 @@ def check_ctx(sid=None, idea=None, loop=False, mode=None):
 
 
 def judge(text, ctx):
-    """The model checks: a first-half guess call, then one judge call. {check id: (status, detail)} plus premise/payoff/guess."""
+    """The model checks, at the same time: simple ones on the fast model, the rest on the strong model, and the first-half guess
+    followed by the not-guessable check. {check id: (status, detail)} plus premise/payoff/guess."""
     idea = ctx.get("idea")
     if idea:
         block = ("\nTHE IDEA this script was written from:\n" + "\n".join(f"- {k}: {idea[k]}" for k in ("title", "premise", "punchline") if idea.get(k))
@@ -965,20 +970,42 @@ def judge(text, ctx):
         block, q = "", "there is no idea to compare with: answer {\"ok\": true, \"detail\": \"no idea\"}."
     sus = ctx.get("mode") == "sus"
     keys = [k for k in script_check.MODEL_CHECKS if sus or k not in script_check.SUS_ONLY]
-    try:
+    resus_txt = (" SUS MODE: the one line after the reveal is the re-sus ending (it makes it suspicious again); that is required and"
+                 " is not an explanation." if sus else "")
+    ans, info = {}, {"guess": None}
+
+    def ask(group, model=None, guess="", extra_out=False):
+        """One judge call for a group of checks; a group that does not answer fails its own checks only."""
+        if not group:
+            return
+        qs = "\n".join(f"{n}. " + JUDGE_QUESTIONS[k].format(follows_q=q, guess=guess.replace("{", "(").replace("}", ")"),
+                                                            resus_ok=resus_txt) for n, k in enumerate(group, 1))
+        try:
+            out = claude(JUDGE_PROMPT.format(idea_block=block, script=text, questions=qs,
+                                             keys=", ".join(f'"{k}"' for k in group) + (', "premise", "payoff"' if extra_out else ""),
+                                             payoff_shot="reveal" if sus else "last shot")
+                         .replace('Also write "premise"', 'Also write "premise"' if extra_out else 'Skip "premise"'), model=model)
+            i, j = out.find("{"), out.rfind("}")
+            got = json.loads(out[i:j + 1], strict=False)
+        except Exception as e:  # noqa: BLE001
+            got = {k: {"ok": False, "detail": f"the model check did not answer ({str(e)[:80]})"} for k in group}
+        ans.update(got)
+
+    def guess_chain():  # the not-guessable check needs the guess first (strong model for both)
+        if "early_guess" not in keys:
+            return
         half = script_check.first_half(text)
-        guess = _try(lambda: claude(GUESS_PROMPT.format(half=half)).strip().splitlines()[0][:300]) if half else None
-        guess = guess or "(no guess: the first half was empty)"
-        qs = "\n".join(f"{n}. " + JUDGE_QUESTIONS[k].format(
-            follows_q=q, guess=guess.replace("{", "(").replace("}", ")"),
-            resus_ok=(" SUS MODE: the one line after the reveal is the re-sus ending (it makes it suspicious again); that is required and"
-                      " is not an explanation." if sus else "")) for n, k in enumerate(keys, 1))
-        out = claude(JUDGE_PROMPT.format(idea_block=block, script=text, questions=qs, keys=", ".join(f'"{k}"' for k in keys),
-                                         payoff_shot="reveal" if sus else "last shot"))
-        i, j = out.find("{"), out.rfind("}")
-        ans = json.loads(out[i:j + 1], strict=False)
-    except Exception as e:  # noqa: BLE001
-        return {k: ("fail", f"the model check did not answer ({str(e)[:80]}); run the scan again") for k in keys}, {}
+        g = _try(lambda: claude(GUESS_PROMPT.format(half=half), model=STRONG_MODEL or None).strip().splitlines()[0][:300]) if half else None
+        info["guess"] = g or "(no guess: the first half was empty)"
+        ask(["early_guess"], STRONG_MODEL or None, info["guess"])
+
+    fast = [k for k in keys if k in FAST_CHECKS]
+    strong = [k for k in keys if k not in FAST_CHECKS and k != "early_guess"]
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(4) as ex:  # independent checks run at the same time
+        futs = [ex.submit(ask, fast, FAST_MODEL), ex.submit(ask, strong, STRONG_MODEL or None, "", True), ex.submit(guess_chain)]
+        for f in futs:
+            f.result()
     res = {}
     for k in keys:
         a = ans.get(k) if isinstance(ans.get(k), dict) else {}
@@ -986,7 +1013,7 @@ def judge(text, ctx):
         res[k] = ("pass", str(a.get("detail") or "")[:200]) if ok else ("fail", str(a.get("detail") or "the model says no")[:300])
     if not idea:
         res["follows_idea"] = ("n/a", "no idea chosen")
-    return res, {"premise": str(ans.get("premise", ""))[:300], "payoff": str(ans.get("payoff", ""))[:80], "guess": guess}
+    return res, {"premise": str(ans.get("premise", ""))[:300], "payoff": str(ans.get("payoff", ""))[:80], "guess": info["guess"]}
 
 
 def repair_context(ctx):
@@ -1027,6 +1054,18 @@ def gated(draft, ctx, label="Writing"):
         text = tidy(text)
         publish([], rnd, "checking")
         ctx["speech"] = speech_seconds(text)  # real line lengths for "dialogue fits its scene"
+        fitted = script_check.fit_timing(text, ctx["speech"])  # lines too long for their scene: stretch in code, no model round
+        if fitted:
+            text = fitted
+        if rnd == 0:  # fail fast: a winner that breaks a hard limit is not worth repairing; a fresh attempt is faster
+            pre = script_check.code_checks(text, ctx)
+            fatal = [k for k in FATAL if pre.get(k, ("pass",))[0] == "fail"]
+            if fatal:
+                rec["rounds"].append({"round": 0, "fatal": fatal, "rows": [], "summary": {}})
+                rec.update(rows=[{"id": k, "status": "fail", "detail": pre[k][1]} for k in fatal], summary={}, info={},
+                           hash=text_hash(text))
+                gate_log(f"fail fast ({', '.join(fatal)}): " + "; ".join(pre[k][1][:100] for k in fatal))
+                return None, extras, dict(rec, draft=text)
         verdict, info = judge(text, ctx)
         rows = script_check.scan(text, ctx, verdict)
         rec["rounds"].append({"round": rnd, "rows": rows, "summary": script_check.summary(rows)})
