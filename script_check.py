@@ -777,45 +777,6 @@ def banned_words(text):
     return ("hard limit / pain words: " + ", ".join(hits)) if hits else None
 
 
-# Titles that may get limited ads on YouTube. NOT a block: the scripts stay as dark as they are; the page shows a small warning
-# chip with the reason, so a title can be toned down before upload. (banned_words() is the hard block, this is only a flag.)
-# a person a dark verb can land on: him, your little brother, the twins, Noncha
-_PERSON = (r"(?:him|her|them|you|noncha|(?:(?:your|my|his|her|our|the|little|baby|big|baby's)\s+)*"
-           r"(?:brother|sister|son|daughter|kid|kids|child|baby|twins|grandpa|grandma|cousin|friend|neighbou?r))")
-AD_RISK = [
-    (r"\bdrown\w*|\b(?:keep|hold|push)\w* (?:him|her|them|it) under\b|\bunder ?water (?:till|until)\b|\bstop\w* breathing\b|"
-     r"can'?t breathe", "drowning / not breathing"),
-    (r"\bsever\w*|\bdecapitat\w*|\bdismember\w*|\b(?:chop|cut|saw|rip)\w* (?:off )?(?:his |her |the )?(?:head|hand|arm|leg|finger|foot|ear)s?\b|"
-     r"\b(?:head|hand|arm|leg|finger|foot|ear)s? (?:off|in (?:a|the) (?:box|bag|freezer|jar))\b|\bfor the (?:head|hand|arm|leg|finger)s?\b",
-     "a body part cut off or handled as an object"),
-    (r"\b(?:kill\w*|murder\w*|dead|die[sd]?|dying|bur(?:y|ied|ying)|strangl\w*|get(?:ting)? rid of)\b[^.!?]{0,30}\b(?:little |baby )?"
-     r"(?:brother|sister|son|daughter|kid|child|children|baby|toddler)\b|\b(?:brother|sister|son|daughter|kid|child|baby|toddler)s?\b"
-     r"[^.!?]{0,25}\b(?:kill\w*|murder\w*|is dead|won'?t wake|stopped breathing)\b", "killing / a dead child"),
-    (r"\b(?:kill\w*|murder\w*|slaughter\w*|corpse|dead body|body bag)\b", "an explicit killing word"),
-    (r"\bstop\w* moving\b|\bwon'?t (?:ever )?wake(?: up)?\b|\bnot (?:moving|waking up)\b|\blifeless\b|\b(?:the|a|his|her) body\b|"
-     r"\bcover (?:him|her|them|it) up\b|\bcold (?:and still|now)\b|\bgone for good\b|\bdead\b", "implied death / a body that doesn't move"),
-    (r"\bbur(?:y|ied|ies|ying|ial)\b|\bgraves?\b|\bdig (?:a |the |his |her )?(?:hole|grave)\b|\bin the ground\b|\bsix feet\b", "burial"),
-    (rf"\b{_PERSON}\b[^.!?']{{0,25}}\b(?:silent|silenced|quiet for good|quiet forever)\b|\b(?:silenc|shut|hush)\w* {_PERSON}\b|"
-     rf"\bkeep {_PERSON} quiet\b|\bmake {_PERSON} (?:stop talking|go quiet)\b", "silencing someone"),
-    (rf"\b(?:get(?:ting)? rid of|delet\w*|eras\w*|dispos\w* of|vanish\w*) {_PERSON}\b|\b(?:{_PERSON}|he|she|they|he's|she's) (?:has|have|needs?|got) to (?:go|disappear)\b(?! to\b| home\b| back\b| out\b)|"
-     rf"\bmake {_PERSON} disappear\b|\bnobody (?:will )?(?:ever )?finds? (?:him|her|them|the body)\b", "getting rid of / deleting a person"),
-    (rf"\b(?:tie|tied|tying|chain\w*|lock\w*|hold|held|holding|pin|pinn\w*) {_PERSON} (?:down|in)\b|\b(?:tie|tied|tying|chain\w*) {_PERSON} up\b", "restraining someone"),
-    (rf"\b(?:cook|roast|bak|fry|fries|fried|boil|chop|eat|serv)\w* {_PERSON}\b|\b{_PERSON} (?:goes |go )?(?:in|into) the (?:oven|pot|freezer|grinder)\b",
-     "cooking or eating a person"),
-]
-
-
-def ad_risk(title):
-    """Reasons a title could get limited ads (empty list = fine). Non-blocking."""
-    t = re.sub(r"#\S+", "", title or "")
-    out = []
-    for rx, why in AD_RISK:
-        m = re.search(rx, t, re.I)
-        if m and why not in out:
-            out.append(f"{why} (“{m.group(0).strip()}”)")
-    return out
-
-
 def reveal_index(sc):
     """Index of the first reveal/punchline scene (by its Beat line), else the second-to-last scene."""
     for i, s in enumerate(sc):

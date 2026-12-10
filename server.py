@@ -476,6 +476,8 @@ def make_ideas(extra, format_name="sus", like_id=None, surprise=False):
     with ILOCK:
         brainstorm.remember(ideas())  # everything on screen counts as shown
         like = next((i for i in ideas() if i["id"] == like_id), None) if like_id else None
+        if not like:
+            save_ideas([])  # a new batch never shows old ideas: the screen is empty until the new ones are picked
     if like_id and not (like and like.get("fmt")):
         raise ValueError("this idea has no format tag (it is from before the format catalog)")
     meta = read_json(META, {})
@@ -492,6 +494,9 @@ def make_ideas(extra, format_name="sus", like_id=None, surprise=False):
             save_ideas(prune_ideas(partial + [i for i in ideas() if i["id"] not in ids]))
         job_update(picked=len(partial), ids=[x["id"] for x in partial])
 
+    def received(n):
+        job_update(received=n)
+
     def stream(prompt, on_line):
         return claude_stream(prompt, on_line, model=BRAINSTORM_MODEL, effort="low")
     if like:  # "more like this" keeps the old ranked path (no longer in the page)
@@ -501,7 +506,7 @@ def make_ideas(extra, format_name="sus", like_id=None, surprise=False):
     else:
         chosen, report = brainstorm.fast_run(stream, visible_trends(), extra, [SCRIPTS, DATA / "trash", DATA / "archive"],
                                              cast=cast_for_brainstorm(), taste=taste_text(), variety=variety_text(),
-                                             on_pick=picked, banned=script_check.banned_words, target=IDEA_SHOW)
+                                             on_pick=picked, banned=script_check.banned_words, target=IDEA_SHOW, progress=received)
     if not chosen:
         raise RuntimeError("no idea survived the checks; try again or change the direction")
     new = [as_idea(c, batch, now, format_name) for c in chosen]
@@ -1348,7 +1353,7 @@ def idea_mode(i):
 
 def idea_list(items):
     """The ideas the page shows: the first IDEA_SHOW in stored order (a new batch is saved first, a refreshed idea keeps its place)."""
-    return [dict(i, ad_risk=script_check.ad_risk(i.get("title", ""))) for i in items[:IDEA_SHOW]]  # the flag is never saved
+    return items[:IDEA_SHOW]
 
 
 def prune_ideas(items):
@@ -1644,7 +1649,6 @@ def load_extras(sid):
         ex.pop("pinned_comment")
     for t in ex.get("titles", []):
         t["problems"] = title_problems(t.get("title", ""))
-        t["ad_risk"] = script_check.ad_risk(t.get("title", ""))
     f = SCRIPTS / f"{sid}.md"
     if f.exists():  # a title that calls a cast member by a job they don't have (Mom = "the manager")
         text = f.read_text()
@@ -1789,6 +1793,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(204, b"")
         if p == "/api/trends":
             return self.send(200, trends_state())
+        if p == "/api/ideas/job":  # a New ideas job that is still running (the page picks it up after a reload)
+            return self.send(200, {"job": next((k for k, j in JOBS.items() if j.get("key") == "ideas" and j["state"] == "running"), None)})
         if p.split("?")[0] == "/api/ideas":
             with ILOCK:
                 items = ideas()  # read only: a page load never rewrites ideas.json (New ideas does that)
@@ -1843,9 +1849,6 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, script_check.export((SCRIPTS / f"{m.group(1)}.md").read_text()))
             except ValueError as e:
                 return self.send(422, {"error": "The script can't be parsed cleanly", "problems": e.args[0]})
-        if p.startswith("/api/ad_risk?"):  # the script view's title chip (the title can be edited in the page)
-            from urllib.parse import parse_qs, urlparse
-            return self.send(200, {"reasons": script_check.ad_risk((parse_qs(urlparse(p).query).get("title") or [""])[0])})
         if p == "/api/queue":
             with QLOCK:
                 now = time.time()

@@ -1,3 +1,76 @@
+# Fast New ideas, no ads chip, no copied examples: report (10 Dec 2026)
+
+Backup before this round: `../script-factory-data-backup-20261210d/`. Nothing in `data/` changed: after the tests and the server
+restart, `data/` is identical to the backup. **No model calls and no ElevenLabs calls were made.** Tested with the fake `claude`
+CLI on a scratch copy (port 7791).
+
+## Why your New ideas took 6 minutes
+The log of your run (10 Dec 16:19): 4 calls one after another, 372 s, 44 candidates, only 5 kept. Most rejections were not
+duplicates but strict form checks: 9 titles over 70 characters, 8 titles not in the exact "says/whispers '…'" form, props or
+payoff labels used in recent batches, and "same character + the word 'night'" against a saved script. Every miss started a
+new call, so the waits added up.
+
+## New ideas: one call (brainstorm.py)
+- **One call** asks for 14 candidates (6 for a ↻). The code checks them all, then picks the 6 **most different**
+  (`pick_most_different()`).
+  - **Hard (never on one screen):** same format, same kind of reveal (normalised label or topic), setting, speaker, a shared
+    key word in the sus line, or a near-copy.
+  - **Soft (a penalty, so the most different one wins):** same him/her/them, same kind of dark, similar payoff, same trend,
+    a reveal used in the last 2 batches, a prop used recently, a title over 70 characters.
+- **Fewer than 6 survive:** 2 extra calls start at the same time (in parallel, one round only), then the picking runs again.
+  With the fake model: first call 11.4 s, both extra calls 7.4 s side by side, 18.9 s in total.
+- **What is no longer a hard reject in this fast path:**
+  - titles up to 85 characters (over 70 only ranks lower);
+  - any title that quotes the sus line;
+  - recent props or payoff labels;
+  - the "same character + word" check against scripts.
+
+  Still hard: hard-limit / pain words, sus line over 8 words, near-copies of the last 50 ideas or a script title, and copies
+  of examples.
+- **The prompt now:**
+  - gives the title form and max length;
+  - lists the words that always get an idea thrown away (in the oven / fridge / freezer, stopped breathing, scream…);
+  - asks for short fields, so the answer is shorter and faster.
+- **↻ uses the same path:** 1 call for 6 candidates, picks the best one that is unique against the other 5. Only when none
+  fits, 2 calls in parallel.
+- **The log** (`data/brainstorm_log.json`) now has per brainstorm:
+  - every candidate title and how many passed the checks;
+  - every reject with its stage (check / pick) and reason;
+  - the chosen ideas and their penalties;
+  - each call's size, time and error;
+  - the total seconds.
+
+  A brainstorm that fails is logged too.
+
+## No copied examples
+- `copies_example()` rejects a sus line that is too close to an example line from the prompt or the page:
+  - the prompt examples: "he won't wake up", "getting rid of him", "he has to go tonight", "dig deeper, he can't be found",
+    "nobody can know I still do this", "he screams when I touch him", "nobody can hear him scream";
+  - the old placeholders: "he won't wake up till spring", "it's about the garden tortoise".
+- A line counts as a copy when it shares 2 key words or a key phrase with an example, or 75% of its words.
+  - Tested: "push it deeper, it won't wake till spring", "he has to go tonight, okay?" and "dig faster, he can't be found"
+    are rejected.
+- The "+ own idea" placeholder is now "Your idea…".
+
+## Never old ideas (server.py, index.html)
+- New ideas empties the screen at once on the server; only ideas of the new batch are saved.
+- The page has **no time limit** for New ideas:
+  - the spots say "coming…", then "still coming…" after 75 s;
+  - the page keeps polling until the job ends, and late ideas drop into the spots without a reload;
+  - the button shows the seconds and how many drafts came in.
+- If the job fails, the spots show the error with **retry** (and the ↻ per spot). No old ideas come back.
+- After a reload the page picks a running New ideas job up again (`GET /api/ideas/job`).
+
+## ⚠ ads chip removed
+The chip, `ad_risk()` in script_check.py, the `/api/ad_risk` endpoint and the title flag in Alternatives → Titles are gone.
+
+## Not sure about / open
+- **Real speed is not measured.** The fake model answers in seconds. One real call for 14 short ideas should take ~30-60 s
+  (it was ~90 s per call with longer fields), but that needs one real run to confirm.
+- On screen now are still the 5 ideas from your slow run, including the copied "push it deeper, it won't wake till spring".
+  They go with the next New ideas.
+- Picking is "most different" by rules, not by quality: no ranking call (that would double the time).
+
 # Simpler Scripts page: 6 unique ideas: report (10 Dec 2026)
 
 Backup before this round: `../script-factory-data-backup-20261210c/`. Nothing in `data/` changed: after all tests and the server

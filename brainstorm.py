@@ -12,6 +12,7 @@ The model only supplies raw material: every rule above is enforced here, not tru
 import json
 import random
 import re
+import threading
 import time
 import unicodedata
 from pathlib import Path
@@ -26,6 +27,7 @@ LOG = APP / "data" / "brainstorm_log.json"
 BATCH = 8
 CANDIDATES = 20
 TITLE_MAX = 70          # characters, without hashtags
+FAST_TITLE_SLACK = 15   # the fast brainstorm accepts up to 85 (a longer title only ranks lower)
 SIM = 0.5               # Jaccard on content words: near-duplicate
 SIM_DISMISSED = 0.35    # dismissed ideas: "never anything like this again"
 SIM_PREMISE = 0.4       # premises are longer, so a lower overlap already means "same idea"
@@ -506,8 +508,9 @@ def check_candidate(raw, ctx):
     c["family"] = fmt.get("family", "")
     if not c["title"].startswith("POV:"):
         return None, "title does not start with POV:"
-    if len(strip_emoji(c["title"])) > TITLE_MAX:
-        return None, f"title longer than {TITLE_MAX} characters"
+    title_max = TITLE_MAX + FAST_TITLE_SLACK if ctx.get("fast") else TITLE_MAX  # fast: a long title is a penalty, not a reject
+    if len(strip_emoji(c["title"])) > title_max:
+        return None, f"title longer than {title_max} characters"
     mech = {m.lower().strip(" ."): m for m in fmt.get("mechanics", [])}
     if c["mechanic"].lower().strip(" .") not in mech:
         if not ctx.get("fast"):  # the fast brainstorm keeps the model's own label
@@ -525,7 +528,7 @@ def check_candidate(raw, ctx):
             return None, "sus mode: no escalation lines or no re-sus ending"
         if not quotes_sus_line(c["title"], c["sus_line"]):
             return None, "sus mode: the title does not quote the sus line"
-        if not SUS_TITLE.match(c["title"]):
+        if not ctx.get("fast") and not SUS_TITLE.match(c["title"]):  # fast: any title that quotes the sus line
             return None, "sus mode: the title is not “POV: [who] says/whispers '…'” or “POV: you hear '…'”"
     if not c["props"]:
         return None, "no props listed"
@@ -566,7 +569,7 @@ def check_candidate(raw, ctx):
         if r:
             return None, "history: " + r
     for s in ctx["scripts"]:
-        r = too_similar(c, s, cat) or same_situation(c, s, cat)
+        r = too_similar(c, s, cat) or (None if ctx.get("fast") else same_situation(c, s, cat))
         if r:
             return None, "saved script: " + r
     for h in ctx["recent_mech"]:
@@ -892,7 +895,9 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
 # The page shows exactly FAST_TARGET ideas. Every idea on screen differs from the others on: format, mechanic (near-identical
 # labels count as one), setting, who says the sus line, the sus line's key words, its "him/her/them" and its kind of dark.
 FAST_TARGET = 6
-FAST_ROUNDS = 4          # one call per round; another round only when fewer than the target passed
+FAST_CANDIDATES = 14     # one call asks for this many and the 6 most different are picked in code
+FAST_SINGLE = 6          # candidates for one ↻
+FAST_TOPUP_CALLS = 2     # when fewer than the target survive: this many extra calls, run in parallel (one round only)
 HISTORY_WINDOW = 50      # the sus line must not reuse a key phrase of the last 50 ideas or of any saved script title
 MECH_FILLER = {"real", "actual", "actually", "even", "turn", "whole", "kind", "sort", "simply", "total", "totally", "true", "truth",
                "secret", "secretly", "turned", "it'", "ju"}
@@ -930,12 +935,18 @@ EVERY IDEA IS DIFFERENT FROM EVERY OTHER IDEA (and from the ones already on scre
 Stay as dark as the mode says: variety means other mechanics, other people and other dark ideas, never softer lines.
 At least 2 ideas use a Roblox-native format if any are listed.
 
+TITLE: max 70 characters, "POV: [who] says/whispers '[the sus line or its darkest part]' [one emoji]" or "POV: you hear '…' [emoji]".
+NEVER use these words (the idea is thrown away): in the oven / fridge / freezer / trunk / dryer, stopped breathing, scream, cry,
+hurt, blood, tie up / tie down, knife, fire. Dark comes from the WORDS (gone, buried, deleted, won't wake up), never from pain.
+NEVER reuse or rephrase an example line from these instructions: every sus line is new.
+KEEP EVERY FIELD SHORT: situation max 12 words, 1-2 escalation lines of max 6 words, punchline and resus one short sentence.
+
 {variety}
 {extra}
 NEVER repeat or rephrase these earlier ideas (✗ = the user rejected it: nothing like it at all):
 {avoid}
 
-Write {n} ideas. Output ONE JSON object per line (JSON Lines), nothing else: no list brackets, no numbering, no blank lines.
+Write {n} ideas, each one as different as possible from the others. Output ONE JSON object per line (JSON Lines), nothing else: no list brackets, no numbering, no blank lines.
 Each line: {{"format": id, "trend": exact trend name or "", "setting": short place, "other": main other character,
 "title": "POV: …", "situation": max 15 words, "sus_who": who says it, "sus_where": where Noncha hears/sees it,
 "sus_line": max 8 words, "escalation": ["…", "…"], "punchline": the innocent reveal in one shot, "resus": the last 1-2 s,
@@ -1049,16 +1060,104 @@ def echoes(c, hist, scripts):
     return None
 
 
+UI_EXAMPLES = ["he won't wake up till spring", "it's about the garden tortoise"]  # old page placeholders (the model copied one)
+# example sus lines the brainstorm prompt shows (SUS_MODE / FAST); example_lines() checks they are still in the prompt text
+PROMPT_EXAMPLES = ["he won't wake up", "getting rid of him", "he has to go tonight", "dig deeper, he can't be found",
+                   "nobody can know I still do this", "he screams when I touch him", "nobody can hear him scream"]
+
+
+def example_lines():
+    text = (FAST + SUS_MODE).lower().replace("\n", " ")
+    return UI_EXAMPLES + [x for x in PROMPT_EXAMPLES if x.lower() in text]
+
+
+def copies_example(line):
+    """A sus line too close to an example line of the prompt or the page is a copy, not an idea."""
+    mine = set(words(line))
+    for ex in EXAMPLES:
+        ew = set(words(ex))
+        if same_sus_line(line, ex) or phrases(line) & phrases(ex) or (len(ew) >= 3 and len(mine & ew) / len(ew) >= 0.75):
+            return f"copies the example line “{ex}”"
+    return None
+
+
 def as_entry(x):
     """An idea from ideas.json as a candidate-shaped dict (its format id is under 'fmt')."""
     return dict(x, format=x.get("fmt") or x.get("format"))
 
 
+def penalty(c, others, ctx, cat):
+    """Soft differences, lower is better: what makes an idea less fresh next to the others (and the recent batches)."""
+    pen, why = 0, []
+    for k in others:
+        if targets(sus_line_of(c)) & targets(sus_line_of(k)):
+            pen += 3; why.append("same him/her/them")
+        if dark_kind(sus_line_of(c)) and dark_kind(sus_line_of(c)) == dark_kind(sus_line_of(k)):
+            pen += 2; why.append("same kind of dark")
+        if same_payoff(c, k):
+            pen += 2; why.append("similar payoff")
+        if c.get("trend") and c["trend"] == k.get("trend"):
+            pen += 1; why.append("same trend")
+    if any(h.get("mechanic") and same_mechanic(h["mechanic"], c.get("mechanic")) for h in ctx["recent_mech"]):
+        pen += 2; why.append("reveal used in the last batches")
+    if any(props_overlap(set(c["props"]), set(h.get("props") or [])) for h in ctx["recent_props"]):
+        pen += 1; why.append("prop used recently")
+    if len(strip_emoji(c["title"])) > TITLE_MAX:
+        pen += 1; why.append("long title")
+    return pen, why
+
+
+def hard_conflict(c, k, cat):
+    """Two ideas that can never share a screen: same format, reveal, setting, speaker or sus-line key words, or near-copies."""
+    if c.get("format") and c["format"] == k.get("format"):
+        return f"same format as “{k['title']}”"
+    if same_mechanic(c.get("mechanic"), k.get("mechanic")) or (reveal_topic(c) and reveal_topic(c) == reveal_topic(k)):
+        return f"same kind of reveal as “{k['title']}”"
+    if c.get("setting") not in ("", "?") and c.get("setting") == k.get("setting"):
+        return f"same setting “{c['setting']}” as “{k['title']}”"
+    sa = speaker(c, cat)
+    if sa and sa == speaker(k, cat):
+        return f"same speaker ({sa}) as “{k['title']}”"
+    shared = (set(core_words(sus_line_of(c))) & set(core_words(sus_line_of(k)))) - BATCH_NEUTRAL
+    if shared:
+        return f"sus line shares “{', '.join(sorted(shared))}” with “{k['title']}”"
+    return too_similar(c, k, cat)
+
+
+def pick_most_different(pool, keep, target, ctx, cat):
+    """Greedy: each step takes the candidate with no hard conflict and the lowest penalty next to what is already on screen.
+    Returns (chosen, {title: why not})."""
+    chosen, why_not = [], {}
+    left = list(pool)
+    while len(chosen) < target and left:
+        best = None
+        for c in left:
+            hc = next((r for r in (hard_conflict(c, k, cat) for k in keep + chosen) if r), None)
+            if hc:
+                why_not[c["title"]] = hc
+                continue
+            pen, why = penalty(c, keep + chosen, ctx, cat)
+            if best is None or pen < best[0]:
+                best = (pen, why, c)
+        if not best:
+            break
+        chosen.append(best[2])
+        left.remove(best[2])
+        why_not.pop(best[2]["title"], None)
+        best[2]["penalty"] = {"score": best[0], "why": best[1]}
+    for c in left:
+        why_not.setdefault(c["title"], "less different than the ideas picked" +
+                           (f" ({', '.join(sorted(set(penalty(c, keep + chosen, ctx, cat)[1])))})" if penalty(c, keep + chosen, ctx, cat)[1] else ""))
+    return chosen, why_not
+
+
 def fast_run(stream, trends, extra="", scripts_dirs=(), cast="", taste="", variety="", on_pick=None, target=FAST_TARGET,
-             banned=None, keep=()):
-    """stream(prompt, on_line) -> full text. Rounds of one call each, filtered in code only, until `target` ideas passed
-    (max FAST_ROUNDS). keep = ideas that stay on screen: the new ones must differ from them too. on_pick(candidate) is called
-    for every idea that passes, as it arrives."""
+             banned=None, keep=(), progress=None):
+    """stream(prompt, on_line) -> full text. ONE call for FAST_CANDIDATES (or FAST_SINGLE for one ↻), filtered in code, then the
+    `target` most different are picked. Only when fewer survive: FAST_TOPUP_CALLS more calls IN PARALLEL, then pick again.
+    keep = ideas that stay on screen (the new ones must differ from them). on_pick(candidate) for every idea picked.
+    progress(n) after every candidate line that arrives. Everything (candidates, rejects and why, timings) goes to the log."""
+    from concurrent.futures import ThreadPoolExecutor
     t0 = time.time()
     cat = catalog()
     hist = history()
@@ -1073,9 +1172,11 @@ def fast_run(stream, trends, extra="", scripts_dirs=(), cast="", taste="", varie
     random.shuffle(allowed)
     recent_batches = [h for _, items in bs[-PAYOFF_BATCHES:] for h in items]
     ctx = {"cat": cat, "trends": trends, "history": hist, "scripts": scripts, "allowed": allowed, "mode": "sus",
-           "recent_mech": [h for _, items in bs[-2:] for h in items if h.get("mechanic")], "recent_props": [h for _, items in bs[-2:] for h in items],
-           "recent_payoffs": recent_batches[-30:], "relaxed": False, "fast": True}
-    chosen, rejected = [], []
+           "recent_mech": [], "recent_props": [h for _, items in bs[-2:] for h in items],
+           "recent_payoffs": recent_batches[-30:], "relaxed": True, "fast": True}
+    soft = {"recent_mech": [h for _, items in bs[-2:] for h in items if h.get("mechanic")], "recent_props": ctx["recent_props"]}
+    lock = threading.Lock()
+    pool, rejected, candidates, calls = [], [], [], []
 
     def prompt(n, note=""):
         return FAST.format(
@@ -1091,53 +1192,71 @@ def fast_run(stream, trends, extra="", scripts_dirs=(), cast="", taste="", varie
 
     def on_line(line):
         line = line.strip().strip(",")
-        if not line.startswith("{") or len(chosen) >= target:
+        if not line.startswith("{"):
             return
         try:
             raw = json.loads(line, strict=False)
         except ValueError:
             return
-        if isinstance(raw, dict):
-            raw.setdefault("premise", raw.get("situation", ""))
-        c, why = check_candidate(raw, ctx)
-        if not why and banned:
-            why = banned(" ".join(str(raw.get(k) or "") for k in ("title", "situation", "sus_line", "escalation", "punchline", "resus")))
-        if not why:
-            why = echoes(c, hist, scripts)
-        if not why:
-            why = next((r for r in (batch_conflict(c, k, cat) for k in keep + chosen) if r), None)
-        if why:
-            rejected.append({"title": clean_title(str((raw or {}).get("title", ""))), "why": why})
+        if not isinstance(raw, dict):
             return
-        c["rank"], c["rank_of"], c["curiosity"], c["critique"] = len(chosen) + 1, target, 0, ""
-        chosen.append(c)
-        if on_pick:
-            on_pick(c)
+        raw.setdefault("premise", raw.get("situation", ""))
+        with lock:
+            candidates.append(clean_title(str(raw.get("title", ""))))
+            if progress:
+                progress(len(candidates))
+            c, why = check_candidate(raw, ctx)
+            if not why and banned:
+                why = banned(" ".join(str(raw.get(k) or "") for k in ("title", "situation", "sus_line", "escalation", "punchline", "resus")))
+            if not why:
+                why = copies_example(c["sus_line"]) or echoes(c, hist, scripts)
+            if not why:
+                dup = next((o for o in pool if same_sus_line(c["sus_line"], o["sus_line"]) or too_similar(c, o, cat)), None)
+                why = f"near-copy of “{dup['title']}” in this batch" if dup else None
+            if why:
+                rejected.append({"title": clean_title(str(raw.get("title", ""))), "stage": "check", "why": why})
+            else:
+                pool.append(c)
 
-    calls = 0
-    while len(chosen) < target and calls < FAST_ROUNDS:
+    def call(n, note=""):
+        t = time.time()
+        try:
+            stream(prompt(n, note), on_line)
+            calls.append({"asked": n, "seconds": round(time.time() - t, 1)})
+        except Exception as e:  # noqa: BLE001
+            calls.append({"asked": n, "seconds": round(time.time() - t, 1), "error": str(e)[:160]})
+
+    ctx.update(soft)
+    call(FAST_CANDIDATES if target > 1 else FAST_SINGLE)
+    chosen, why_not = pick_most_different(pool, keep, target, ctx, cat)
+    if len(chosen) < target:  # top-up: a few calls at once, never one after the other
         on_screen = keep + chosen
-        note = ("" if not on_screen else
-                "ALREADY ON SCREEN (every new idea differs from ALL of these on format, reveal, setting, speaker, the sus line's "
+        note = ("ALREADY ON SCREEN (every new idea differs from ALL of these on format, reveal, setting, speaker, the sus line's "
                 "words, him/her/them and the kind of dark):\n" +
                 "\n".join(f"- {c['title']} [{c.get('format')}, reveal: {c.get('mechanic')}, {c.get('setting')}, "
                           f"said by {speaker(c, cat) or c.get('sus_who') or '?'}, dark: {dark_kind(sus_line_of(c)) or 'other'}]"
-                          for c in on_screen))
-        left = target - len(chosen)
-        n = left * 2 + 2 if calls == 0 else min(14, left * 3 + 2)
-        calls += 1
-        try:
-            stream(prompt(max(5, n), note), on_line)
-        except Exception as e:  # noqa: BLE001  a later round failing keeps the ideas that already passed
-            if not chosen:
-                raise
-            rejected.append({"title": "", "why": f"round {calls} failed: {str(e)[:120]}"})
-            break
+                          for c in on_screen)) if on_screen else ""
+        n = min(FAST_CANDIDATES, max(5, (target - len(chosen)) * 3))
+        with ThreadPoolExecutor(FAST_TOPUP_CALLS) as ex:
+            list(ex.map(lambda _: call(n, note), range(FAST_TOPUP_CALLS)))
+        more, why_more = pick_most_different([c for c in pool if c not in chosen], keep + chosen, target - len(chosen), ctx, cat)
+        chosen += more
+        why_not = {t: w for t, w in {**why_not, **why_more}.items() if t not in {c["title"] for c in chosen}}
+    rejected += [{"title": t, "stage": "pick", "why": w} for t, w in why_not.items()]
     names = {f["id"]: f["name"] for f in cat["formats"]}
     for c in chosen:
         c["fmt_name"] = names.get(c["format"], c["format"])
-    report = {"mode": "sus", "fast": True, "extra": extra, "started": t0, "seconds": round(time.time() - t0, 1), "calls": calls,
-              "target": target, "kept": [k.get("title") for k in keep], "chosen": [c["title"] for c in chosen], "rejected": rejected}
+        c["rank"], c["rank_of"], c["curiosity"], c["critique"] = chosen.index(c) + 1, target, 0, ""
+        if on_pick:
+            on_pick(c)
+    report = {"mode": "sus", "fast": True, "extra": extra, "started": t0, "seconds": round(time.time() - t0, 1), "target": target,
+              "calls": calls, "candidates": candidates, "passed_checks": len(pool), "kept": [k.get("title") for k in keep],
+              "chosen": [c["title"] for c in chosen], "rejected": rejected}
     log = read_json(LOG, [])
     LOG.write_text(json.dumps((log + [report])[-20:], ensure_ascii=False, indent=1))
+    if not pool and calls and all(x.get("error") for x in calls):  # logged first, so a failed brainstorm shows up too
+        raise RuntimeError(calls[0]["error"])
     return chosen, report
+
+
+EXAMPLES = example_lines()
