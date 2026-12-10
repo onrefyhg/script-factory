@@ -173,8 +173,7 @@ JUDGE_QUESTIONS = {
                    'guess in the detail.',
     "hook_sus": '"hook_sus": the FIRST dialogue line, on its own and out of context, sounds suspicious, dark or alarming (a kid would '
                 'go "WAIT WHAT"), and it has at most 8 words.',
-    "resus": '"resus": the last 1-2 seconds make it suspicious all over again (a line or an image), without explaining anything, '
-             'and it is DARKER than the hook (compare them: quote both in the detail).',
+    "resus": '"resus": (asked separately: hook and re-sus side by side)',
     "sus_dark": '"sus_dark": the sus lines (hook and escalation), out of context, sound like the darkest possible thing: murder, someone '
                 'gone, disappearing, burying, getting rid of someone, hiding evidence. Mildly odd or just weird fails; say which line.',
     "hard_limits": '"hard_limits": nothing breaks these limits: dark means death, gone, buried, deleted, hidden, NOT pain, torture or abuse (no screaming or crying victim, no "he screams when I touch him", no restraining or tying someone up, no "stop fighting", nobody hurt on purpose); no blood or gore and no violence SHOWN on screen (it may only SOUND dark); nothing sexual, no innuendo; no suicide or self-harm references; no real weapons used on people; no harm to kids shown; nothing a kid could copy that is dangerous (no kids in car trunks, fridges, dryers or boxes, no fire, no roofs, no climbing out of windows); advertiser-friendly.'
@@ -1037,10 +1036,12 @@ def judge(text, ctx):
         ask(["early_guess"], STRONG_MODEL or None, info["guess"])
 
     fast = [k for k in keys if k in FAST_CHECKS]
-    strong = [k for k in keys if k not in FAST_CHECKS and k != "early_guess"]
+    strong = [k for k in keys if k not in FAST_CHECKS and k not in ("early_guess", "resus")]
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(4) as ex:  # independent checks run at the same time
         futs = [ex.submit(ask, fast, FAST_MODEL), ex.submit(ask, strong, STRONG_MODEL or None, "", True), ex.submit(guess_chain)]
+        if "resus" in keys:  # side by side with the hook, without the reveal
+            futs.append(ex.submit(lambda: ans.update(resus=resus_compare(text))))
         for f in futs:
             f.result()
     res = {}
@@ -1051,6 +1052,35 @@ def judge(text, ctx):
     if not idea:
         res["follows_idea"] = ("n/a", "no idea chosen")
     return res, {"premise": str(ans.get("premise", ""))[:300], "payoff": str(ans.get("payoff", ""))[:80], "guess": info["guess"]}
+
+
+RESUS_PROMPT = """Two moments from a short video, shown side by side WITHOUT anything in between (you don't know the story).
+A, the opening:
+{hook}
+B, the last 1-2 seconds:
+{resus}
+Judge them out of context, like a viewer who only sees these two moments:
+1. Is B at least as alarming / dark as A? (B must sound or look at least as bad: a darker line, a bigger threat, someone else next.
+   A cute or mild line like "your turn next weekend" is NOT darker than a line about someone being gone.)
+2. Is B's alarming thing VISIBLY shown on screen (the Character/Camera lines show it), not only said?
+ok = true only when BOTH are yes. Return ONLY JSON: {{"ok": true or false, "detail": "quote A's and B's lines, then say why in one sentence"}}"""
+
+
+def resus_compare(text):
+    """The re-sus check, strict: hook and re-sus side by side, without the reveal (knowing the innocent truth made the judge soft)."""
+    sc = script_check.scenes(text)
+    if len(sc) < 2:
+        return {"ok": False, "detail": "no re-sus scene"}
+    beat = lambda x: (script_check.BEAT.search(x["body"]) or [None, ""])[1].lower()
+    last = next((x for x in reversed(sc) if "resus" in beat(x) or "re-sus" in beat(x)), sc[-1])
+    show = lambda x: "\n".join(l.strip() for l in x["body"].splitlines()
+                                if re.match(r"\s*(?:Camera|Character|Dialogue)", l) and "(none)" not in l)
+    try:
+        out = claude(RESUS_PROMPT.format(hook=show(sc[0]), resus=show(last)), model=STRONG_MODEL or None)
+        i, j = out.find("{"), out.rfind("}")
+        return json.loads(out[i:j + 1], strict=False)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "detail": f"the re-sus check did not answer ({str(e)[:80]})"}
 
 
 def repair_context(ctx):
