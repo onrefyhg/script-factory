@@ -12,15 +12,12 @@
   .top { position:sticky; top:0; z-index:20; background:rgba(14,17,22,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--line) }
   .top-in { max-width:900px; margin:0 auto; padding:12px 24px; display:flex; align-items:center; gap:18px }
   .brand { font-weight:700; font-size:17px } .brand span { color:var(--muted); font-weight:400 }
-  .steps { font-size:12px; color:var(--muted); letter-spacing:.03em } .steps a { color:inherit; text-decoration:none } .steps a:hover { color:var(--text) }
-  .steps b { display:inline-grid; place-items:center; width:17px; height:17px; border-radius:50%; border:1px solid var(--line); font-size:10px; margin-right:4px; font-weight:600 }
   .nav { display:flex; gap:2px; margin-left:auto }
   .nav button, .gear { background:none; border:0; color:var(--muted); font:inherit; font-size:14px; padding:6px 10px; border-radius:8px; cursor:pointer }
   .nav button.on { color:var(--text); background:var(--card) } .nav button:hover, .gear:hover { color:var(--text) }
   .page { max-width:900px; margin:0 auto; padding:28px 24px 120px }
   section.step { margin-bottom:40px; scroll-margin-top:70px }
   h2 { font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; margin:0 0 12px; font-weight:600; display:flex; align-items:center; gap:10px }
-  h2 .n { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--card); border:1px solid var(--line); color:var(--text); font-size:11px; letter-spacing:0 }
   h2 .r { margin-left:auto; text-transform:none; letter-spacing:0; font-weight:400 }
   .label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; margin:0 0 6px; display:flex; justify-content:space-between; align-items:center }
   .label .lc { text-transform:none; letter-spacing:0 }
@@ -35,38 +32,23 @@
   .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
   .status { color:var(--muted); font-size:14px }
   .hint { color:var(--muted); font-size:13px; margin:8px 0 0 }
-  .dirrow { display:flex; gap:10px } .dirrow input { flex:1; font-size:16px; padding:12px 14px }
-  /* trends: one collapsed row */
-  .trendbar { margin-top:10px; font-size:13px }
-  .trendbar summary { cursor:pointer; color:var(--muted); list-style:none; display:flex; gap:10px; align-items:center }
-  .trendbar summary::-webkit-details-marker { display:none }
-  .trendbar summary .arr { transition:transform .15s; display:inline-block } .trendbar[open] summary .arr { transform:rotate(90deg) }
-  .trends { display:flex; flex-direction:column; gap:6px; margin-top:10px }
-  .tgroup { display:flex; flex-wrap:wrap; gap:6px; align-items:center } .tg { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; min-width:58px }
+  .dirrow { display:flex; gap:10px; margin-bottom:14px } .dirrow input { flex:1; font-size:16px; padding:12px 14px }
   .trend { display:inline-flex; align-items:center; background:none; border:1px solid var(--line); color:var(--muted); border-radius:99px; padding:3px 11px; font-size:13px; cursor:pointer }
   .trend:hover { color:var(--text) } .trend button { background:none; border:0; color:inherit; font:inherit; padding:0; cursor:pointer }
-  .trend .tx { margin-left:6px; opacity:.45; font-size:11px } .trend .tx:hover { opacity:1; color:var(--bad) } .trend.hid { opacity:.55 }
-  /* ideas */
+  /* ideas: always 6 cards; click = select */
   .ideas { display:grid; grid-template-columns:1fr 1fr; gap:10px }
-  .idea { position:relative; border:1px solid var(--line); border-radius:12px; background:var(--card); display:flex }
-  .idea:hover, .idea:focus-within { border-color:#3a4553 } .idea.pinned { border-color:#5a4423 } .idea.picked { border-color:var(--blue) }
-  .idea .pick { margin:14px 0 0 12px; flex:none; width:16px; height:16px; cursor:pointer }
-  .idea-main { flex:1; min-width:0; text-align:left; background:none; border:0; color:var(--text); font:inherit; padding:11px 54px 12px 10px; cursor:pointer; border-radius:12px }
-  .idea-main b { display:block; font-size:14px; font-weight:600; line-height:1.35 }
-  .idea-main .sit { display:block; color:var(--text); opacity:.75; font-size:13px; margin-top:4px }
-  .idea-main .line { display:block; margin-top:6px; font-size:13px; font-weight:500 }
-  .idea-tools { position:absolute; top:7px; right:6px; display:flex; opacity:0; transition:opacity .15s }
-  .idea:hover .idea-tools, .idea:focus-within .idea-tools, .idea.pinned .idea-tools { opacity:1 }
-  .idea.pinned:not(:hover) .idea-tools [data-dismiss] { visibility:hidden }
-  .idea-tools button { background:none; border:0; color:var(--muted); cursor:pointer; font-size:14px; padding:2px 5px } .idea-tools button:hover { color:var(--text) }
-  .idea-tools .pin.on { color:var(--warn) }
-  .idea .why { position:absolute; inset:auto 0 0 0; display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 12px; font-size:12px; color:var(--muted); background:var(--card2); border-top:1px solid var(--line); border-radius:0 0 12px 12px }
-  .chip { background:none; border:1px solid var(--line); color:var(--text); border-radius:12px; padding:2px 9px; font:inherit; font-size:12px; cursor:pointer } .chip:hover { border-color:var(--blue) }
-  .idea.skel { min-height:96px; background:linear-gradient(90deg, var(--card), #1f2630, var(--card)); background-size:200% 100%; animation:sk 1.2s linear infinite }
+  .idea { position:relative; border:1px solid var(--line); border-radius:12px; background:var(--card); padding:11px 40px 12px 14px; cursor:pointer; min-height:96px; outline:none }
+  .idea:hover, .idea:focus-visible { border-color:#3a4553 } .idea.picked { border-color:var(--blue); box-shadow:inset 0 0 0 1px var(--blue) }
+  .idea b { display:block; font-size:14px; font-weight:600; line-height:1.35 }
+  .idea .sit { display:block; opacity:.75; font-size:13px; margin-top:4px }
+  .idea .line { display:block; margin-top:6px; font-size:13px; font-weight:500 }
+  .idea .refresh { position:absolute; top:6px; right:6px; background:none; border:0; color:var(--muted); cursor:pointer; font-size:15px; padding:2px 6px; border-radius:6px; opacity:0; transition:opacity .15s }
+  .idea:hover .refresh, .idea:focus-within .refresh { opacity:1 } .idea .refresh:hover { color:var(--text); background:var(--card2) }
+  .idea.empty { background:none; border-style:dashed; cursor:default }
+  .idea.skel { cursor:default; background:linear-gradient(90deg, var(--card), #1f2630, var(--card)); background-size:200% 100%; animation:sk 1.2s linear infinite }
   @keyframes sk { from { background-position:200% 0 } to { background-position:-200% 0 } }
-  .ideabar { display:flex; gap:10px; align-items:center; margin-top:12px; min-height:40px }
-  .yours { margin-top:18px }
-  #idea { min-height:96px; font-size:14px }
+  .ideabar { margin-top:12px }
+  .own { margin-top:14px } .ownrow { display:flex; gap:8px; margin-top:8px } .ownrow input { flex:1 }
   /* writing */
   .qi { display:flex; gap:12px; align-items:center; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); margin-bottom:8px; font-size:14px }
   .qi .qs { min-width:92px; color:var(--muted); font-size:13px } .qi .qt { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
@@ -126,52 +108,40 @@
   .play { width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer } .play.on { border-color:var(--blue); color:var(--blue) }
   .risk { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:1px 6px; white-space:nowrap } .risk.meme { color:var(--warn); border-color:#5a4423 } .risk.check { border-style:dashed }
   .tagf { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px } .tagf .trend.on { border-color:var(--blue); color:var(--text) }
-  @media (hover:none) { .idea-tools { opacity:1 } .idea.pinned:not(:hover) .idea-tools [data-dismiss] { visibility:visible } }
-  @media (max-width:760px) { .ideas { grid-template-columns:1fr } .up { grid-template-columns:1fr auto } .up .k { grid-column:1 / -1 } .steps { display:none } }
+  @media (hover:none) { .idea .refresh { opacity:1 } }
+  @media (max-width:760px) { .ideas { grid-template-columns:1fr } .up { grid-template-columns:1fr auto } .up .k { grid-column:1 / -1 } }
 </style>
 </head>
 <body>
 <header class="top"><div class="top-in">
   <span class="brand">Noncha <span>· POV scripts</span></span>
-  <span class="steps" id="steps"><a href="#s-ideas"><b>1</b>Ideas</a><span id="stepWriting" style="display:none"> · <a href="#s-writing"><b>2</b>Writing</a></span> · <a href="#s-scripts"><b>3</b>Scripts</a></span>
   <nav class="nav"><button class="on" data-tab="scripts">Scripts</button><button data-tab="sfx">SFX library</button></nav>
   <button class="gear" id="openSettings" title="Rules, cast and notifications" aria-label="Settings">⚙️ Settings</button>
 </div></header>
 
 <div class="page" id="tab-scripts">
-  <!-- 1 ideas -->
   <section class="step" id="s-ideas">
-    <p class="label"><span>Direction</span><span class="lc">optional · used by Brainstorm and Write script</span></p>
     <div class="dirrow">
-      <input id="direction" placeholder="Where do you want to go? e.g. Christmas, school, a road trip, Dad is hiding something…" aria-label="Direction (optional)" title="B = brainstorm · Cmd/Ctrl+Enter = write the idea below">
-      <button class="main" id="brainstorm" title="B">Brainstorm ideas</button>
+      <input id="direction" placeholder="Direction (optional): Christmas, school, Dad is hiding something…" aria-label="Direction">
+      <button class="main" id="brainstorm">New ideas</button>
     </div>
-    <details class="trendbar" id="trendBar"><summary><span class="arr">▸</span> Trending this week <span id="trendDate" style="margin-left:auto"></span></summary>
-      <div class="trends" id="trends"></div>
-      <div class="row" style="margin-top:8px"><button class="link" id="refresh" title="Search the web again">↻ refresh trends</button><span class="hint" style="margin:0">Click a trend to add it to the Direction.</span></div>
-    </details>
-
-    <h2 style="margin-top:28px"><span class="n">1</span> Ideas <span class="r"><span class="status" id="ideaStatus"></span> <button class="link" id="clearIdeas" title="Remove all ideas that are not pinned">clear unpinned</button></span></h2>
-    <div class="ideas" id="ideas"></div>
-    <div class="ideabar"><button class="main" id="writeN" style="display:none">Write scripts</button><span class="hint" id="pickHint" style="margin:0">Tick ideas to write them, or click one to tweak it below.</span></div>
-
-    <div class="yours">
-      <p class="label"><span>Your idea</span><span class="lc">Cmd/Ctrl+Enter writes it</span></p>
-      <textarea id="idea" rows="4" aria-label="Your idea" placeholder="Click an idea above to tweak it here, or write your own:&#10;- POV: Dad whispers 'he won't wake up till spring'&#10;- it's about the garden tortoise"></textarea>
-      <div class="row" style="margin-top:8px"><button class="main" id="go">Write script</button><span class="status" id="status"></span></div>
+    <div class="ideas" id="ideas" aria-label="Ideas"></div>
+    <div class="ideabar" id="ideabar" style="display:none"><button class="main" id="writeN">Write scripts</button></div>
+    <div class="own">
+      <button class="link" id="ownToggle" aria-expanded="false">+ own idea</button>
+      <div class="ownrow" id="ownRow" style="display:none"><input id="idea" placeholder="POV: Dad whispers 'he won't wake up till spring'" aria-label="Your own idea"><button class="main" id="go">Write</button></div>
+      <div class="status" id="status"></div>
     </div>
   </section>
 
-  <!-- 2 writing -->
   <section class="step" id="s-writing" style="display:none">
-    <h2><span class="n">2</span> Writing</h2>
+    <h2>Writing</h2>
     <div id="progress" class="progress" role="status" aria-live="polite" style="display:none"></div>
     <div id="queue" aria-live="polite"></div>
   </section>
 
-  <!-- 3 scripts -->
   <section class="step" id="s-scripts">
-    <h2><span class="n">3</span> Scripts</h2>
+    <h2>Scripts</h2>
     <div id="listView">
       <input id="listSearch" placeholder="Search scripts" aria-label="Search scripts" style="margin-bottom:6px">
       <div id="list"></div>
@@ -244,7 +214,7 @@ const getJSON = async (url) => (await req(url)).json();
 const getText = async (url) => (await req(url)).text();
 const post = (url, body, method = "POST") => req(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 const postJSON = async (url, body, method) => (await post(url, body, method)).json();
-let ideaId = null, ideaTitle = "", cur = null, saveT = null;
+let cur = null, saveT = null;
 localStorage.removeItem("sf-format");  // the Sus / Normal split is gone: everything is sus
 
 // toasts: {action, onAction, onClick, ms}
@@ -269,7 +239,7 @@ function deleteLater(url, label, hide, restore, settled = () => {}) {
 }
 window.addEventListener("pagehide", () => { for (const { url, timer } of pendingDeletes.values()) { clearTimeout(timer); fetch(url, { method: "DELETE", keepalive: true }); } });
 // ids hidden while their delete waits for Undo: a reload from the server must not bring them back
-const hiddenIdeas = new Set(), hiddenScripts = new Set();
+const hiddenScripts = new Set();
 
 const MAX_WAIT = 3 * 60 * 1000;
 const POLL_RETRIES = 5;  // a long job must not die on one failed poll (server busy, laptop asleep, network blip)
@@ -294,117 +264,87 @@ function cancellable(statusEl, onCancel) {
   return ctl;
 }
 
-// direction: one box for brainstorm and writing, remembered between visits
+// direction: one box for "New ideas", ↻ and writing, remembered between visits
 $("#direction").value = localStorage.getItem("sf-direction") || "";
 $("#direction").oninput = () => localStorage.setItem("sf-direction", $("#direction").value);
 
-// trends: collapsed; a click adds the trend to the Direction
-let showHidden = false;
-async function loadTrends() {
-  let t; try { t = await getJSON("/api/trends"); } catch (e) { $("#trendDate").textContent = "couldn't load trends"; return; }
-  const chip = (x) => `<span class="trend" data-name="${esc(x.name)}"><button class="tsel">${esc(x.name)}</button><button class="tx" title="Hide this trend" aria-label="Hide ${esc(x.name)}">✕</button></span>`;
-  const groups = [["game", "Games"], ["slang", "Slang"], ["meme", "Memes"], ["event", "Events"]];
-  $("#trends").innerHTML = groups.map(([g, label]) => { const l = t.items.filter((x) => (x.group || "meme") === g); return l.length ? `<div class="tgroup"><span class="tg">${label}</span>${l.map(chip).join("")}</div>` : ""; }).join("")
-    + (t.hidden && t.hidden.length ? `<div class="tgroup"><button class="link" id="showHidden" style="font-size:12px">hidden (${t.hidden.length}) · ${showHidden ? "hide" : "show"}</button>${showHidden ? t.hidden.map((n) => `<span class="trend hid" data-name="${esc(n)}">${esc(n)}<button class="tx" data-unhide title="Show this trend again">↺</button></span>`).join("") : ""}</div>` : "");
-  if (t.job) {
-    $("#trendDate").textContent = "searching the web…"; $("#refresh").disabled = true;
-    try { await wait(t.job); } catch (e) { $("#trendDate").textContent = "update failed"; $("#refresh").disabled = false; return; }
-    return loadTrends();
-  }
-  $("#refresh").disabled = false;
-  $("#trendDate").textContent = t.updated ? `updated ${t.updated}` : "no trends yet";
-}
-$("#refresh").onclick = async () => { try { await post("/api/trends"); } catch (e) { $("#trendDate").textContent = e.message; } loadTrends(); };
-$("#trends").onclick = async (e) => {
-  if (e.target.id === "showHidden") { showHidden = !showHidden; return loadTrends(); }
-  const b = e.target.closest(".trend"); if (!b) return;
-  if (e.target.closest("[data-unhide]")) { try { await post("/api/trends/unhide", { name: b.dataset.name }); } catch (err) { toast(err.message); } return loadTrends(); }
-  if (e.target.closest(".tx")) { try { await post("/api/trends/hide", { name: b.dataset.name }); loadTrends(); } catch (err) { toast("Couldn't hide: " + err.message); } return; }
-  if (!e.target.closest(".tsel")) return;
-  const d = $("#direction"), v = d.value.trim();
-  if (!v.toLowerCase().includes(b.dataset.name.toLowerCase())) d.value = v ? `${v}, ${b.dataset.name}` : b.dataset.name;
-  d.dispatchEvent(new Event("input")); d.focus();
-};
-
-// ideas
-let ideaRows = [], skeletons = 0;
+// ideas: always SHOW cards. Click = select, ↻ = replace that one, "New ideas" = replace all
+const SHOW = 6;
+let ideaRows = [], loading = null;  // loading = { before: ids on screen when "New ideas" started }
+const picked = new Set(), refreshing = new Set();
 // "may get limited ads" flag on a title: never blocks, the reason is in the tooltip
 const adChip = (reasons) => (reasons || []).length ? `<span class="adrisk" title="${esc("May get limited ads on YouTube: " + reasons.join("; "))}">⚠ ads</span>` : "";
-const picked = new Set();
 const who = (x) => (x.sus_who || "").replace(/[,(].*$/, "").trim() || "Someone";
+const ideaCard = (x, i) => refreshing.has(x.id) ? `<div class="idea skel"></div>` :
+  `<div class="idea ${picked.has(x.id) ? "picked" : ""}" data-i="${i}" role="button" tabindex="0" aria-pressed="${picked.has(x.id)}">
+    <b>${esc(x.title)}${adChip(x.ad_risk)}</b>
+    <span class="sit">${esc(x.situation || x.premise || x.noncha || "")}</span>
+    ${x.sus_line ? `<span class="line">🤫 ${esc(who(x))}: “${esc(x.sus_line)}”</span>` : ""}
+    <button class="refresh" data-refresh title="Another idea in this spot" aria-label="Replace this idea">↻</button>
+  </div>`;
 async function loadIdeas() {
-  let l; try { l = await getJSON("/api/ideas"); } catch (e) { $("#ideaStatus").textContent = "Couldn't load ideas: " + e.message; return; }
-  l = l.filter((x) => !hiddenIdeas.has(x.id));
-  ideaRows = l;
-  $("#ideas").innerHTML = l.map((x, i) => `<div class="idea ${x.pinned ? "pinned" : ""} ${picked.has(x.id) ? "picked" : ""}" data-i="${i}">
-      <input type="checkbox" class="pick" data-pick aria-label="Write a script from this idea" ${picked.has(x.id) ? "checked" : ""}>
-      <button class="idea-main" title="Put this idea in “Your idea” to tweak it"><b>${esc(x.title)}${adChip(x.ad_risk)}</b>
-        <span class="sit">${esc(x.situation || x.premise || x.noncha || "")}</span>
-        ${x.sus_line ? `<span class="line">🤫 ${esc(who(x))}: “${esc(x.sus_line)}”</span>` : x.hint ? `<span class="line">${esc(x.hint)}</span>` : ""}</button>
-      <span class="idea-tools"><button class="pin ${x.pinned ? "on" : ""}" data-pin aria-label="${x.pinned ? "Unpin" : "Pin"} idea" title="${x.pinned ? "Unpin" : "Pin"}">${x.pinned ? "★" : "☆"}</button><button data-dismiss aria-label="Dismiss idea" title="Dismiss">✕</button></span>
-    </div>`).join("") + `<div class="idea skel"></div>`.repeat(skeletons);
-  if (!l.length && !skeletons) $("#ideas").innerHTML = `<p class="hint" style="grid-column:1/-1">No ideas yet — set a direction and hit Brainstorm.</p>`;
+  let l; try { l = await getJSON("/api/ideas"); } catch (e) { toast("Couldn't load ideas: " + e.message); return; }
+  if (loading) l = l.filter((x) => !loading.before.has(x.id));  // while a new batch comes in, only its ideas show
+  ideaRows = l.slice(0, SHOW);
+  const cards = ideaRows.map(ideaCard);
+  while (cards.length < SHOW) cards.push(`<div class="idea ${loading ? "skel" : "empty"}"></div>`);
+  $("#ideas").innerHTML = cards.join("");
   renderWriteN();
 }
 function renderWriteN() {
   [...picked].forEach((id) => { if (!ideaRows.some((x) => x.id === id)) picked.delete(id); });
-  $("#writeN").style.display = picked.size ? "" : "none"; $("#pickHint").style.display = picked.size ? "none" : "";
+  $("#ideabar").style.display = picked.size ? "" : "none";
   $("#writeN").textContent = `Write ${picked.size} script${picked.size === 1 ? "" : "s"}`;
 }
-$("#ideas").onclick = async (e) => {
-  const c = e.target.closest(".idea"); if (!c || c.classList.contains("skel")) return;
-  const x = ideaRows[+c.dataset.i];
-  if (e.target.closest("[data-pick]")) { e.target.checked ? picked.add(x.id) : picked.delete(x.id); c.classList.toggle("picked", e.target.checked); return renderWriteN(); }
-  if (e.target.closest("[data-pin]")) { try { await post(`/api/ideas/${x.id}`, { pinned: !x.pinned }, "PUT"); } catch (err) { toast(err.message); } return loadIdeas(); }
-  if (e.target.closest("[data-dismiss]")) return dismissIdea(x, c);
-  if (!e.target.closest(".idea-main")) return;
-  $("#idea").value = [x.title, x.premise && "Premise: " + x.premise,
-    x.sus_line && `Sus line (${who(x)}${x.sus_where ? ", " + x.sus_where : ""}): “${x.sus_line}”`,
-    (x.escalation || []).length && "Escalation: " + x.escalation.join(" → "),
-    x.punchline && (x.sus_line ? "Reveal: " : "Punchline: ") + x.punchline, x.resus && "Re-sus: " + x.resus, x.noncha && "Noncha: " + x.noncha]
-    .filter(Boolean).map((l) => "- " + l).join("\n");
-  ideaId = x.id; ideaTitle = x.title;
-  $("#idea").focus(); $("#idea").scrollIntoView({ behavior: "smooth", block: "center" });
+function togglePick(card) {
+  const x = ideaRows[+card.dataset.i]; if (!x) return;
+  picked.has(x.id) ? picked.delete(x.id) : picked.add(x.id);
+  card.classList.toggle("picked", picked.has(x.id)); card.setAttribute("aria-pressed", picked.has(x.id));
+  renderWriteN();
+}
+$("#ideas").onclick = (e) => {
+  const c = e.target.closest(".idea[data-i]"); if (!c) return;
+  if (e.target.closest("[data-refresh]")) return refreshIdea(ideaRows[+c.dataset.i]);
+  togglePick(c);
 };
-const REASONS = ["not sus enough", "boring", "seen it", "unsafe", "too far for the title", "doesn't make sense", "other"];
-function dismissIdea(x, card) {
-  if (card.querySelector(".why")) return card.querySelector(".why").remove();
-  card.insertAdjacentHTML("beforeend", `<div class="why"><span>Why not?</span>${REASONS.map((r) => `<button class="chip" data-r="${esc(r)}">${esc(r)}</button>`).join("")}</div>`);
-  card.querySelector(".why").onclick = (e) => {
-    const b = e.target.closest("[data-r]"); if (!b) return;
-    e.stopPropagation(); picked.delete(x.id); renderWriteN();
-    deleteLater(`/api/ideas/${x.id}?reason=${encodeURIComponent(b.dataset.r)}`, "Idea dismissed",
-      () => { hiddenIdeas.add(x.id); card.style.display = "none"; },
-      () => { hiddenIdeas.delete(x.id); loadIdeas(); },
-      () => { hiddenIdeas.delete(x.id); });
-  };
+$("#ideas").addEventListener("keydown", (e) => {
+  const c = e.target.closest(".idea[data-i]"); if (!c || e.target !== c || (e.key !== "Enter" && e.key !== " ")) return;
+  e.preventDefault(); togglePick(c);
+});
+async function refreshIdea(x) {
+  if (!x || loading || refreshing.has(x.id)) return;
+  refreshing.add(x.id); picked.delete(x.id); loadIdeas();
+  try { const { job } = await postJSON(`/api/ideas/${x.id}/replace`, { extra: $("#direction").value }); await wait(job, {}, 3 * 60 * 1000); }
+  catch (e) { toast("Couldn't replace the idea: " + e.message); }
+  refreshing.delete(x.id); loadIdeas();
 }
 $("#writeN").onclick = async () => {
   try {
     const r = await postJSON("/api/queue", { ids: [...picked], direction: $("#direction").value });
     picked.clear(); renderWriteN(); loadIdeas(); pollQueue(); toast(`${r.queued} script${r.queued === 1 ? "" : "s"} queued`);
-    $("#s-writing").scrollIntoView({ behavior: "smooth" });
   } catch (e) { toast(e.message); }
 };
-let brainstorming = false;
 async function brainstorm() {
-  if (brainstorming) return; brainstorming = true;
-  $("#brainstorm").disabled = $("#clearIdeas").disabled = true; const t0 = Date.now();
-  // one fast model call; every idea that passes the filters shows up as soon as it arrives
-  let got = 0; skeletons = 6; loadIdeas();
-  const secs = () => Math.round((Date.now() - t0) / 1000);
-  const tick = setInterval(() => $("#brainstorm").textContent = `Brainstorming… ${secs()}s`, 500);
-  const stop = () => { clearInterval(tick); skeletons = 0; brainstorming = false; $("#brainstorm").textContent = "Brainstorm ideas"; $("#brainstorm").disabled = $("#clearIdeas").disabled = false; loadIdeas(); };
-  const ctl = cancellable($("#ideaStatus"), () => { stop(); $("#ideaStatus").textContent = ""; });
+  if (loading || refreshing.size) return;
+  loading = { before: new Set(ideaRows.map((x) => x.id)) }; picked.clear();
+  const b = $("#brainstorm"), t0 = Date.now(); b.disabled = true; loadIdeas();
+  const tick = setInterval(() => b.textContent = `New ideas… ${Math.round((Date.now() - t0) / 1000)}s`, 500);
+  let got = 0;
   try {
     const { job } = await postJSON("/api/ideas", { extra: $("#direction").value });
-    await wait(job, ctl, 4 * 60 * 1000, (j) => { if ((j.picked || 0) > got) { got = j.picked; skeletons = Math.max(0, 6 - got); loadIdeas(); } });
-    $("#ideaStatus").textContent = `${got} new ideas in ${secs()}s`;
-  } catch (e) { if (!ctl.cancelled) $("#ideaStatus").textContent = "Something went wrong: " + e.message; }
-  ctl.done(); stop();
+    await wait(job, {}, 4 * 60 * 1000, (j) => { if ((j.picked || 0) > got) { got = j.picked; loadIdeas(); } });
+  } catch (e) { toast("New ideas failed: " + e.message); }
+  clearInterval(tick); loading = null; b.textContent = "New ideas"; b.disabled = false; loadIdeas();
 }
 $("#brainstorm").onclick = brainstorm;
-$("#clearIdeas").onclick = async () => { try { await post("/api/ideas/clear"); loadIdeas(); } catch (e) { toast("Couldn't clear: " + e.message); } };
+
+// own idea: collapsed; one line + Write
+$("#ownToggle").onclick = () => {
+  const open = $("#ownRow").style.display === "none";
+  $("#ownRow").style.display = open ? "" : "none"; $("#ownToggle").setAttribute("aria-expanded", open);
+  if (open) $("#idea").focus();
+};
+$("#idea").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#go").click(); } });
 
 // 2 writing: the queue (ticked ideas, 2 at a time) + a single "Write script"
 const fmtS = (s) => s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
@@ -413,7 +353,6 @@ let qState = null, unseen = new Set(), singleRunning = false;
 function updateWritingVisible(items) {
   const active = singleRunning || items.some((x) => !["done", "failed"].includes(x.state) || Date.now() / 1000 - (x.finished || x.at) < 30 * 60);
   $("#s-writing").style.display = active ? "" : "none";
-  $("#stepWriting").style.display = active ? "" : "none";
 }
 function updateTabTitle() { document.title = (unseen.size ? `(${unseen.size} ready) ` : "") + "Noncha · POV Scripts"; }
 async function pollQueue() {
@@ -445,7 +384,7 @@ function progressOf(jj) {
   const step = { variants: 0.05, ranking: 0.3, writing: 0.05, changing: 0.05, checking: 0.4 + 0.15 * (v.round || 0), repairing: 0.45 + 0.15 * (v.round || 0), passed: 1, failed: 1 }[v.phase] ?? 0.02;
   return Math.min(0.98, (att + Math.min(step, 0.97)) / n);
 }
-// where: {status, progress} elements. "Writing" reports under Your idea + the Writing step; Changing/Checking inside the script view
+// where: {status, progress} elements. "Writing" reports under the own idea + the Writing step; Changing/Checking inside the script view
 async function run(url, body, label, where = { status: $("#status"), progress: $("#progress") }) {
   const { status, progress } = where, writing = progress === $("#progress");
   $("#go").disabled = $("#redo").disabled = true; status.textContent = "";
@@ -471,9 +410,8 @@ async function run(url, body, label, where = { status: $("#status"), progress: $
 }
 const inView = () => ({ status: $("#renderStatus"), progress: $("#svProgress") });
 $("#go").onclick = () => {
-  if (!$("#idea").value.trim() && !$("#direction").value.trim()) return ($("#status").textContent = "Write an idea, or set a direction.");
-  if (ideaId && !$("#idea").value.includes(ideaTitle)) ideaId = null;  // the user replaced the idea with their own
-  run("/api/generate", { idea: $("#idea").value, trend: "", idea_id: ideaId, direction: $("#direction").value }, "Writing");
+  if (!$("#idea").value.trim()) return $("#idea").focus();
+  run("/api/generate", { idea: $("#idea").value, trend: "", idea_id: null, direction: $("#direction").value }, "Writing");
 };
 
 // 3 scripts: list with search; a click opens the script view
@@ -488,7 +426,7 @@ function renderList() {
   const all = scriptList.filter((s) => !hiddenScripts.has(s.id) && (!q || s.title.toLowerCase().includes(q)));
   const l = q || showAllScripts ? all : all.slice(0, 12);
   $("#list").innerHTML = l.map((s) => `<div class="item" data-id="${s.id}"><span class="v" title="${s.vote ? "you voted " + s.vote : "no vote"}">${s.vote === "up" ? "👍" : s.vote === "down" ? "👎" : ""}</span><span class="t">${unseen.has(s.id) ? "● " : ""}${esc(s.title)}</span>${s.status === "rendered" ? `<span class="tag-st rendered">rendered</span>` : ""}<span class="d">${s.id.slice(6, 8)}/${s.id.slice(4, 6)} ${s.id.slice(9, 11)}:${s.id.slice(11, 13)}</span><button class="x" data-del="${s.id}" title="Delete" aria-label="Delete script">✕</button></div>`).join("")
-    || `<p class="hint">${scriptList.length ? "No match." : "No scripts yet — tick ideas and press Write, or write your own idea."}</p>`;
+    || `<p class="hint">${scriptList.length ? "No match." : "No scripts yet."}</p>`;
   if (!q && all.length > 12) $("#list").insertAdjacentHTML("beforeend", `<button class="link" id="allScripts" style="margin-top:8px">${showAllScripts ? "show latest 12" : `show all (${all.length})`}</button>`);
 }
 $("#list").onclick = (e) => {
@@ -744,11 +682,10 @@ const loadRules = textPanel("rules", "/api/rules", "rules");
 const loadCast = textPanel("cast", "/api/cast", "cast");
 window.addEventListener("beforeunload", (e) => { if (Object.values(pending).some(Boolean) || saveT) { e.preventDefault(); e.returnValue = ""; } });
 
-// keyboard: B = brainstorm, Cmd/Ctrl+Enter in Direction or idea = write, Esc closes drawers
+// keyboard: B = new ideas, Esc closes drawers
 document.addEventListener("keydown", (e) => {
   const typing = e.target.closest ? e.target.closest("input, textarea, select, [contenteditable]") : null;
   if (e.key === "Escape") { openSettings(false); if (typing) e.target.blur(); return; }
-  if ((e.key === "Enter") && (e.metaKey || e.ctrlKey) && (e.target.id === "idea" || e.target.id === "direction")) { e.preventDefault(); $("#go").click(); return; }
   if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "b" || e.key === "B") && $("#tab-scripts").style.display !== "none" && !$("#settings").classList.contains("on")) { e.preventDefault(); brainstorm(); }
 });
 
@@ -758,7 +695,6 @@ document.querySelector(".nav").onclick = (e) => {
   document.querySelectorAll(".nav button").forEach((x) => x.classList.toggle("on", x === b));
   $("#tab-scripts").style.display = b.dataset.tab === "scripts" ? "" : "none";
   $("#tab-sfx").style.display = b.dataset.tab === "sfx" ? "" : "none";
-  $("#steps").style.visibility = b.dataset.tab === "scripts" ? "" : "hidden";
   if (b.dataset.tab === "sfx") loadSfx();
 };
 
@@ -854,7 +790,7 @@ $("#sfxAdd").onclick = async () => {
   $("#sfxAdd").disabled = false;
 };
 
-loadTrends(); loadIdeas(); loadRules(); loadCast(); loadList(); pollQueue();
+loadIdeas(); loadRules(); loadCast(); loadList(); pollQueue();
 </script>
 </body>
 </html>

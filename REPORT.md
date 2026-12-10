@@ -1,3 +1,70 @@
+# Simpler Scripts page: 6 unique ideas: report (10 Dec 2026)
+
+Backup before this round: `../script-factory-data-backup-20261210c/`. Nothing in `data/` changed: after all tests and the server
+restart, `data/` is identical to the backup. **No model calls and no ElevenLabs calls were made.** The brainstorm was tested with
+a fake `claude` CLI (fixture ideas, streamed line by line) on a scratch copy of the app and its data, on port 7791.
+
+## What the page shows now
+Header (Scripts / SFX library / Settings), one direction input + **New ideas**, exactly 6 idea cards (2 columns, 1 on mobile),
+**Write N scripts** when cards are selected, a collapsed **+ own idea**, the Writing queue (only while something runs) and the
+scripts list with search and the script view. Nothing else.
+- Gone from the UI: step numbers (headings and header links), the Direction label and its helper text, the Trending this week
+  bar, pin ☆/★, the dismiss "Why not?" popup, "clear unpinned", the tick hint, the Cmd/Ctrl+Enter label, the big Your idea box
+  and "click an idea to copy it". The empty scripts list now just says "No scripts yet."
+- A card is title + ⚠ ads chip, one-line situation and the sus line. Click (or Enter/Space) selects it (blue border).
+- **New ideas** shows 6 skeleton cards; the new ideas fill them as they pass the checks. Then the 6 new ones are on screen.
+- **↻** on a card replaces only that idea, in the same spot; the new one must differ from the other 5.
+- **+ own idea** opens one input + Write (Enter works too); it writes through the same full gate as before.
+- Trends still feed the brainstorm on the server (`visible_trends()`), and they still refresh by themselves when older than 3 days.
+- Kept: the B key starts New ideas (it was there before).
+
+## Uniqueness (brainstorm.py)
+`fast_run()` now aims at 6 (`FAST_TARGET`) and asks the model for more than it needs (14 for 6, 5 for a single ↻).
+Every idea on screen must differ from every other one (`batch_conflict()`) on:
+- format;
+- mechanic: near-identical labels count as one (`same_mechanic()`: "the reason is dumb" = "the real reason is dumb");
+- setting;
+- who says the sus line (normalised to a cast role);
+- the sus line's key words: no shared dark word at all ("stopped moving", "bury", "gone"…), neutral verbs like keep/make excepted;
+- who it is about: at most one line about "him", one about "her", one about "them";
+- the kind of dark (body, burying, deleting/gone, getting rid of, locked away, silencing, cooking): one of each.
+
+Against the past (`echoes()`): a sus line that reuses a two-word key phrase or the same idea as one of the last 50 ideas or any
+saved script title is rejected; the old title / premise / payoff checks against the whole history still run. The prompt asks
+for all of this and says "variety means other mechanics, not softer lines"; the dark/extreme sus rules are unchanged.
+If fewer than 6 pass, another round runs (max 4 rounds), with the ideas already chosen in the prompt. If a later round fails,
+the ideas that already passed are kept. A ↻ uses the same code with the 5 other cards as fixed neighbours.
+
+Tested with fixtures: one round gave 6 unique ideas and rejected a second Big Sister line, a second "her" line and a
+"stopped moving" echo of the history. A first round of only clashing ideas (all Mom, two "her", same format) triggered a second
+round, which completed the 6. ↻ gave one idea that differs from the other 5. A round that fails after 1 good idea keeps that idea.
+
+## ⚠ ads chip (script_check.py)
+`ad_risk()` has new categories, so the same kind of dark gets the same chip:
+- implied death / a body that doesn't move ("stopped moving", "won't wake up", "the body", "cover him up", "dead");
+- burial ("bury", "grave", "dig a hole");
+- silencing someone ("your brother silent", "shut him up", "keep her quiet");
+- getting rid of / deleting a person ("deleting Noncha", "get rid of him", "he has to go", "make him disappear");
+- restraining someone ("tie him down", "hold her down", "lock him in");
+- cooking or eating a person.
+
+On the 10 stored ideas: both "stopped moving", "bury him before the frost", "bury the queen", "silent by Friday", "deleting
+Noncha" and "tie him down" are now flagged next to "keep him under" and "sign here for the head". Only "hold still, I'll get him
+in one go" has no chip. Harmless titles ("he has to go to school", "shut up and dance", "delete your account") stay clean.
+It is still only a chip, never a block.
+
+## Server (server.py)
+- `make_ideas()` saves new ideas in arrival order before the old ones; `GET /api/ideas` returns the first 6 in stored order
+  (`IDEA_SHOW`). ideas.json still keeps 10; older ones live in the history for the no-repeat check.
+- New `POST /api/ideas/<id>/replace` (job) → `replace_idea()`: the old idea goes to the history as shown (not dismissed).
+- Pin, clear and dismiss endpoints still exist but the page no longer uses them.
+
+## Not sure about / open
+- **Stricter = more rounds.** Six ideas that differ on seven points (one speaker each, one "him") is a lot to ask. When the model
+  keeps repeating Mom + "him", a batch takes 2-3 calls instead of 1. Not measured on the real model.
+- **The 7-day expiry** of unused ideas still runs: after a week without New ideas the page shows empty dashed slots.
+- The ad chip is still a keyword list: "hold still, I'll get him in one go" (implied) is not flagged.
+
 # Review fixes: frontend, security, quality checks, variety, title flag: report (10 Dec 2026)
 
 One commit per section (A-E). Backup before this round: `../script-factory-data-backup-20261210b/`. Nothing in `data/` was
