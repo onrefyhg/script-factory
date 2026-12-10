@@ -250,13 +250,68 @@ def rules():
     return RULES.read_text() if RULES.exists() else (APP / "rules.default.md").read_text()
 
 
-def claude(prompt, web=False):
-    cmd = [CLAUDE, "-p", prompt, "--output-format", "text"] + (["--allowedTools", "WebSearch"] if web else [])
-    p = subprocess.run(cmd, cwd=str(DATA), capture_output=True, text=True, timeout=900)
-    if p.returncode != 0 or not p.stdout.strip():
-        raise RuntimeError((p.stderr or p.stdout or "claude failed").strip()[-500:])
-    t = re.sub(r"^```\w*\n|\n```$", "", p.stdout.strip()).strip()
+FAST_MODEL = "haiku"    # simple yes/no checks
+STRONG_MODEL = ""       # writing, tournament, joke and not-guessable checks: the CLI's default model
+CLI_FLAGS = ["--strict-mcp-config", "--disable-slash-commands"]  # no MCP servers or skills: faster start
+
+
+def claude_cmd(prompt, web=False, model=None, stream=False):
+    cmd = [CLAUDE, "-p", prompt] + CLI_FLAGS
+    cmd += ["--output-format", "stream-json", "--verbose", "--include-partial-messages"] if stream else ["--output-format", "text"]
+    cmd += ["--allowedTools", "WebSearch"] if web else ["--tools", ""]
+    if model:
+        cmd += ["--model", model]
+    return cmd
+
+
+def clean_reply(text):
+    t = re.sub(r"^```\w*\n|\n```$", "", text.strip()).strip()
     return re.sub(r"^-{3,}\s*\n|\n\s*-{3,}$", "", t).strip()
+
+
+def claude(prompt, web=False, model=None, tries=3):
+    """One model call through the CLI. A failed call (nonzero exit / empty answer) is retried: one hiccup
+    must not throw away minutes of work. The error keeps the exit code and the end of stdout, not only stderr
+    (stderr usually only holds the sign-in expiry warning)."""
+    err = ""
+    for k in range(tries):
+        cancelled()
+        p = subprocess.run(claude_cmd(prompt, web, model), cwd=str(DATA), capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
+        if p.returncode == 0 and p.stdout.strip():
+            return clean_reply(p.stdout)
+        stderr = "\n".join(l for l in (p.stderr or "").splitlines() if "sign-in ends" not in l and "claude auth login" not in l)
+        err = f"claude exit {p.returncode}: {(stderr or p.stdout or 'no answer').strip()[-400:]}"
+        gate_log(f"cli retry {k + 1}/{tries}: {err}")
+        time.sleep(3 * (k + 1))
+    raise RuntimeError(err)
+
+
+def claude_stream(prompt, on_line, model=None):
+    """Streams the answer and calls on_line(line) for every complete line as it arrives. Returns the full text."""
+    for k in range(2):
+        p = subprocess.Popen(claude_cmd(prompt, model=model, stream=True), cwd=str(DATA), stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, text=True)
+        buf, full = "", ""
+        for raw in p.stdout:
+            try:
+                ev = json.loads(raw)
+            except ValueError:
+                continue
+            if ev.get("type") == "stream_event":
+                d = (ev.get("event") or {}).get("delta") or {}
+                if d.get("type") == "text_delta":
+                    buf += d.get("text", "")
+                    full += d.get("text", "")
+                    while "\n" in buf:
+                        line, buf = buf.split("\n", 1)
+                        on_line(line)
+        p.wait()
+        if buf.strip():
+            on_line(buf)
+        if full.strip():
+            return full
+        time.sleep(3)
+    raise RuntimeError("claude gave no answer (twice)")
 
 
 def json_array(text):
