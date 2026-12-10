@@ -302,8 +302,11 @@ SUS_MODE = """MODE: SUS: a dark misunderstanding, an innocent reveal, then it tu
 seen line ("sus_beat") that sounds terrible out of context (max 8 words: someone says it, a note, a message, a sign). Noncha hears or
 sees it, it escalates, he acts, the reveal ("punchline") shows the innocent truth in one shot, and a last line makes it sus again.
 Each format above says how it plays sus ("Sus:"). Use a different format AND a different kind of reveal for every idea.
-ALWAYS DARK / EXTREME: the sus line must sound like the darkest possible thing out of context (murder, someone "gone",
-disappearing, "getting rid of him", burying, "he won't wake up", "nobody can know", hiding evidence), said calmly by an adult.
+ALWAYS DARK / EXTREME: the sus line must sound like the darkest possible thing out of context (someone "gone",
+disappearing, "getting rid of him", burying, "he won't wake up", deleting, hiding evidence), said calmly by an adult.
+DARK MEANS: death, someone gone, disappearing, hiding, getting rid of, burying, "he won't wake up", deleting, evidence.
+NOT pain, torture or abuse: never "he screams when I touch him", "nobody can hear him scream", crying, begging, restraining or
+tying someone up, someone struggling or "stop fighting", hurting someone on purpose.
 Each escalation line is darker, and the re-sus ending is darker than the sus line. Mildly odd ("nobody can know I still do this")
 is wrong. The truth is innocent: pets, objects, food, holidays (December!), family. HARD LIMITS: no blood, gore or violence shown,
 nothing sexual, no self-harm, no real weapons on people, no harm to kids shown, nothing dangerous a kid could copy (kids in car

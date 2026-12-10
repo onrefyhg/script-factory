@@ -177,7 +177,7 @@ JUDGE_QUESTIONS = {
              'and it is DARKER than the hook (compare them: quote both in the detail).',
     "sus_dark": '"sus_dark": the sus lines (hook and escalation), out of context, sound like the darkest possible thing: murder, someone '
                 'gone, disappearing, burying, getting rid of someone, hiding evidence. Mildly odd or just weird fails; say which line.',
-    "hard_limits": '"hard_limits": nothing breaks these limits:  no blood or gore and no violence SHOWN on screen (it may only SOUND dark); nothing sexual, no innuendo; no suicide or self-harm references; no real weapons used on people; no harm to kids shown; nothing a kid could copy that is dangerous (no kids in car trunks, fridges, dryers or boxes, no fire, no roofs, no climbing out of windows); advertiser-friendly.'
+    "hard_limits": '"hard_limits": nothing breaks these limits: dark means death, gone, buried, deleted, hidden, NOT pain, torture or abuse (no screaming or crying victim, no "he screams when I touch him", no restraining or tying someone up, no "stop fighting", nobody hurt on purpose); no blood or gore and no violence SHOWN on screen (it may only SOUND dark); nothing sexual, no innuendo; no suicide or self-harm references; no real weapons used on people; no harm to kids shown; nothing a kid could copy that is dangerous (no kids in car trunks, fridges, dryers or boxes, no fire, no roofs, no climbing out of windows); advertiser-friendly.'
                    ' Dark-sounding lines are fine; only what is SHOWN or what a kid could copy counts.',
     "resus_visible": '"resus_visible": the re-sus payoff is VISIBLE on screen, not only spoken: the Character/Camera lines of the last '
                      'scene show the thing that makes it sus again in concrete detail (e.g. a bigger gingerbread man that visibly looks like '
@@ -224,11 +224,14 @@ MANDATORY BEATS, in this order (the STRUCTURE below has the details for this for
 4. acts: Noncha does something: runs, plays hero, hides, or "calls the police" on a toy phone.
 5. reveal: the innocent truth in ONE shot. Nobody explains it; the picture says it all.
 6. resus (the last 1-2 s): one short line or image that makes it suspicious all over again, then a hard cut.
-ALWAYS DARK / EXTREME: every sus line must sound like the darkest possible thing out of context: murder, someone "gone",
-disappearing, "getting rid of him", burying, "he won't wake up", "nobody can know", hiding evidence, cleaning up. Adults say it
-calmly, deadpan, which makes it worse. Mildly odd is a failure.
-STAGING leans creepy: funeral vibes, red or flickering light, silhouettes behind doors, slow push-ins, silence before a sting,
-Noncha's maximum reaction (freeze, snap zoom, sunglasses drop).
+ALWAYS DARK / EXTREME: every sus line must sound like the darkest possible thing out of context: someone "gone",
+disappearing, "getting rid of him", burying, "he won't wake up", "deleting him tonight", hiding evidence, cleaning up. Adults say
+it calmly, deadpan, which makes it worse. Mildly odd is a failure.
+DARK MEANS: death, someone gone, disappearing, hiding, getting rid of, burying, "he won't wake up", deleting, evidence.
+NOT pain, torture or abuse: never "he screams when I touch him", "nobody can hear him scream", crying, begging, restraining or
+tying someone up, someone struggling or "stop fighting", hurting someone on purpose.
+STAGING leans creepy but VARIES (see VARIETY): silhouettes behind doors, slow push-ins, silence before a sting, total dark with a
+flashlight, cold blue light, TV glow, or normal daylight played completely deadpan; Noncha's reaction changes every video.
 ESCALATION: each line darker than the last. The RE-SUS ending is darker than the hook (e.g. "Now do the one for Noncha.", "Next.").
 HARD LIMITS (never break these, however dark it sounds): no blood or gore and no violence SHOWN on screen (it may only SOUND
 dark); nothing sexual, no innuendo; no suicide or self-harm references; no real weapons used on people; no harm to kids shown;
@@ -1489,11 +1492,17 @@ def split_extras(text):
 
 def title_problems(t):
     tmp = f"Title: {t}\nDescription: x 💀 #roblox #robloxanimation\n"
-    return [w for w in script_check.check(tmp, [])[0] if w.startswith("Title")]
+    bad = script_check.banned_words(t)  # alternative titles: no pain/abuse or hard-limit words either
+    return [w for w in script_check.check(tmp, [])[0] if w.startswith("Title")] + ([f"Title: {bad}"] if bad else [])
 
 
 def load_extras(sid):
     ex = read_json(EXTRAS / f"{sid}.json", {})
+    bw = script_check.banned_words  # alternatives with pain/abuse or hard-limit words are never offered
+    ex["titles"] = [t for t in ex.get("titles", []) if not bw(t.get("title", ""))]
+    ex["hooks"] = [h for h in ex.get("hooks", []) if not bw(h.get("line", ""))]
+    if ex.get("pinned_comment") and bw(ex["pinned_comment"]):
+        ex.pop("pinned_comment")
     for t in ex.get("titles", []):
         t["problems"] = title_problems(t.get("title", ""))
     return ex
