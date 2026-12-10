@@ -489,7 +489,7 @@ def make_ideas(extra, format_name="sus", like_id=None, surprise=False):
         partial.append(it)
         ids = {x["id"] for x in partial}
         with ILOCK:
-            save_ideas(partial + [i for i in ideas() if i["id"] not in ids])
+            save_ideas(prune_ideas(partial + [i for i in ideas() if i["id"] not in ids]))
         job_update(picked=len(partial), ids=[x["id"] for x in partial])
 
     def stream(prompt, on_line):
@@ -505,41 +505,49 @@ def make_ideas(extra, format_name="sus", like_id=None, surprise=False):
     if not chosen:
         raise RuntimeError("no idea survived the checks; try again or change the direction")
     new = [as_idea(c, batch, now, format_name) for c in chosen]
-    ids = {i["id"] for i in new}
     with ILOCK:
         brainstorm.remember(new)
-        save_ideas(prune_ideas(new + [i for i in ideas() if i["id"] not in ids]))
+        brainstorm.remember(ideas())  # the old screen: already shown, kept in the history only
+        save_ideas(new[:IDEA_SHOW])   # fewer than IDEA_SHOW passed: the page shows empty spots with a ↻ to fill them
     return "ideas"
 
 
-def replace_idea(idea_id, extra=""):
-    """The ↻ on one card: one new idea in its place that also differs from the other ideas on screen."""
-    wait_for_trends()
-    with ILOCK:
-        shown = ideas()[:IDEA_SHOW]
-    old = next((i for i in shown if i["id"] == idea_id), None)
-    if not old:
-        raise ValueError("this idea is no longer on screen")
-    others = [i for i in shown if i["id"] != idea_id]
+REPLACE_LOCK = threading.Lock()
 
-    def stream(prompt, on_line):
-        return claude_stream(prompt, on_line, model=BRAINSTORM_MODEL, effort="low")
-    with ILOCK:
-        brainstorm.remember([old])  # shown, not dismissed
-    chosen, report = brainstorm.fast_run(stream, visible_trends(), extra, [SCRIPTS, DATA / "trash", DATA / "archive"],
-                                         cast=cast_for_brainstorm(), taste=taste_text(), variety=variety_text(),
-                                         banned=script_check.banned_words, target=1, keep=others)
-    if not chosen:
-        raise RuntimeError("no new idea passed the checks; try again")
-    it = as_idea(chosen[0], old.get("batch") or uuid.uuid4().hex[:6], time.time())
-    with ILOCK:
-        items = ideas()
-        at = next((k for k, i in enumerate(items) if i["id"] == idea_id), 0)
-        items = [i for i in items if i["id"] != idea_id]
-        items.insert(min(at, len(items)), it)
-        brainstorm.remember([it])
-        save_ideas(items)
-    return it["id"]
+
+def replace_idea(idea_id=None, extra=""):
+    """The ↻ on one card (or on an empty spot, idea_id None): one new idea that differs from the other ideas on screen.
+    One at a time: a second ↻ waits, then sees the first one's new idea as a neighbour."""
+    wait_for_trends()
+    with REPLACE_LOCK:
+        with ILOCK:
+            shown = ideas()[:IDEA_SHOW]
+        old = next((i for i in shown if i["id"] == idea_id), None) if idea_id else None
+        if idea_id and not old:
+            raise ValueError("this idea is no longer on screen")
+        if not idea_id and len(shown) >= IDEA_SHOW:
+            raise ValueError("there is no empty spot")
+        others = [i for i in shown if i["id"] != idea_id]
+
+        def stream(prompt, on_line):
+            return claude_stream(prompt, on_line, model=BRAINSTORM_MODEL, effort="low")
+        if old:
+            with ILOCK:
+                brainstorm.remember([old])  # shown, not dismissed
+        chosen, report = brainstorm.fast_run(stream, visible_trends(), extra, [SCRIPTS, DATA / "trash", DATA / "archive"],
+                                             cast=cast_for_brainstorm(), taste=taste_text(), variety=variety_text(),
+                                             banned=script_check.banned_words, target=1, keep=others)
+        if not chosen:
+            raise RuntimeError("no new idea passed the checks; try again")
+        it = as_idea(chosen[0], (old or {}).get("batch") or uuid.uuid4().hex[:6], time.time())
+        with ILOCK:
+            items = ideas()
+            at = next((k for k, i in enumerate(items) if i["id"] == idea_id), len(items)) if idea_id else len(items)
+            items = [i for i in items if i["id"] != idea_id]
+            items.insert(min(at, len(items)), it)
+            brainstorm.remember([it])
+            save_ideas(prune_ideas(items))
+        return it["id"]
 
 
 ILOCK = threading.Lock()
@@ -597,7 +605,6 @@ def queue_worker():
         gate_log(f"queue: {q['title']}: {q['state']} in {round(time.time() - q['started'])}s, phases {q['phases']}")
 
 
-IDEA_DAYS = 7
 
 
 def ideas():
@@ -608,11 +615,7 @@ def ideas():
     for i in items:  # older files had no ids
         i.setdefault("id", uuid.uuid4().hex[:8])
         i.setdefault("pinned", False)
-    old = [i for i in items if not i["pinned"] and time.time() - i.get("created", time.time()) > IDEA_DAYS * 86400]
-    if old:  # unpinned ideas older than a week disappear (they stay in the history)
-        brainstorm.remember(old)
-        items = [i for i in items if i not in old]
-    return items
+    return items  # only what is on screen (max IDEA_SHOW, no expiry): everything older lives in the history
 
 
 def write_atomic(p, text):
@@ -1314,8 +1317,7 @@ def cast_for_script():
             + "\n".join(rows))
 
 
-IDEA_MAX = 10  # kept in ideas.json (older ones only live in the history)
-IDEA_SHOW = 6  # the page always shows this many
+IDEA_SHOW = 6  # ideas.json holds only the cards on screen; older ideas live in the history for the no-repeat check
 REACTIONS = DATA / "reactions.json"  # the user's 👍/👎 on scripts and reasons for dismissed ideas (newest last)
 DISMISS_REASONS = ["not sus enough", "boring", "seen it", "unsafe", "doesn't make sense", "other"]
 
@@ -1350,11 +1352,11 @@ def idea_list(items):
 
 
 def prune_ideas(items):
-    """Ideas beyond the first IDEA_MAX leave ideas.json (they stay in the history for the no-repeat check)."""
-    gone = items[IDEA_MAX:]
+    """Ideas beyond the first IDEA_SHOW leave ideas.json (they stay in the history for the no-repeat check)."""
+    gone = items[IDEA_SHOW:]
     if gone:
         brainstorm.remember(gone)
-    return items[:IDEA_MAX]
+    return items[:IDEA_SHOW]
 
 
 def idea_used(idea_id):
@@ -1789,8 +1791,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, trends_state())
         if p.split("?")[0] == "/api/ideas":
             with ILOCK:
-                items = prune_ideas(ideas())
-                save_ideas(items)  # persist ids for old files
+                items = ideas()  # read only: a page load never rewrites ideas.json (New ideas does that)
             return self.send(200, idea_list(items))
         if p == "/api/rules":
             return self.send(200, rules(), "text/plain")
@@ -1891,6 +1892,8 @@ class H(BaseHTTPRequestHandler):
             for it in got:
                 enqueue(it, b.get("direction", ""))
             return self.send(200, {"queued": len(got)})
+        if p == "/api/ideas/fill":  # the ↻ on an empty spot
+            return self.send(200, {"job": job(lambda: replace_idea(None, b.get("extra", "")))})
         m = re.fullmatch(r"/api/ideas/([a-f0-9]+)/replace", p)
         if m:  # the ↻ on one card
             return self.send(200, {"job": job(lambda: replace_idea(m.group(1), b.get("extra", "")))})

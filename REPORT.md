@@ -13,7 +13,13 @@ scripts list with search and the script view. Nothing else.
   and "click an idea to copy it". The empty scripts list now just says "No scripts yet."
 - A card is title + ⚠ ads chip, one-line situation and the sus line. Click (or Enter/Space) selects it (blue border).
 - **New ideas** shows 6 skeleton cards; the new ideas fill them as they pass the checks. Then the 6 new ones are on screen.
-- **↻** on a card replaces only that idea, in the same spot; the new one must differ from the other 5.
+- **↻** on a card replaces only that idea, in the same spot; the new one must differ from the other 5. Two ↻ at once run one
+  after the other on the server, so the second one sees the first one's new idea.
+- **ideas.json holds only the screen** (max 6, no 7-day expiry any more). When a selected idea is written, or fewer than 6
+  pass, its spot stays empty (dashed) with a ↻ that fills it (`POST /api/ideas/fill`). An old idea never slides in: it was never
+  checked against the others. Older ideas live in the history for the no-repeat check.
+- A page load never writes ideas.json. The 4 extra ideas stored from before this change (10 → 6) leave the file with the first
+  New ideas (all 10 are already in the history).
 - **+ own idea** opens one input + Write (Enter works too); it writes through the same full gate as before.
 - Trends still feed the brainstorm on the server (`visible_trends()`), and they still refresh by themselves when older than 3 days.
 - Kept: the B key starts New ideas (it was there before).
@@ -23,6 +29,8 @@ scripts list with search and the script view. Nothing else.
 Every idea on screen must differ from every other one (`batch_conflict()`) on:
 - format;
 - mechanic: near-identical labels count as one (`same_mechanic()`: "the reason is dumb" = "the real reason is dumb");
+- what the reveal is about (`reveal_topic()`: pet/animal, surprise/present, food, toy/costume, school/show, game, plant,
+  decorations): "the plan was about a pet" and "the secret was about a pet" can't share a screen;
 - setting;
 - who says the sus line (normalised to a cast role);
 - the sus line's key words: no shared dark word at all ("stopped moving", "bury", "gone"…), neutral verbs like keep/make excepted;
@@ -34,6 +42,9 @@ saved script title is rejected; the old title / premise / payoff checks against 
 for all of this and says "variety means other mechanics, not softer lines"; the dark/extreme sus rules are unchanged.
 If fewer than 6 pass, another round runs (max 4 rounds), with the ideas already chosen in the prompt. If a later round fails,
 the ideas that already passed are kept. A ↻ uses the same code with the 5 other cards as fixed neighbours.
+
+Review round tested on the scratch server too: a written idea leaves an empty spot (no slide-in), ↻ on the spot fills it, two
+replaces sent at once both finished with no conflict on screen, and a fill with no model answer shows a toast and the empty spot again.
 
 Tested with fixtures: one round gave 6 unique ideas and rejected a second Big Sister line, a second "her" line and a
 "stopped moving" echo of the history. A first round of only clashing ideas (all Mom, two "her", same format) triggered a second
@@ -54,15 +65,18 @@ in one go" has no chip. Harmless titles ("he has to go to school", "shut up and 
 It is still only a chip, never a block.
 
 ## Server (server.py)
-- `make_ideas()` saves new ideas in arrival order before the old ones; `GET /api/ideas` returns the first 6 in stored order
-  (`IDEA_SHOW`). ideas.json still keeps 10; older ones live in the history for the no-repeat check.
-- New `POST /api/ideas/<id>/replace` (job) → `replace_idea()`: the old idea goes to the history as shown (not dismissed).
+- `make_ideas()` saves new ideas in arrival order; at the end ideas.json is only the new batch. `GET /api/ideas` returns the
+  first 6 (`IDEA_SHOW`) and is read-only.
+- New `POST /api/ideas/<id>/replace` and `POST /api/ideas/fill` (jobs) → `replace_idea()`, one at a time (`REPLACE_LOCK`):
+  the old idea goes to the history as shown (not dismissed).
 - Pin, clear and dismiss endpoints still exist but the page no longer uses them.
 
 ## Not sure about / open
 - **Stricter = more rounds.** Six ideas that differ on seven points (one speaker each, one "him") is a lot to ask. When the model
   keeps repeating Mom + "him", a batch takes 2-3 calls instead of 1. Not measured on the real model.
-- **The 7-day expiry** of unused ideas still runs: after a week without New ideas the page shows empty dashed slots.
+- **Trends only refresh at server start** (when older than 3 days); the refresh button is gone from the page. A server that runs
+  for more than 3 days keeps the old trends until it restarts.
+- The Writing queue keeps a finished item visible for 30 minutes (as before); it is hidden when nothing ran recently.
 - The ad chip is still a keyword list: "hold still, I'll get him in one go" (implied) is not flagged.
 
 # Review fixes: frontend, security, quality checks, variety, title flag: report (10 Dec 2026)

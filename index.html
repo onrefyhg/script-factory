@@ -44,7 +44,7 @@
   .idea .line { display:block; margin-top:6px; font-size:13px; font-weight:500 }
   .idea .refresh { position:absolute; top:6px; right:6px; background:none; border:0; color:var(--muted); cursor:pointer; font-size:15px; padding:2px 6px; border-radius:6px; opacity:0; transition:opacity .15s }
   .idea:hover .refresh, .idea:focus-within .refresh { opacity:1 } .idea .refresh:hover { color:var(--text); background:var(--card2) }
-  .idea.empty { background:none; border-style:dashed; cursor:default }
+  .idea.empty { background:none; border-style:dashed; cursor:default } .idea.empty .refresh { opacity:1; top:50%; right:50%; transform:translate(50%,-50%); font-size:18px }
   .idea.skel { cursor:default; background:linear-gradient(90deg, var(--card), #1f2630, var(--card)); background-size:200% 100%; animation:sk 1.2s linear infinite }
   @keyframes sk { from { background-position:200% 0 } to { background-position:-200% 0 } }
   .ideabar { margin-top:12px }
@@ -272,6 +272,7 @@ $("#direction").oninput = () => localStorage.setItem("sf-direction", $("#directi
 const SHOW = 6;
 let ideaRows = [], loading = null;  // loading = { before: ids on screen when "New ideas" started }
 const picked = new Set(), refreshing = new Set();
+let filling = 0;  // empty spots being filled by ↻
 // "may get limited ads" flag on a title: never blocks, the reason is in the tooltip
 const adChip = (reasons) => (reasons || []).length ? `<span class="adrisk" title="${esc("May get limited ads on YouTube: " + reasons.join("; "))}">⚠ ads</span>` : "";
 const who = (x) => (x.sus_who || "").replace(/[,(].*$/, "").trim() || "Someone";
@@ -287,7 +288,9 @@ async function loadIdeas() {
   if (loading) l = l.filter((x) => !loading.before.has(x.id));  // while a new batch comes in, only its ideas show
   ideaRows = l.slice(0, SHOW);
   const cards = ideaRows.map(ideaCard);
-  while (cards.length < SHOW) cards.push(`<div class="idea ${loading ? "skel" : "empty"}"></div>`);
+  for (let k = 0; k < filling && cards.length < SHOW; k++) cards.push(`<div class="idea skel"></div>`);
+  while (cards.length < SHOW) cards.push(loading ? `<div class="idea skel"></div>`
+    : `<div class="idea empty"><button class="refresh" data-fill title="Fill this spot with a new idea" aria-label="Fill this spot with a new idea">↻</button></div>`);
   $("#ideas").innerHTML = cards.join("");
   renderWriteN();
 }
@@ -303,6 +306,7 @@ function togglePick(card) {
   renderWriteN();
 }
 $("#ideas").onclick = (e) => {
+  if (e.target.closest("[data-fill]")) return fillSpot();
   const c = e.target.closest(".idea[data-i]"); if (!c) return;
   if (e.target.closest("[data-refresh]")) return refreshIdea(ideaRows[+c.dataset.i]);
   togglePick(c);
@@ -318,6 +322,13 @@ async function refreshIdea(x) {
   catch (e) { toast("Couldn't replace the idea: " + e.message); }
   refreshing.delete(x.id); loadIdeas();
 }
+async function fillSpot() {
+  if (loading || ideaRows.length + filling >= SHOW) return;
+  filling++; loadIdeas();
+  try { const { job } = await postJSON("/api/ideas/fill", { extra: $("#direction").value }); await wait(job, {}, 3 * 60 * 1000); }
+  catch (e) { toast("Couldn't make a new idea: " + e.message); }
+  filling--; loadIdeas();
+}
 $("#writeN").onclick = async () => {
   try {
     const r = await postJSON("/api/queue", { ids: [...picked], direction: $("#direction").value });
@@ -325,7 +336,7 @@ $("#writeN").onclick = async () => {
   } catch (e) { toast(e.message); }
 };
 async function brainstorm() {
-  if (loading || refreshing.size) return;
+  if (loading || refreshing.size || filling) return;
   loading = { before: new Set(ideaRows.map((x) => x.id)) }; picked.clear();
   const b = $("#brainstorm"), t0 = Date.now(); b.disabled = true; loadIdeas();
   const tick = setInterval(() => b.textContent = `New ideas… ${Math.round((Date.now() - t0) / 1000)}s`, 500);

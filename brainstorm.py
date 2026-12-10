@@ -955,6 +955,9 @@ def core_words(line):
     return out
 
 
+BATCH_NEUTRAL = {x for w in BATCH_NEUTRAL for x in core_words(w)} | BATCH_NEUTRAL  # same spelling as core_words ("will" -> "wil")
+
+
 def phrases(line):
     """Two-word key phrases of a sus line ('stop mov', 'bury frost')."""
     w = core_words(line)
@@ -976,6 +979,25 @@ def same_mechanic(a, b):
     return ka == kb or (min(len(ka), len(kb)) >= 2 and (ka <= kb or kb <= ka)) or len(ka & kb) / len(ka | kb) >= 0.6
 
 
+# what a reveal is about: two reveals on one screen never share a topic ("the plan was about a pet" ~ "the secret was about a pet")
+REVEAL_TOPICS = [
+    ("a pet / animal", r"\bpets?\b|animal|\bdog|puppy|\bcat\b|kitten|hamster|goldfish|\bfish\b|bird|parrot|turtle|tortoise|rabbit|bunny|"
+                       r"snail|lizard|frog|guinea pig|\bant\b|\bants\b|\bbugs?\b|spider"),
+    ("a surprise / present", r"surprise|present|\bgifts?\b|birthday|party"),
+    ("food / a recipe", r"recipe|\bfood|dinner|\bcake|cook|bak(?:e|ing)|turkey|cookie|dishes|stew|soup|pizza|snack|sandwich"),
+    ("a toy / costume", r"\btoys?\b|costume|\bhat\b|plush|\bdoll|action figure|teddy"),
+    ("school / a show", r"school|project|homework|\bplay\b|rehears|\bsong\b|\bclass\b|show and tell"),
+    ("a game", r"\bgames?\b|player|server|roblox|\bavatar"),
+    ("a plant / garden", r"\bplants?\b|garden|flower|seed|\btree\b|bulb"),
+    ("decorations / holiday", r"decoration|ornament|christmas|snowman|halloween|lights"),
+]
+
+
+def reveal_topic(c):
+    t = f"{c.get('mechanic') or ''} {c.get('payoff') or ''}"
+    return next((k for k, rx in REVEAL_TOPICS if re.search(rx, t, re.I)), "")
+
+
 def targets(line):
     return {k for k, rx in TARGETS if re.search(rx, line or "", re.I)}
 
@@ -991,6 +1013,8 @@ def batch_conflict(c, k, cat):
         return f"same format as “{k['title']}”"
     if same_mechanic(c.get("mechanic"), k.get("mechanic")):
         return f"same kind of reveal (“{c.get('mechanic')}” ~ “{k.get('mechanic')}”) as “{k['title']}”"
+    if reveal_topic(c) and reveal_topic(c) == reveal_topic(k):
+        return f"second reveal about {reveal_topic(c)} (“{k['title']}”)"
     if c.get("setting") not in ("", "?") and c.get("setting") == k.get("setting"):
         return f"same setting “{c['setting']}” as “{k['title']}”"
     sa, sb = speaker(c, cat), speaker(k, cat)
