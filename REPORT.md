@@ -1,3 +1,145 @@
+# Dark sus, invisible gate, taste: report (9 Dec 2026)
+
+One commit per section (1 to 9), plus fixes found while testing. Before starting I backed up the data folder to
+`../script-factory-data-backup-20261209/` (the previous round's backups `…-20261208d` etc. are still there).
+No saved script, rule, pinned idea or trend setting was deleted. Moved and changed data is listed under "Data you should know about".
+
+## 1. Sus is always dark / extreme
+- The writer's sus rules, the brainstorm's sus rules and the 5 style examples now ask for the darkest possible line out of
+  context (someone gone, buried, "won't wake up", hiding evidence), said deadpan by an adult. They also ask for creepy staging,
+  each escalation darker than the last, and a re-sus darker than the hook. The reveal stays 100% innocent (hindsight check).
+- Hard limits are in the writer, the brainstorm and the critic (`limits` → rejected), plus two checks:
+  - a code check for things a kid could copy or harm being shown (kid in a trunk/fridge/dryer/oven, roofs, fire, knives,
+    guns, self-harm words);
+  - a model check for everything else.
+- New checks: "sus lines are DARK out of context (not just odd)", "re-sus darker than the hook" (part of the re-sus row) and
+  "hard limits".
+- The brainstorm critic now scores how DARK the sus line is. Below 4 → rejected ("nobody can know I still do this" is a 2).
+- Style example 5 (goat in a car trunk) tripped the new trunk rule itself, so I replaced it with a Roblox chat-bubble time-capsule
+  example. Every example scene now has an FOV line.
+
+## 2. Checks are invisible, all or nothing
+- The scan window, every ✅/❌ badge and the inline scan line are gone. Writing shows "Writing…", a progress bar, the elapsed
+  time and cancel. Cancel really stops the server job at its next model call; nothing half-done is saved.
+- The pipeline is 3 versions → tournament → all checks → up to 3 repair rounds. Every repair now gets:
+  - the failed checks;
+  - the list of checks that pass and must keep passing;
+  - the timing rule (add words → lengthen the scene and shift the later ones).
+  Each round re-runs all checks. A repair that makes things worse is thrown away: the next round repairs the best version so far.
+  This addresses the "dialogue fits its scene turned red after repair 1" regression.
+- Still red → a silent fresh attempt (3 new versions), at most 2 extra attempts. Still red → nothing saved, and the page shows
+  one line: "Couldn't make a good script from this idea — try another one." The details go to `data/logs/gate.log` and
+  `data/failed/` only.
+- "Change something" goes through the same gate. If it can't pass, the old version stays and the page says "Couldn't apply that
+  change cleanly."
+- Manual edits autosave without any check.
+- The 7 pre-gate scripts moved to `data/archive/`, not deleted. The brainstorm's no-repeat check still reads that folder.
+
+## 3. Idea list: max 10, simple cards
+- `/api/ideas?mode=…` returns only that mode: pinned first, then newest, max 10 (pinned count toward the 10). Older unpinned
+  ideas leave `ideas.json` but stay in `idea_history.json` for the no-repeat check. An idea that becomes a script is removed.
+- A card shows only:
+  - the title;
+  - the new short "situation" field (max ~15 words);
+  - the sus line as `🤫 Dad: “…”`, or, in normal mode, the new non-spoiling "hint" field.
+  Pin and dismiss show on hover. Clicking fills in everything: title, premise, sus line with who and where, escalation,
+  reveal, re-sus and Noncha's role.
+- Sus titles must be "POV: [who] says/whispers/texts… '…'" or "POV: you hear '…'". The title-shape rotation is off in sus mode.
+  `verify_ideas.py` no longer counts a repeated title shape as a failure in sus batches.
+
+## 4. Loop ending
+The checkbox is gone. The writer always gets the loop rule ("whenever it fits; sus: after the re-sus line") and writes
+` Loop: yes` or ` Loop: no` in the overview. The loop check only runs when the script says `Loop: yes`.
+
+## 5. Script fixes
+- New check: every scene has an `FOV:` line. The layout rules now say so too.
+- New model check: the re-sus payoff is visible on screen, not only spoken.
+- New model check: the reveal's details match the setup (counts, names, objects).
+
+## 6. Learning your taste
+- 👍/👎 next to Copy on every script; clicking again removes the vote.
+- ✕ on an idea shows reason chips: not sus enough / boring / seen it / unsafe / doesn't make sense / other.
+- Everything goes to `data/reactions.json`. The last 30 reactions go into the brainstorm prompt and the critic as a
+  LIKES / HATES list; the critic is told to reject ideas like the hated ones.
+- Tested in the page: I voted 👍 and took it back (no vote stays). I dismissed "POV: you catch Mom whispering 'nobody can know I
+  still do this'" with "not sus enough", the example you called too mild. That is now your first "hate".
+
+## 7. Real timing
+"Dialogue fits its scene" measures every line with the same local macOS voices, at the same rate, as "Preview with voices".
+Results are cached per voice + line in `data/tts_cache.json`, and the check falls back to 2.5 words/s if `say` fails.
+It is stricter than the estimate: a 6-word line takes about 3.2 s with the preview voices (the estimate said 2.4 s).
+In the test it was the most common reason for a repair.
+
+## 8. Scripts ready in advance
+- After a brainstorm, the top 3 ideas (by the critic's rank) go into a background queue. The queue writes one script at a time
+  through the full gate; a saved script marks its card "script ready". Clicking that card opens the script and removes the card.
+- "Make 5 scripts" (under Brainstorm) runs unattended: it brainstorms if there are fewer than 5 fresh ideas, queues 5, and shows
+  progress and then the results (title links, or "couldn't be made") under the button.
+- The queue lives in memory: restarting the server forgets scripts that are still waiting. Scripts already saved are kept.
+
+## 9. Comment bait
+- Checked: the description ends with a question viewers want to answer, then one emoji and the hashtags.
+- Every script gets a suggested pinned comment in its extras, shown under the script with a Copy button.
+
+## Tests
+
+### Two sus brainstorms
+Both run live through the page's API (prewrite 3 for the first, 0 for the second). After each, `/api/ideas?mode=sus` returned
+exactly 10 cards, and a card shows only the title, the situation and the `🤫 who: “line”` row (checked in the page).
+
+| # | time | ideas kept | sus lines (who: line) |
+|---|---|---|---|
+| 1 | 681 s | 4 of 8 | Mom: "He finally stopped moving. Cover him up." · Mom (store): "He's never leaving this room again." · Mom: "Keep him under till the fizzing stops." · Mom (bubble): "Nobody will notice he's gone till Monday." |
+| 2 | 561 s | 8 of 8 | Dad (chat): "Deleting Noncha at midnight. Nobody tell him." · Dad: "Hold still, I'll get him in one go." · Mom: "I need your brother silent by Friday." · Dad (chat): "Tie him down, he keeps running off" · Mom: "Nobody saw me bury the queen" · delivery guy: "Sign here for the head, please." · Mom (note): "Bury him before the frost, nobody finds out" · Big Sister: "Don't open the cooler. He stopped moving." |
+
+All 12 are dark out of context: gone, buried, stopped moving, deleted, silenced. All are said, not shown, and stay within the
+hard limits. Two are borderline (see "Decisions"). Brainstorm 1 kept only 4: the dark/guessable critic rejected the rest.
+Both brainstorms are far too slow (9-11 min).
+
+### Three sus scripts (no scan UI, only passing scripts saved)
+| idea | result | attempts | time | FOV every scene | re-sus darker than hook and on screen |
+|---|---|---|---|---|---|
+| "nobody will notice he's gone till Monday" (snail) | saved 20261209-182149, 34/34 | 2 | 372 s | yes | the check said yes; I disagree: "Your turn next weekend" + Noncha's name on the snail rota is not darker than the hook |
+| "he's never leaving this room again" (shopping cart) | saved 20261209-182555, 34/34 | 1 | 246 s | yes | yes, a line of carts rolls in, "Oh good, you're next." |
+| "he finally stopped moving" (robot vacuum) | not saved, one-line message | 3 | 766 s | – | – |
+| "hold still, I'll get him in one go" (spider) | not saved, one-line message | 3 | 687 s | – | – |
+| "don't open the cooler" (sandwich) | crashed after 420 s: one CLI call failed (sign-in warning only), and the job ended with an error instead of a retry | 1 | 420 s | – | – |
+
+Only passing scripts were saved (2 of 5). The failures were mostly the measured timing and the "not guessable from the first half" guess.
+Problems this test showed:
+- The cart script has Mom say "He screams when I touch him" and "Nobody can hear him scream." That is pain/torture wording, not "dark"
+  in the way you want. The checks passed it.
+- In both saved scripts Mom is in a place where she has no reason to be (store manager, a classroom after school).
+- Both saved scripts use "Nobody…" in the hook, a sunglasses-slip reaction and a hero-style "acts" beat.
+- Both saved scripts had a description question and a pinned comment.
+
+### Forced failure
+A test server on port 7791 (temp data folder, fake model that always writes a broken script; your data untouched).
+I clicked Write script: the progress bar ran, all 3 attempts stayed red (3 files in the temp `failed/`, 3 lines in its
+`gate.log`), the temp `scripts/` folder stayed empty, and the page showed exactly one line:
+"Couldn't make a good script from this idea — try another one." No scan window exists in the page any more.
+
+### Brookhaven
+`grep -i brookhaven` over data/scripts, ideas.json, extras and variants: no hits.
+
+## Data you should know about
+- `data/archive/`: the 7 pre-gate scripts (moved, not deleted).
+- `ideas.json`: older unpinned ideas beyond 10 per mode moved to the history (that is the new rule). Backup:
+  `../script-factory-data-backup-20261209/`.
+- `20261209-173550` ("Dad says 'he never stood a chance'") was saved by yesterday's gate before the FOV rule existed. It has no
+  FOV lines. I left it in Saved scripts; archive it or redo it as you like.
+- New files: `data/reactions.json`, `data/tts_cache.json`, `data/logs/gate.log`.
+
+## Decisions you should review
+- **Brainstorm size:** the dark + guessable + hard-limit critic is strict. Brainstorm 1 picked only 4 ideas after 5 passes;
+  brainstorm 2 picked 8. I did not loosen the critic.
+- **Sus batches and Roblox-native ideas:** only 3 sus formats are Roblox-native, so a sus batch can miss the
+  "2 Roblox-native ideas" quota (verify_ideas reports it).
+- **Some dark lines are borderline:** for example "Sharpen the knife by 11" in an escalation line (said, not shown) and an
+  inflatable Santa head "on the roof" passed the critic. The script gate's hard-limit check would flag the roof or the knife if
+  they reached a script.
+- **Time per script:** writing one takes 4-13 minutes, and 3 of 5 ideas failed. That is too slow and too strict for daily use.
+
 # Follow-up fixes: report (8 Dec 2026, evening)
 
 One commit per section (0 to 6), then three fix commits found by the tests (prop clash, pause detection, list badge timing) and this report. Backups made before section 0:
