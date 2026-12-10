@@ -449,11 +449,30 @@ def variety_text(sid=None):
             + (", and NOT in the hook (a recent hook used it)" if any(x["hook_nobody"] for x in r[:3]) else "") + ".")
 
 
-def make_ideas(extra, format_name="sus", like_id=None, surprise=False):
+def wait_for_trends():
     for _ in range(120):  # if the trends are being refreshed, wait for them first
         if not any(j.get("key") == "trends" and j["state"] == "running" for j in JOBS.values()):
             break
         time.sleep(2)
+
+
+def as_idea(c, batch, now, format_name="sus"):
+    names = {f["id"]: f["name"] for f in brainstorm.catalog()["formats"]}
+    return {"id": c.setdefault("idea_id", uuid.uuid4().hex[:8]), "title": c["title"], "noncha": c["noncha"],
+            "premise": c["premise"], "punchline": c["punchline"], "payoff": c.get("payoff", ""), "sus_beat": c.get("sus_beat", ""),
+            **({k: c[k] for k in ("sus_line", "sus_who", "sus_where", "escalation", "resus", "situation", "hint") if c.get(k)}),
+            "fmt": c["format"],
+            "fmt_name": c.get("fmt_name") or names.get(c["format"], c["format"]), "family": c["family"],
+            "pattern": c["pattern"], "mechanic": c["mechanic"], "props": c["props"], "trend": c["trend"],
+            "trend_type": c["trend_type"], "setting": c["setting"], "other": c["other"], "rank": c["rank"],
+            "rank_of": c["rank_of"], "curiosity": c["curiosity"], "critique": c["critique"],
+            "format": format_name, "created": now, "pinned": False, "batch": batch}
+
+
+def make_ideas(extra, format_name="sus", like_id=None, surprise=False):
+    """'New ideas': a fresh batch of IDEA_SHOW that replaces the ones on screen (they stay in the history for the no-repeat
+    check). Every idea that passes is saved at once, in arrival order, so the page fills its cards one by one."""
+    wait_for_trends()
     with ILOCK:
         brainstorm.remember(ideas())  # everything on screen counts as shown
         like = next((i for i in ideas() if i["id"] == like_id), None) if like_id else None
@@ -463,50 +482,64 @@ def make_ideas(extra, format_name="sus", like_id=None, surprise=False):
     hist = {h.get("id"): h for h in brainstorm.history()}
     script_ideas = [hist[m["idea_id"]] for m in meta.values() if m.get("idea_id") in hist]  # ideas that became scripts
     now, batch = time.time(), uuid.uuid4().hex[:6]
-    names = {f["id"]: f["name"] for f in brainstorm.catalog()["formats"]}
-
-    def as_idea(c):
-        return {"id": c.setdefault("idea_id", uuid.uuid4().hex[:8]), "title": c["title"], "noncha": c["noncha"],
-                "premise": c["premise"], "punchline": c["punchline"], "payoff": c.get("payoff", ""), "sus_beat": c.get("sus_beat", ""),
-                **({k: c[k] for k in ("sus_line", "sus_who", "sus_where", "escalation", "resus", "situation", "hint") if c.get(k)}),
-                "fmt": c["format"],
-                "fmt_name": c.get("fmt_name") or names.get(c["format"], c["format"]), "family": c["family"],
-                "pattern": c["pattern"], "mechanic": c["mechanic"], "props": c["props"], "trend": c["trend"],
-                "trend_type": c["trend_type"], "setting": c["setting"], "other": c["other"], "rank": c["rank"],
-                "rank_of": c["rank_of"], "curiosity": c["curiosity"], "critique": c["critique"],
-                "format": format_name, "created": now, "pinned": False, "batch": batch}
     partial = []
 
     def picked(c):  # show it right away: saved now, the final save below tidies up
-        it = as_idea(c)
-        partial.append(it["id"])
+        it = as_idea(c, batch, now, format_name)
+        partial.append(it)
+        ids = {x["id"] for x in partial}
         with ILOCK:
-            items = ideas()
-            pinned = [i for i in items if i.get("pinned")]
-            save_ideas(pinned + [it] + [i for i in items if not i.get("pinned")])
-        job_update(picked=len(partial))
+            save_ideas(partial + [i for i in ideas() if i["id"] not in ids])
+        job_update(picked=len(partial), ids=[x["id"] for x in partial])
 
     def stream(prompt, on_line):
         return claude_stream(prompt, on_line, model=BRAINSTORM_MODEL, effort="low")
-    if like:  # "more like this" keeps the old ranked path (rarely used)
+    if like:  # "more like this" keeps the old ranked path (no longer in the page)
         chosen, report = brainstorm.run(claude, format_name, visible_trends(), extra, [SCRIPTS, DATA / "trash", DATA / "archive"],
                                         like=like, cast=cast_for_brainstorm(), on_pick=picked, script_ideas=script_ideas,
                                         taste=taste_text())
     else:
         chosen, report = brainstorm.fast_run(stream, visible_trends(), extra, [SCRIPTS, DATA / "trash", DATA / "archive"],
                                              cast=cast_for_brainstorm(), taste=taste_text(), variety=variety_text(),
-                                             on_pick=picked, banned=script_check.banned_words)
+                                             on_pick=picked, banned=script_check.banned_words, target=IDEA_SHOW)
     if not chosen:
         raise RuntimeError("no idea survived the checks; try again or change the direction")
-    new = [as_idea(c) for c in chosen]
+    new = [as_idea(c, batch, now, format_name) for c in chosen]
+    ids = {i["id"] for i in new}
     with ILOCK:
         brainstorm.remember(new)
-        old = ideas()
-        pinned = [i for i in old if i.get("pinned")]
-        pin_ids = {i["id"] for i in pinned}
-        rest = [i for i in old if not i.get("pinned") and i.get("batch") != batch]
-        save_ideas(prune_ideas(pinned + [i for i in new if i["id"] not in pin_ids] + rest))  # max 10, pinned first
+        save_ideas(prune_ideas(new + [i for i in ideas() if i["id"] not in ids]))
     return "ideas"
+
+
+def replace_idea(idea_id, extra=""):
+    """The ↻ on one card: one new idea in its place that also differs from the other ideas on screen."""
+    wait_for_trends()
+    with ILOCK:
+        shown = ideas()[:IDEA_SHOW]
+    old = next((i for i in shown if i["id"] == idea_id), None)
+    if not old:
+        raise ValueError("this idea is no longer on screen")
+    others = [i for i in shown if i["id"] != idea_id]
+
+    def stream(prompt, on_line):
+        return claude_stream(prompt, on_line, model=BRAINSTORM_MODEL, effort="low")
+    with ILOCK:
+        brainstorm.remember([old])  # shown, not dismissed
+    chosen, report = brainstorm.fast_run(stream, visible_trends(), extra, [SCRIPTS, DATA / "trash", DATA / "archive"],
+                                         cast=cast_for_brainstorm(), taste=taste_text(), variety=variety_text(),
+                                         banned=script_check.banned_words, target=1, keep=others)
+    if not chosen:
+        raise RuntimeError("no new idea passed the checks; try again")
+    it = as_idea(chosen[0], old.get("batch") or uuid.uuid4().hex[:6], time.time())
+    with ILOCK:
+        items = ideas()
+        at = next((k for k, i in enumerate(items) if i["id"] == idea_id), 0)
+        items = [i for i in items if i["id"] != idea_id]
+        items.insert(min(at, len(items)), it)
+        brainstorm.remember([it])
+        save_ideas(items)
+    return it["id"]
 
 
 ILOCK = threading.Lock()
@@ -1281,7 +1314,8 @@ def cast_for_script():
             + "\n".join(rows))
 
 
-IDEA_MAX = 10  # per mode, pinned ones included
+IDEA_MAX = 10  # kept in ideas.json (older ones only live in the history)
+IDEA_SHOW = 6  # the page always shows this many
 REACTIONS = DATA / "reactions.json"  # the user's 👍/👎 on scripts and reasons for dismissed ideas (newest last)
 DISMISS_REASONS = ["not sus enough", "boring", "seen it", "unsafe", "doesn't make sense", "other"]
 
@@ -1310,20 +1344,17 @@ def idea_mode(i):
     return i.get("format") if i.get("format") in ("sus", "pov") else "pov"
 
 
-def idea_list(items, mode=None):
-    """The list the page shows: pinned on top, then newest first, max IDEA_MAX (mode None: every mode; everything new is sus)."""
-    mine = [i for i in items if mode is None or idea_mode(i) == mode]
-    out = sorted(mine, key=lambda i: (not i.get("pinned"), -i.get("created", 0)))[:max(IDEA_MAX, sum(1 for i in mine if i.get("pinned")))]
-    return [dict(i, ad_risk=script_check.ad_risk(i.get("title", ""))) for i in out]  # a flag for the page only, never saved
+def idea_list(items):
+    """The ideas the page shows: the first IDEA_SHOW in stored order (a new batch is saved first, a refreshed idea keeps its place)."""
+    return [dict(i, ad_risk=script_check.ad_risk(i.get("title", ""))) for i in items[:IDEA_SHOW]]  # the flag is never saved
 
 
 def prune_ideas(items):
-    """Unpinned ideas beyond the newest IDEA_MAX of their mode leave the list (they stay in the history for the no-repeat check)."""
-    keep = {i["id"] for m in ("sus", "pov") for i in idea_list(items, m)}
-    gone = [i for i in items if i["id"] not in keep]
+    """Ideas beyond the first IDEA_MAX leave ideas.json (they stay in the history for the no-repeat check)."""
+    gone = items[IDEA_MAX:]
     if gone:
         brainstorm.remember(gone)
-    return [i for i in items if i["id"] in keep]
+    return items[:IDEA_MAX]
 
 
 def idea_used(idea_id):
@@ -1860,6 +1891,9 @@ class H(BaseHTTPRequestHandler):
             for it in got:
                 enqueue(it, b.get("direction", ""))
             return self.send(200, {"queued": len(got)})
+        m = re.fullmatch(r"/api/ideas/([a-f0-9]+)/replace", p)
+        if m:  # the ↻ on one card
+            return self.send(200, {"job": job(lambda: replace_idea(m.group(1), b.get("extra", "")))})
         m = re.fullmatch(r"/api/ideas/([a-f0-9]+)/used", p)
         if m:
             idea_used(m.group(1))

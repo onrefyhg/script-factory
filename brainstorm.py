@@ -888,7 +888,20 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
     return chosen, report
 
 
-# ------------------------------------------------------------------ fast brainstorm (one call, code filters only)
+# ------------------------------------------------------------------ fast brainstorm (one call per round, code filters only)
+# The page shows exactly FAST_TARGET ideas. Every idea on screen differs from the others on: format, mechanic (near-identical
+# labels count as one), setting, who says the sus line, the sus line's key words, its "him/her/them" and its kind of dark.
+FAST_TARGET = 6
+FAST_ROUNDS = 4          # one call per round; another round only when fewer than the target passed
+HISTORY_WINDOW = 50      # the sus line must not reuse a key phrase of the last 50 ideas or of any saved script title
+MECH_FILLER = {"real", "actual", "actually", "even", "turn", "whole", "kind", "sort", "simply", "total", "totally", "true", "truth",
+               "secret", "secretly", "turned", "it'", "ju"}
+# verbs and words that say nothing about the dark idea: two lines on one screen may share these
+BATCH_NEUTRAL = {"keep", "make", "need", "want", "look", "take", "come", "back", "know", "tell", "see", "quick", "okay", "wait", "day",
+                 "night", "last", "first", "little", "big", "time", "can", "will", "won't", "put", "goe", "leave", "stay", "we", "us"}
+TARGETS = [("him", r"\b(?:him|he|his|he's|he'll|himself)\b"), ("her", r"\b(?:her|she|she's|she'll|herself)\b"),
+           ("them", r"\b(?:them|they|their|they're|themselves)\b")]
+
 FAST = """You brainstorm YouTube Shorts for "Noncha": Roblox-style 3D animated POV comedy, 10-20 seconds, vertical. Audience: kids
 and teens in the US (8-15); adults watch too. Kid-safe and advertiser-friendly. Every idea must make sense to a 12-year-old on the
 first read of the title. Noncha is a boy (he/him), a cocky teen in a blue UwU puffer with black sunglasses on his head.
@@ -902,11 +915,20 @@ CAST (use these; a new role only when the place needs one, e.g. a store worker o
 TRENDS THIS WEEK (optional, max 1 per idea; a game is the SETTING, never a speaker):
 {trends}
 
-FORMATS: use only these ids, each at most twice, every idea a different setting and a different kind of reveal.
-MIX THE KIND OF DARK across the batch: at most 2 ideas each about a body that "stopped moving", burying, deleting / someone
-gone, getting rid of him, locked away / hidden, silencing, cooking / eating. Never two sus lines that say the same thing.
-At least 2 ideas use a Roblox-native format if any are listed.
+FORMATS: use only these ids.
 {formats}
+
+EVERY IDEA IS DIFFERENT FROM EVERY OTHER IDEA (and from the ones already on screen) ON ALL OF THESE:
+- format, and the kind of reveal ("mechanic"): never two reveals that mean the same ("the reason is dumb" = "the real reason is dumb")
+- setting
+- who says or writes the sus line (Mom, Dad, Big Sister, Little Brother, Best Friend, a note, a new role…)
+- the sus line's key words: never two lines with the same dark word or phrase ("stopped moving", "bury", "gone", "silent"…)
+- who the sus line is about: at most ONE line about "him", one about "her", one about "them"; the others are about a name
+  ("your brother", "Grandpa", "the twins"), "it", "you", or an object
+- the kind of dark: a body that stopped moving, burying, deleting / someone gone, getting rid of someone, locked away / hidden,
+  silencing, cooking / eating, or another dark idea. One of each kind per batch.
+Stay as dark as the mode says: variety means other mechanics, other people and other dark ideas, never softer lines.
+At least 2 ideas use a Roblox-native format if any are listed.
 
 {variety}
 {extra}
@@ -920,23 +942,114 @@ Each line: {{"format": id, "trend": exact trend name or "", "setting": short pla
 "payoff": "3-6 words", "mechanic": one payoff label of the format, "props": ["1-3 nouns"], "noncha": what Noncha does}}"""
 
 
-def fast_run(stream, trends, extra="", scripts_dirs=(), cast="", taste="", variety="", on_pick=None, target=10, banned=None):
-    """stream(prompt, on_line) -> full text. One call for `target` ideas, filtered in code only; if fewer than 8 survive,
-    one quick top-up call. on_pick(candidate) is called for every idea that survives, as it arrives."""
+def core_words(line):
+    """The words of a sus line that carry its meaning, in order: stemmed, without filler or 'him/nobody/tonight'."""
+    out = []
+    for w in words(line):
+        if w in STOP or len(w) < 2:
+            continue
+        st = stem(w)
+        if st in SUS_GENERIC:
+            continue
+        out.append(re.sub(r"([b-df-hj-np-tv-z])\1$", r"\1", st))
+    return out
+
+
+def phrases(line):
+    """Two-word key phrases of a sus line ('stop mov', 'bury frost')."""
+    w = core_words(line)
+    return {f"{a} {b}" for a, b in zip(w, w[1:])}
+
+
+def mech_key(m):
+    return frozenset(w for w in content(m) if w not in MECH_FILLER)
+
+
+def same_mechanic(a, b):
+    """Near-identical payoff labels ('the reason is dumb' / 'the real reason is dumb') count as one."""
+    a, b = (a or "").strip(" .").lower(), (b or "").strip(" .").lower()
+    if not a or not b:
+        return False
+    ka, kb = mech_key(a), mech_key(b)
+    if not ka or not kb:
+        return a == b
+    return ka == kb or (min(len(ka), len(kb)) >= 2 and (ka <= kb or kb <= ka)) or len(ka & kb) / len(ka | kb) >= 0.6
+
+
+def targets(line):
+    return {k for k, rx in TARGETS if re.search(rx, line or "", re.I)}
+
+
+def speaker(c, cat):
+    who = norm_character(re.sub(r"[,(].*$", "", c.get("sus_who") or ""), cat)
+    return "" if who in ("?", "someone", "") else who
+
+
+def batch_conflict(c, k, cat):
+    """Reason two ideas on one screen are too alike, else None."""
+    if c.get("format") and c["format"] == k.get("format"):
+        return f"same format as “{k['title']}”"
+    if same_mechanic(c.get("mechanic"), k.get("mechanic")):
+        return f"same kind of reveal (“{c.get('mechanic')}” ~ “{k.get('mechanic')}”) as “{k['title']}”"
+    if c.get("setting") not in ("", "?") and c.get("setting") == k.get("setting"):
+        return f"same setting “{c['setting']}” as “{k['title']}”"
+    sa, sb = speaker(c, cat), speaker(k, cat)
+    if sa and sa == sb:
+        return f"same speaker ({sa}) as “{k['title']}”"
+    la, lb = sus_line_of(c), sus_line_of(k)
+    shared = (set(core_words(la)) & set(core_words(lb))) - BATCH_NEUTRAL
+    if shared:
+        return f"sus line shares “{', '.join(sorted(shared))}” with “{k['title']}”"
+    tg = targets(la) & targets(lb)
+    if tg:
+        return f"second sus line about “{sorted(tg)[0]}” (“{k['title']}”)"
+    if dark_kind(la) and dark_kind(la) == dark_kind(lb):
+        return f"same kind of dark ({dark_kind(la)}) as “{k['title']}”"
+    return too_similar(c, k, cat) or (f"same payoff as “{k['title']}”" if same_payoff(c, k) else None)
+
+
+def echoes(c, hist, scripts):
+    """The sus line reuses a key phrase of the last HISTORY_WINDOW ideas or of a saved script's title."""
+    line = sus_line_of(c)
+    mine = phrases(line)
+    for h in hist[-HISTORY_WINDOW:]:
+        old = sus_line_of(h) or " ".join(quotes(h.get("title", "")))
+        p = mine & phrases(old)
+        if p or same_sus_line(line, old):
+            return f"history: sus line like “{h.get('title')}”" + (f" (“{sorted(p)[0]}”)" if p else "")
+    for s in scripts:
+        q = " ".join(quotes(s.get("title", "")))
+        p = mine & phrases(q)
+        if q and (p or same_sus_line(line, q)):
+            return f"saved script: sus line like “{s['title']}”"
+    return None
+
+
+def as_entry(x):
+    """An idea from ideas.json as a candidate-shaped dict (its format id is under 'fmt')."""
+    return dict(x, format=x.get("fmt") or x.get("format"))
+
+
+def fast_run(stream, trends, extra="", scripts_dirs=(), cast="", taste="", variety="", on_pick=None, target=FAST_TARGET,
+             banned=None, keep=()):
+    """stream(prompt, on_line) -> full text. Rounds of one call each, filtered in code only, until `target` ideas passed
+    (max FAST_ROUNDS). keep = ideas that stay on screen: the new ones must differ from them too. on_pick(candidate) is called
+    for every idea that passes, as it arrives."""
     t0 = time.time()
     cat = catalog()
     hist = history()
     scripts = script_entries(scripts_dirs)
+    keep = [as_entry(k) for k in keep]
     allowed = formats_for("sus", cat)
     bs = batches(hist)
     stale = {h.get("format") for _, items in bs[-2:] for h in items}  # rotation: formats of the last 2 batches rest
-    fresh = [f for f in allowed if f["id"] not in stale]
-    allowed = fresh if len(fresh) >= 8 else allowed
+    used_f = {k["format"] for k in keep}
+    fresh = [f for f in allowed if f["id"] not in stale and f["id"] not in used_f]
+    allowed = fresh if len(fresh) >= target + 2 else [f for f in allowed if f["id"] not in used_f] or allowed
     random.shuffle(allowed)
     recent_batches = [h for _, items in bs[-PAYOFF_BATCHES:] for h in items]
-    recent_props = [h for _, items in bs[-2:] for h in items]
     ctx = {"cat": cat, "trends": trends, "history": hist, "scripts": scripts, "allowed": allowed, "mode": "sus",
-           "recent_mech": [h for _, items in bs[-2:] for h in items if h.get("mechanic")], "recent_props": recent_props,
+           "recent_mech": [h for _, items in bs[-2:] for h in items if h.get("mechanic")], "recent_props": [h for _, items in bs[-2:] for h in items],
            "recent_payoffs": recent_batches[-30:], "relaxed": False, "fast": True}
     chosen, rejected = [], []
 
@@ -949,18 +1062,16 @@ def fast_run(stream, trends, extra="", scripts_dirs=(), cast="", taste="", varie
             variety=variety, n=n,
             extra=(f"DIRECTION FROM THE USER (every idea follows it): {extra.strip()}\n" if extra.strip() else "")
                   + (taste + "\n" if taste else "") + note,
-            avoid="\n".join(f"- {'✗ ' if h.get('dismissed') else ''}{h.get('title', '')}" for h in hist[-45:]) +
-                  "".join(f"\n- {s['title']}" for s in scripts[-15:]))
+            avoid="\n".join(f"- {'✗ ' if h.get('dismissed') else ''}{h.get('title', '')}" for h in hist[-HISTORY_WINDOW:]) +
+                  "".join(f"\n- {s['title']}" for s in scripts))
 
     def on_line(line):
         line = line.strip().strip(",")
-        if not line.startswith("{"):
+        if not line.startswith("{") or len(chosen) >= target:
             return
         try:
             raw = json.loads(line, strict=False)
         except ValueError:
-            return
-        if len(chosen) >= target:
             return
         if isinstance(raw, dict):
             raw.setdefault("premise", raw.get("situation", ""))
@@ -968,12 +1079,9 @@ def fast_run(stream, trends, extra="", scripts_dirs=(), cast="", taste="", varie
         if not why and banned:
             why = banned(" ".join(str(raw.get(k) or "") for k in ("title", "situation", "sus_line", "escalation", "punchline", "resus")))
         if not why:
-            dup = next((o for o in chosen if too_similar(c, o, cat) or same_payoff(c, o)), None)
-            why = f"near-duplicate of “{dup['title']}” in this batch" if dup else None
-        if not why:  # a mix of kinds of dark, not 6 variations of "him = a body"
-            kind = dark_kind(c.get("sus_line"))
-            if kind and sum(dark_kind(o.get("sus_line")) == kind for o in chosen) >= DARK_KIND_MAX:
-                why = f"already {DARK_KIND_MAX} “{kind}” sus lines in this batch"
+            why = echoes(c, hist, scripts)
+        if not why:
+            why = next((r for r in (batch_conflict(c, k, cat) for k in keep + chosen) if r), None)
         if why:
             rejected.append({"title": clean_title(str((raw or {}).get("title", ""))), "why": why})
             return
@@ -982,18 +1090,30 @@ def fast_run(stream, trends, extra="", scripts_dirs=(), cast="", taste="", varie
         if on_pick:
             on_pick(c)
 
-    stream(prompt(target + 2), on_line)
-    calls = 1
-    if len(chosen) < 8:  # one quick top-up
-        note = ("ALREADY CHOSEN (do not reuse their format, setting, reveal or props):\n" +
-                "\n".join(f"- {c['title']} [{c['format']}, {c['setting']}, reveal: {c['payoff']}]" for c in chosen))
-        stream(prompt(target - len(chosen) + 3, note), on_line)
-        calls = 2
+    calls = 0
+    while len(chosen) < target and calls < FAST_ROUNDS:
+        on_screen = keep + chosen
+        note = ("" if not on_screen else
+                "ALREADY ON SCREEN (every new idea differs from ALL of these on format, reveal, setting, speaker, the sus line's "
+                "words, him/her/them and the kind of dark):\n" +
+                "\n".join(f"- {c['title']} [{c.get('format')}, reveal: {c.get('mechanic')}, {c.get('setting')}, "
+                          f"said by {speaker(c, cat) or c.get('sus_who') or '?'}, dark: {dark_kind(sus_line_of(c)) or 'other'}]"
+                          for c in on_screen))
+        left = target - len(chosen)
+        n = left * 2 + 2 if calls == 0 else min(14, left * 3 + 2)
+        calls += 1
+        try:
+            stream(prompt(max(5, n), note), on_line)
+        except Exception as e:  # noqa: BLE001  a later round failing keeps the ideas that already passed
+            if not chosen:
+                raise
+            rejected.append({"title": "", "why": f"round {calls} failed: {str(e)[:120]}"})
+            break
     names = {f["id"]: f["name"] for f in cat["formats"]}
     for c in chosen:
         c["fmt_name"] = names.get(c["format"], c["format"])
     report = {"mode": "sus", "fast": True, "extra": extra, "started": t0, "seconds": round(time.time() - t0, 1), "calls": calls,
-              "chosen": [c["title"] for c in chosen], "rejected": rejected}
+              "target": target, "kept": [k.get("title") for k in keep], "chosen": [c["title"] for c in chosen], "rejected": rejected}
     log = read_json(LOG, [])
     LOG.write_text(json.dumps((log + [report])[-20:], ensure_ascii=False, indent=1))
     return chosen, report
