@@ -1,3 +1,123 @@
+# Review fixes: frontend, security, quality checks, variety, title flag: report (10 Dec 2026)
+
+One commit per section (A-E). Backup before this round: `../script-factory-data-backup-20261210b/`. Nothing in `data/` was
+changed: after all tests `data/` is identical to the backup. **No model calls and no ElevenLabs calls were made.** Everything
+was tested in code (a scratch copy of the data and a fake model) or in the page with the writes stubbed out.
+
+## A. Frontend (commit 8da62e8)
+- **Openings → use this** now also updates the title when the title quotes the old Scene 1 line. Only the quoted words change;
+  the emoji and hashtags stay.
+  - When it can't, a toast says "Title still quotes the old opening". That happens when the title quotes a close variant, or
+    when the result would pass 100 characters.
+  - Scene 1's Time line is never touched. A toast warns when the new line needs more time than Scene 1 has (~2 words/s).
+  - Tested on the cart script with all 3 openings, e.g. 'nobody gets him out tonight' → 'don't let anyone see him'.
+- **run()** takes the status and progress elements of where it was started.
+  - Write script reports under "Your idea" and in the Writing step.
+  - Change and "use this version" (Checking) show their progress bar, cancel and messages inside the script view, under the
+    Change box.
+- **wait()** survives up to 5 failed polls in a row, with backoff. Only a real job state "error" fails at once.
+  - Tested: 3 failures then done → done. 5 failures → "lost contact with the server". Job error → fails after 1 s.
+- **Pending deletes stay hidden.** A dismissed idea or a deleted script stays out of every re-render until the delete is sent,
+  or comes back on Undo or when the delete fails. Tested with a stubbed DELETE.
+- The **"2 Writing"** link in the header only shows while something is writing (the same rule as the section).
+- Small ones:
+  - B does nothing while Settings is open.
+  - Pin/dismiss show on touch screens.
+  - The SFX list survives null tags, source, URL or length (the server too).
+  - Copy failures show a toast.
+
+## B. Server security (commit f8d0a39)
+- POST, PUT and DELETE with an Origin header other than `http://127.0.0.1:7790` or `http://localhost:7790` get a 403.
+- POST and PUT need `Content-Type: application/json` (415 otherwise), so a plain form or text POST from another site can't start
+  a paid job.
+- There is no OPTIONS handler and no CORS header, on purpose: a cross-site preflight fails.
+- The server already listened on 127.0.0.1 only; that is now commented in the code.
+- Tested with curl, on a path that doesn't exist only:
+  - foreign Origin → 403;
+  - `Origin: null` → 403;
+  - text/plain → 415;
+  - JSON from the page's own origin → reaches routing (404);
+  - OPTIONS → 501.
+  The page's own PUT and DELETE still work.
+
+## C. Script quality (commit f7708ea)
+- **Required fields.** A script without a " Loop: yes/no" line now fails the loop check. FOV per scene was already a check.
+  - The repair prompt says how to add both, and the layout template asks for the Loop line.
+  - On your scripts: "he never stood a chance" (173550) fails both (no Loop line, no FOV in any scene). The other two pass.
+- **Export** always returns 200 with a `warnings` list. That list is about missing FOV, Loop, Title, Description, Setting or
+  audio track.
+  - The page shows the warnings under the actions and leaves them out of the downloaded Studio file.
+  - All 3 scripts export: 173550 with 2 warnings, the others with none.
+- **Cast keeps its role.** "Characters fit the place" (section 7 of the last round) now also has a code half:
+  - a job the cast sheet gives nobody (manager, teacher, cashier, nurse, …) needs a "(new)" side character;
+  - a family member in a classroom without a (new) teacher fails.
+  - The model question also says the Title and Description must not call a cast member by another job.
+  - Result on your scripts: the cart script fails ("a manager who stays very calm" is Mom), and the snail script fails (Mom
+    alone in a classroom after class).
+  - Two alternative titles of the cart script are flagged as well ("the manager", "the store manager").
+- **Extras for every script.**
+  - After a script is saved, changed or swapped for another version, any missing extras (pinned comment, openings, titles) are
+    made with one short model call. Extras that already exist are never replaced.
+  - Older scripts without extras show "· generate extras" in the Upload box and in the empty Openings/Titles tabs. It runs only
+    on a click.
+  - All 3 current scripts already have extras, so I tested this with a fake model on a scratch copy, and in the page with a
+    stubbed response.
+
+## D. Variety (commit 19573f7)
+Your 3 scripts all follow one template: snap zoom + sting → … → record scratch on the reveal → vine boom on the re-sus. That came
+from several places at once, and each one is changed:
+- **The variety check** (section 6 of the last round) now also reads each script's:
+  - reaction shot;
+  - reveal sound;
+  - re-sus sound;
+  - beat structure, including where the big sound sits.
+
+  It compares them with the last 10 scripts:
+  - reveal sound ≠ the last 3;
+  - re-sus sound and reaction shot ≠ the last 2;
+  - structure ≠ all of the last 3.
+
+  The writer, the brainstorm and the tournament ranking get the same list, including how often each reveal and re-sus sound was
+  used in the last 10. The ranking now counts "repeats the recent scripts" against a version.
+- **Structure may vary.**
+  - Noncha's action beat is optional (the beat check allows it to be missing).
+  - The reaction may use any framing, not only a close-up or snap zoom with a sting.
+  - The big sound may sit on the reveal OR the re-sus (a silent reveal is fine).
+  - The writer's sus rules, the format beats and the style-example blurb say this too.
+  - The sound example no longer shows `meme_vine_boom` as "the punchline".
+- **Style examples** (`sus_examples.md`): 3 reaction shots now differ (slow push-in, wide hold, his POV through the fence).
+  One reveal plays almost silent, with the big sound on the re-sus, and one record scratch is gone.
+- **Brainstorm:**
+  - Near-duplicate sus lines are rejected, within a batch and against the history: two or more shared content words, e.g.
+    "he finally stopped moving" / "he stopped moving".
+  - A batch keeps at most 2 lines of each kind of dark: a body, burying, deleting/gone, getting rid of, locked away, silencing,
+    cooked/eaten.
+  - The prompt asks for that mix.
+  - Tested with your current ideas as a fixture: the second "stopped moving" idea and a third burial idea were rejected.
+- 24 meme sounds are available, so "a different reveal sound than the last 3" is easy to satisfy. It is a sound swap, which is
+  cheap to repair.
+
+## E. Title flag (commit 2936080)
+- `ad_risk()` flags titles that may get limited ads:
+  - drowning / not breathing;
+  - a body part cut off or handled as an object;
+  - killing / a dead child;
+  - explicit killing words.
+- It never blocks or softens anything. A small "⚠ ads" chip with the reason in its tooltip shows on idea cards, alternative
+  titles and the script's Title row.
+- 2 of your current ideas get it: "keep him under till the fizzing stops" (drowning) and "sign here for the head" (body part).
+- "too far for the title" is a new dismiss reason, next to "unsafe".
+
+## Not sure about / open
+- **Possible false positives.** The ad flag and the role check are keyword lists, so they can be wrong both ways. For example,
+  "your sister says 'the kid is dead weight'" gets the chip. They are flags and rules the repair can fix; they don't block a
+  write by themselves.
+- **More red on old scripts.** Because the variety and role checks are stricter, an old script shows more failed checks when it
+  is scanned again. New scripts pay that cost as a repair round. Whether it raises the time per script needs real model runs:
+  not measured.
+- **Server restarts.** I restarted the server 3 times. Each time the queue was empty and the trends were less than 2 days old,
+  so no trend refresh started.
+
 # Fast ideas, pick-then-write, one-column UI: report (10 Dec 2026)
 
 Principle: ideas are cheap and fast; the heavy quality work only runs for ideas you tick.
