@@ -5,236 +5,225 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Noncha · POV Scripts</title>
 <style>
-  :root { --bg:#0e1116; --card:#161b22; --line:#262d37; --text:#e8ebf0; --muted:#8b94a2; --blue:#4c8dff; }
+  :root { --bg:#0e1116; --card:#161b22; --card2:#1b212a; --line:#262d37; --text:#e8ebf0; --muted:#8b94a2; --blue:#4c8dff; --ok:#9fd3a7; --warn:#e9c48b; --bad:#ff8f8f; }
   * { box-sizing:border-box }
+  html, body { overflow-x:hidden }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif }
-  .page { display:grid; grid-template-columns:320px minmax(0,760px) 320px; gap:40px; justify-content:center; padding:40px 24px 80px }
-  aside { position:sticky; top:24px; align-self:start; max-height:calc(100vh - 48px); overflow:auto }
-  h1 { font-size:22px; margin:0 0 24px }
-  h1 span { color:var(--muted); font-weight:400 }
-  .label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; margin:0 0 8px; display:flex; justify-content:space-between; align-items:center }
+  .top { position:sticky; top:0; z-index:20; background:rgba(14,17,22,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--line) }
+  .top-in { max-width:900px; margin:0 auto; padding:12px 24px; display:flex; align-items:center; gap:18px }
+  .brand { font-weight:700; font-size:17px } .brand span { color:var(--muted); font-weight:400 }
+  .steps { font-size:12px; color:var(--muted); letter-spacing:.03em } .steps a { color:inherit; text-decoration:none } .steps a:hover { color:var(--text) }
+  .steps b { display:inline-grid; place-items:center; width:17px; height:17px; border-radius:50%; border:1px solid var(--line); font-size:10px; margin-right:4px; font-weight:600 }
+  .nav { display:flex; gap:2px; margin-left:auto }
+  .nav button, .gear { background:none; border:0; color:var(--muted); font:inherit; font-size:14px; padding:6px 10px; border-radius:8px; cursor:pointer }
+  .nav button.on { color:var(--text); background:var(--card) } .nav button:hover, .gear:hover { color:var(--text) }
+  .page { max-width:900px; margin:0 auto; padding:28px 24px 120px }
+  section.step { margin-bottom:40px; scroll-margin-top:70px }
+  h2 { font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; margin:0 0 12px; font-weight:600; display:flex; align-items:center; gap:10px }
+  h2 .n { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--card); border:1px solid var(--line); color:var(--text); font-size:11px; letter-spacing:0 }
+  h2 .r { margin-left:auto; text-transform:none; letter-spacing:0; font-weight:400 }
+  .label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; margin:0 0 6px; display:flex; justify-content:space-between; align-items:center }
   .label .lc { text-transform:none; letter-spacing:0 }
-  .trends { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:24px; min-height:30px }
-  .trend { background:none; border:1px solid var(--line); color:var(--muted); border-radius:99px; padding:4px 11px; font-size:13px; cursor:pointer }
-  .trend:hover { color:var(--text) }
-  .trend.on { border-color:var(--blue); color:var(--text) }
-  .trend { display:inline-flex; align-items:center }
-  .trend button { background:none; border:0; color:inherit; font:inherit; padding:0; cursor:pointer }
-  .trend .tx { margin-left:6px; opacity:.45; font-size:11px }
-  .trend .tx:hover, .trend .tx:focus-visible { opacity:1; color:#ff6b6b }
-  .trend.hid { opacity:.55 }
-  .tgroup { display:flex; flex-wrap:wrap; gap:6px; align-items:center; width:100% }
-  .tg { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; min-width:58px }
-  textarea { width:100%; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font:inherit; resize:vertical; outline:none }
-  textarea:focus, input:focus { border-color:var(--blue) }
-  input { flex:1; width:100%; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px 12px; font:inherit; outline:none }
-  button.main { background:var(--blue); color:#fff; border:0; border-radius:10px; padding:11px 20px; font-weight:600; font-size:15px; font-family:inherit; cursor:pointer; margin-top:10px }
+  textarea, input { width:100%; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 13px; font:inherit; outline:none }
+  textarea { resize:vertical } textarea:focus, input:focus { border-color:var(--blue) }
+  input[type=checkbox] { width:auto; padding:0; accent-color:var(--blue) }
+  button.main { background:var(--blue); color:#fff; border:0; border-radius:10px; padding:10px 18px; font-weight:600; font-size:15px; font-family:inherit; cursor:pointer; white-space:nowrap }
   button:disabled { opacity:.5; cursor:default }
-  .btn { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 14px; font:inherit; font-size:14px; cursor:pointer }
-  .link { background:none; border:0; color:var(--muted); cursor:pointer; font:inherit; font-size:13px; padding:0 }
-  .link:hover { color:var(--text) }
-  .row { display:flex; gap:8px; margin-top:10px; align-items:center }
-  .status { color:var(--muted); font-size:14px; margin-left:10px }
-  #out { display:none; margin-top:36px }
-  #script { min-height:520px; font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre-wrap }
-  .saved { margin-top:44px }
-  .item { display:flex; justify-content:space-between; gap:10px; padding:9px 2px; border-bottom:1px solid var(--line); cursor:pointer; font-size:14px }
-  .item .t { color:#c9cfd8 }
-  .item:hover .t { color:#fff }
-  .item .d { color:var(--muted); font-size:12px; white-space:nowrap }
-  .x { background:none; border:0; color:var(--muted); cursor:pointer; padding:0 4px }
-  .x:hover { color:#ff6b6b }
-  .idea { position:relative; border:1px solid var(--line); border-radius:10px; margin-top:8px; background:var(--card) }
-  .idea:hover, .idea:focus-within { border-color:#3a4553 }
-  .idea.pinned { border-color:#5a4423 }
-  .idea-main { display:block; width:100%; text-align:left; background:none; border:0; color:var(--text); font:inherit; padding:12px 56px 12px 12px; cursor:pointer; border-radius:10px }
-  .idea-main b { display:block; font-size:14px; font-weight:600 }
-  .idea-main span { color:var(--muted); font-size:13px }
-  .idea-tools { position:absolute; top:8px; right:6px; display:flex; opacity:0; transition:opacity .15s }
-  .idea:hover .idea-tools, .idea:focus-within .idea-tools, .idea.pinned .idea-tools .pin { opacity:1 }
-  .idea.pinned .idea-tools { opacity:1 } .idea.pinned:not(:hover) .idea-tools [data-dismiss] { visibility:hidden }
-  .idea-tools button { font-size:12px }
-  .idea-main .sit { display:block; color:var(--text); opacity:.85; margin-top:4px }
-  .idea-main .line { display:block; color:var(--text); margin-top:6px; font-weight:500 }
-  .pinned-c .pc { display:flex; gap:10px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--card); font-size:14px }
-  .pinned-c .pc span { flex:1 } .pinned-c .pc .btn { margin:0 }
-  .idea { position:relative } .idea .pick { position:absolute; left:-24px; top:12px; width:auto; accent-color:var(--accent, #6d8cff) }
-  .idea.skel { height:74px; background:linear-gradient(90deg, var(--card), #22252d, var(--card)); background-size:200% 100%; animation:sk 1.2s linear infinite; border-radius:10px }
-  @keyframes sk { from { background-position:200% 0 } to { background-position:-200% 0 } }
-  .qi .qs { display:inline-block; min-width:78px; color:var(--muted) } .qi small { margin-left:6px; color:var(--muted) }
-  .queue { font-size:13px; color:var(--muted); margin-top:8px }
-  .queue .qhead { color:var(--text); margin-bottom:4px }
-  .queue .qi { padding:2px 0 } .queue .qi.done { color:#9fd3a7 } .queue .qi small { color:var(--muted) }
-  .queue .link { font-size:13px; text-align:left }
-  .idea .why { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:0 12px 10px; font-size:12px; color:var(--muted) }
-  .chip { background:none; border:1px solid var(--line); color:var(--text); border-radius:12px; padding:2px 9px; font:inherit; font-size:12px; cursor:pointer }
-  .chip:hover, .chip.on { border-color:var(--blue) }
-  .idea-main .ready { display:inline-block; margin-left:6px; font-size:11px; color:#9fd3a7; border:1px solid #2f5a38; border-radius:6px; padding:0 6px; font-weight:500 }
-  .idea-tools button { background:none; border:0; color:var(--muted); cursor:pointer; font-size:14px; padding:2px 5px }
-  .idea-tools button:hover { color:var(--text) }
-  .idea-tools .pin.on { color:#e9c48b }
-  .idea-main .prem { display:block; color:var(--text); opacity:.85; margin-top:4px }
-  .idea-extra { padding:0 12px 6px; font-size:13px; color:var(--muted) }
-  .idea-extra summary { cursor:pointer; list-style:none; font-size:12px }
-  .idea-extra summary::-webkit-details-marker { display:none }
-  .idea-extra[open] summary .arr { display:inline-block; transform:rotate(90deg) }
-  .idea-extra p { margin:4px 0 2px; color:var(--text); opacity:.85 }
-  .idea-role { padding:0 12px 6px; font-size:12px; color:var(--muted) }
-  .idea-tags { display:flex; justify-content:space-between; gap:8px; padding:0 12px 10px; font-size:12px; color:var(--muted) }
-  .idea-tags .link { font-size:12px }
-  .idea-links { display:flex; gap:14px; margin-top:6px }
-  #rules { min-height:360px; font-size:13.5px; line-height:1.55 }
+  .btn { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 13px; font:inherit; font-size:14px; cursor:pointer; white-space:nowrap }
+  .btn:hover { border-color:#3a4553 } .btn.on { border-color:var(--blue); background:rgba(76,141,255,.12) }
+  .link { background:none; border:0; color:var(--muted); cursor:pointer; font:inherit; font-size:13px; padding:0 } .link:hover { color:var(--text) }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+  .status { color:var(--muted); font-size:14px }
   .hint { color:var(--muted); font-size:13px; margin:8px 0 0 }
-  .nav { display:flex; gap:4px; justify-content:center; padding:18px 0 0 }
-  .nav button { background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); font:inherit; font-size:14px; padding:6px 14px; cursor:pointer }
-  .nav button.on { color:var(--text); border-bottom-color:var(--blue) }
-  .sfx-page { max-width:1000px; margin:0 auto; padding:30px 24px 80px }
-  table { width:100%; border-collapse:collapse; font-size:13.5px; margin-top:14px }
-  th { text-align:left; color:var(--muted); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.06em; padding:8px 6px; border-bottom:1px solid var(--line) }
-  td { padding:6px; border-bottom:1px solid var(--line); vertical-align:middle }
-  td input { padding:5px 8px; font-size:13px }
-  .play { width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer }
-  .play.on { border-color:var(--blue); color:var(--blue) }
-  .risk { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:1px 6px; white-space:nowrap }
-  .risk.meme { color:#e9c48b; border-color:#5a4423 }
-  .risk.check { color:var(--muted); border-style:dashed }
-  .tagf { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px }
-  .warn { color:#e9c48b; font-size:13px; margin-top:8px; white-space:pre-line }
-  .chk { color:var(--muted); font-size:13px; margin-left:14px; cursor:pointer; user-select:none }
-  input[type=checkbox] { width:auto; flex:none; padding:0 }
-  .chk { display:inline-flex; align-items:center; gap:5px; white-space:nowrap }
-  .chk input { margin:0; accent-color:var(--blue) }
-  #extras .ex { display:flex; gap:10px; align-items:baseline; font-size:14px; padding:6px 0; border-top:1px solid var(--line) }
-  #extras .ex span { flex:1 }
-  #extras .ex small { color:var(--muted) }
-  .idea .susline { font-size:19px; font-weight:650; line-height:1.3; margin:2px 0 8px; letter-spacing:-.01em }
-  .idea .susline small { display:block; font-size:12px; font-weight:400; color:var(--muted); margin-top:3px; letter-spacing:0 }
-  #extras .bad { color:#e9c48b; font-size:12px; display:block }
-  #variants details { margin-top:22px; border-top:1px solid var(--line); padding-top:10px }
-  #variants summary { cursor:pointer; color:var(--muted); font-size:13px }
-  #variants .why { font-size:13px; color:var(--muted); margin:8px 0 }
-  #variants .ex { display:flex; gap:10px; align-items:baseline; font-size:14px; padding:6px 0; border-top:1px solid var(--line) }
-  #variants .ex span { flex:1 }
-  #variants pre { white-space:pre-wrap; font-size:12px; max-height:260px; overflow:auto; background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:8px; padding:10px; margin:4px 0 10px }
-  .warn.ok { color:#9fd3a7; opacity:.75 }
-  .tag-st.checks { color:#e9c48b; border-color:#5a4423 }
-  details.box > summary { list-style:none; cursor:pointer }
-  details.box > summary::-webkit-details-marker { display:none }
-  details.box > summary .label::after { content:"▾"; margin-left:8px; text-transform:none }
-  details.box:not([open]) > summary .label::after { content:"▸" }
-  .view { display:flex; gap:4px }
-  .view button { background:none; border:1px solid var(--line); color:var(--muted); border-radius:6px; padding:2px 10px; font:inherit; font-size:12px; cursor:pointer }
-  .view button.on { color:var(--text); border-color:var(--blue) }
-  .tl { display:flex; height:22px; border-radius:6px; overflow:hidden; border:1px solid var(--line); margin-bottom:12px }
+  .dirrow { display:flex; gap:10px } .dirrow input { flex:1; font-size:16px; padding:12px 14px }
+  /* trends: one collapsed row */
+  .trendbar { margin-top:10px; font-size:13px }
+  .trendbar summary { cursor:pointer; color:var(--muted); list-style:none; display:flex; gap:10px; align-items:center }
+  .trendbar summary::-webkit-details-marker { display:none }
+  .trendbar summary .arr { transition:transform .15s; display:inline-block } .trendbar[open] summary .arr { transform:rotate(90deg) }
+  .trends { display:flex; flex-direction:column; gap:6px; margin-top:10px }
+  .tgroup { display:flex; flex-wrap:wrap; gap:6px; align-items:center } .tg { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; min-width:58px }
+  .trend { display:inline-flex; align-items:center; background:none; border:1px solid var(--line); color:var(--muted); border-radius:99px; padding:3px 11px; font-size:13px; cursor:pointer }
+  .trend:hover { color:var(--text) } .trend button { background:none; border:0; color:inherit; font:inherit; padding:0; cursor:pointer }
+  .trend .tx { margin-left:6px; opacity:.45; font-size:11px } .trend .tx:hover { opacity:1; color:var(--bad) } .trend.hid { opacity:.55 }
+  /* ideas */
+  .ideas { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+  .idea { position:relative; border:1px solid var(--line); border-radius:12px; background:var(--card); display:flex }
+  .idea:hover, .idea:focus-within { border-color:#3a4553 } .idea.pinned { border-color:#5a4423 } .idea.picked { border-color:var(--blue) }
+  .idea .pick { margin:14px 0 0 12px; flex:none; width:16px; height:16px; cursor:pointer }
+  .idea-main { flex:1; min-width:0; text-align:left; background:none; border:0; color:var(--text); font:inherit; padding:11px 54px 12px 10px; cursor:pointer; border-radius:12px }
+  .idea-main b { display:block; font-size:14px; font-weight:600; line-height:1.35 }
+  .idea-main .sit { display:block; color:var(--text); opacity:.75; font-size:13px; margin-top:4px }
+  .idea-main .line { display:block; margin-top:6px; font-size:13px; font-weight:500 }
+  .idea-tools { position:absolute; top:7px; right:6px; display:flex; opacity:0; transition:opacity .15s }
+  .idea:hover .idea-tools, .idea:focus-within .idea-tools, .idea.pinned .idea-tools { opacity:1 }
+  .idea.pinned:not(:hover) .idea-tools [data-dismiss] { visibility:hidden }
+  .idea-tools button { background:none; border:0; color:var(--muted); cursor:pointer; font-size:14px; padding:2px 5px } .idea-tools button:hover { color:var(--text) }
+  .idea-tools .pin.on { color:var(--warn) }
+  .idea .why { position:absolute; inset:auto 0 0 0; display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 12px; font-size:12px; color:var(--muted); background:var(--card2); border-top:1px solid var(--line); border-radius:0 0 12px 12px }
+  .chip { background:none; border:1px solid var(--line); color:var(--text); border-radius:12px; padding:2px 9px; font:inherit; font-size:12px; cursor:pointer } .chip:hover { border-color:var(--blue) }
+  .idea.skel { min-height:96px; background:linear-gradient(90deg, var(--card), #1f2630, var(--card)); background-size:200% 100%; animation:sk 1.2s linear infinite }
+  @keyframes sk { from { background-position:200% 0 } to { background-position:-200% 0 } }
+  .ideabar { display:flex; gap:10px; align-items:center; margin-top:12px; min-height:40px }
+  .yours { margin-top:18px }
+  #idea { min-height:96px; font-size:14px }
+  /* writing */
+  .qi { display:flex; gap:12px; align-items:center; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); margin-bottom:8px; font-size:14px }
+  .qi .qs { min-width:92px; color:var(--muted); font-size:13px } .qi .qt { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .qi .qe { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums } .qi.done .qs { color:var(--ok) } .qi.failed .qs { color:var(--warn) }
+  .qi .dot { width:8px; height:8px; border-radius:50%; background:var(--blue); animation:pulse 1.2s ease-in-out infinite } .qi.done .dot { background:var(--ok); animation:none } .qi.failed .dot { background:var(--warn); animation:none } .qi.waiting .dot { background:var(--line); animation:none }
+  @keyframes pulse { 50% { opacity:.3 } }
+  .progress { display:flex; gap:10px; align-items:center; font-size:14px; color:var(--muted); padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); margin-bottom:8px }
+  .progress .bar { flex:1; height:6px; border-radius:3px; background:rgba(255,255,255,.08); overflow:hidden } .progress .bar i { display:block; height:100%; background:var(--blue); transition:width .6s ease }
+  .progress .secs { font-variant-numeric:tabular-nums; min-width:44px }
+  /* scripts list */
+  .item { display:flex; align-items:center; gap:12px; padding:10px 4px; border-bottom:1px solid var(--line); cursor:pointer; font-size:14px }
+  .item .t { flex:1; min-width:0; color:#c9cfd8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .item:hover .t { color:#fff }
+  .item .d { color:var(--muted); font-size:12px; white-space:nowrap } .item .v { width:20px; text-align:center; font-size:13px }
+  .x { background:none; border:0; color:var(--muted); cursor:pointer; padding:0 4px } .x:hover { color:var(--bad) }
+  .tag-st { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 5px } .tag-st.rendered { color:var(--ok); border-color:#2f5a38 }
+  /* script view */
+  .sv-head { display:flex; align-items:center; gap:12px; margin-bottom:16px }
+  .sv-head h3 { margin:0; font-size:18px; flex:1; min-width:0 }
+  .upload { border:1px solid var(--line); border-radius:12px; background:var(--card); padding:6px 14px; margin-bottom:18px }
+  .up { display:grid; grid-template-columns:120px minmax(0,1fr) auto; gap:12px; align-items:start; padding:10px 0; border-bottom:1px solid var(--line) } .up:last-child { border-bottom:0 }
+  .up .k { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.07em; padding-top:3px } .up .val { overflow-wrap:anywhere; font-size:14px }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:18px 0 8px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--card2) }
+  .actions .grp { display:flex; gap:6px; align-items:center; padding-left:10px; border-left:1px solid var(--line) } .actions .grp small { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.07em }
+  .changerow { display:flex; gap:8px; margin-top:8px } .changerow input { flex:1 }
+  .viewbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px }
+  #script { min-height:520px; font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre-wrap }
+  .tl { display:flex; height:24px; border-radius:6px; overflow:hidden; border:1px solid var(--line); margin-bottom:12px }
   .tl div { border-right:1px solid var(--bg); font-size:11px; color:#cfd6e0; display:flex; align-items:center; justify-content:center; background:#1d2633; cursor:pointer; overflow:hidden }
   .tl div:nth-child(even) { background:#232e3d }
-  .scene { border:1px solid var(--line); border-radius:10px; background:var(--card); padding:12px 14px; margin-bottom:10px; font-size:14px }
-  .scene h3 { margin:0 0 6px; font-size:14px; display:flex; justify-content:space-between }
-  .scene h3 span { color:var(--muted); font-weight:400 }
-  .scene .k { color:var(--muted); overflow-wrap:anywhere }
-  .scene .r { display:grid; grid-template-columns:120px 1fr; gap:10px; margin:2px 0 }
-  .scene .say { margin:4px 0 }
-  .scene .say b { color:#cfd6e0 }
-  .tag-st { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 5px; margin-right:6px }
-  .tag-st.rendered { color:#9fd3a7; border-color:#2f5a38 }
-  .tag-st.scan-ok { color:#9fd3a7; border-color:#2f5a38; background:none; font-family:inherit; cursor:pointer }
-  .tag-st.scan-bad { color:#ff9b9b; border-color:#5a2f2f; background:none; font-family:inherit; cursor:pointer }
-  .tag-st.scan-part { color:var(--muted); background:none; font-family:inherit; cursor:pointer }
-  .progress { display:flex; gap:10px; align-items:center; margin-top:10px; font-size:14px; color:var(--muted) }
-  .progress .bar { flex:1; max-width:320px; height:6px; border-radius:3px; background:rgba(255,255,255,.08); overflow:hidden }
-  .progress .bar i { display:block; height:100%; background:var(--blue); transition:width .6s ease }
-  .btn.vote.on { border-color:var(--blue); background:rgba(76,141,255,.12) }
-  .progress .secs { font-variant-numeric:tabular-nums; min-width:40px }
-  @media (max-width:1300px) {
-    .page { grid-template-columns:minmax(0,760px); gap:28px; padding-top:24px }
-    main { display:contents }
-    main > .write { order:1 } .ideas-col { order:2 } main > .saved { order:3 } .rules-col { order:4 }
-    aside { position:static; max-height:none }
-  }
+  .scene { border:1px solid var(--line); border-radius:12px; background:var(--card); padding:12px 14px; margin-bottom:10px; font-size:14px }
+  .scene h4 { margin:0 0 6px; font-size:14px; display:flex; justify-content:space-between; gap:10px } .scene h4 span { color:var(--muted); font-weight:400; white-space:nowrap }
+  .scene .k { color:var(--muted) } .scene .r { display:grid; grid-template-columns:100px minmax(0,1fr); gap:10px; margin:2px 0; overflow-wrap:anywhere }
+  .scene .beat { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 5px; margin-left:6px; font-weight:400 }
+  .alts { margin-top:22px; border:1px solid var(--line); border-radius:12px; background:var(--card) }
+  .alts > summary { cursor:pointer; padding:11px 14px; color:var(--muted); font-size:13px; list-style:none } .alts > summary::-webkit-details-marker { display:none }
+  .alts .tabs { display:flex; gap:4px; padding:0 14px; border-bottom:1px solid var(--line) }
+  .alts .tabs button { background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); font:inherit; font-size:13px; padding:7px 10px; cursor:pointer } .alts .tabs button.on { color:var(--text); border-bottom-color:var(--blue) }
+  .alts .pane { padding:6px 14px 12px }
+  .ex { display:flex; gap:10px; align-items:baseline; font-size:14px; padding:8px 0; border-top:1px solid var(--line) } .ex:first-child { border-top:0 } .ex span { flex:1; min-width:0 } .ex small { color:var(--muted) }
+  .alts pre { white-space:pre-wrap; font-size:12px; max-height:260px; overflow:auto; background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:8px; padding:10px; margin:0 0 8px }
+  .bad { color:var(--warn); font-size:12px; display:block }
+  .warn { color:var(--warn); font-size:13px; margin-top:8px; white-space:pre-line }
+  /* drawer, toasts */
+  .scrim { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:40; display:none } .scrim.on { display:block }
+  .drawer { position:fixed; top:0; right:0; bottom:0; width:min(460px, 92vw); background:var(--bg); border-left:1px solid var(--line); z-index:41; transform:translateX(100%); transition:transform .2s ease; overflow:auto; padding:20px }
+  .drawer.on { transform:none } .drawer h3 { margin:0 0 16px; display:flex; justify-content:space-between }
+  #rules { min-height:340px; font-size:13.5px } #cast { min-height:260px; font-size:13.5px }
+  .toasts { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; z-index:60; align-items:center }
+  .toast { background:#1f2630; border:1px solid #344050; color:var(--text); border-radius:10px; padding:10px 14px; font-size:14px; display:flex; gap:14px; align-items:center; box-shadow:0 8px 30px rgba(0,0,0,.4); max-width:min(560px, 92vw) }
+  .toast.click { cursor:pointer } .toast button { background:none; border:0; color:var(--blue); font:inherit; font-weight:600; cursor:pointer; padding:0 }
+  /* sfx tab */
+  .sfx-page { max-width:1000px; margin:0 auto; padding:28px 24px 80px }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; margin-top:14px }
+  th { text-align:left; color:var(--muted); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.06em; padding:8px 6px; border-bottom:1px solid var(--line) }
+  td { padding:6px; border-bottom:1px solid var(--line); vertical-align:middle } td input { padding:5px 8px; font-size:13px }
+  .play { width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer } .play.on { border-color:var(--blue); color:var(--blue) }
+  .risk { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:1px 6px; white-space:nowrap } .risk.meme { color:var(--warn); border-color:#5a4423 } .risk.check { border-style:dashed }
+  .tagf { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px } .tagf .trend.on { border-color:var(--blue); color:var(--text) }
+  @media (max-width:760px) { .ideas { grid-template-columns:1fr } .up { grid-template-columns:1fr auto } .up .k { grid-column:1 / -1 } .steps { display:none } }
 </style>
 </head>
 <body>
-<nav class="nav"><button class="on" data-tab="scripts">Scripts</button><button data-tab="sfx">SFX library</button></nav>
+<header class="top"><div class="top-in">
+  <span class="brand">Noncha <span>· POV scripts</span></span>
+  <span class="steps" id="steps"><a href="#s-ideas"><b>1</b>Ideas</a> · <a href="#s-writing"><b>2</b>Writing</a> · <a href="#s-scripts"><b>3</b>Scripts</a></span>
+  <nav class="nav"><button class="on" data-tab="scripts">Scripts</button><button data-tab="sfx">SFX library</button></nav>
+  <button class="gear" id="openSettings" title="Rules, cast and notifications" aria-label="Settings">⚙️ Settings</button>
+</div></header>
+
 <div class="page" id="tab-scripts">
-  <!-- left: brainstorm -->
-  <aside class="ideas-col">
-    <p class="label">Ideas</p>
-    <button class="main" id="brainstorm" style="width:100%">Brainstorm ideas</button>
-    <button class="main" id="writeN" style="width:100%;margin-top:8px;display:none">Write scripts</button>
-    <div id="queue" class="queue" aria-live="polite"></div>
-    <div class="idea-links"><button class="link" id="surprise" title="Only formats you haven't seen in the last 20 ideas">surprise me</button><span style="flex:1"></span><button class="link" id="clearIdeas" title="Remove all ideas that are not pinned">clear unpinned</button></div>
-    <span class="status" id="ideaStatus" style="margin:0;display:block"></span>
-    <div id="ideas"></div>
-  </aside>
-
-  <!-- middle: write -->
-  <main>
-   <div class="write">
-    <h1>Noncha <span>· POV scripts</span></h1>
-
+  <!-- 1 ideas -->
+  <section class="step" id="s-ideas">
     <p class="label"><span>Direction</span><span class="lc">optional · used by Brainstorm and Write script</span></p>
-    <input id="direction" class="direction" placeholder="Where do you want to go? e.g. Christmas, school, a road trip, Dad is hiding something…" aria-label="Direction (optional)" title="Cmd/Ctrl+Enter writes the script">
+    <div class="dirrow">
+      <input id="direction" placeholder="Where do you want to go? e.g. Christmas, school, a road trip, Dad is hiding something…" aria-label="Direction (optional)" title="B = brainstorm · Cmd/Ctrl+Enter = write the idea below">
+      <button class="main" id="brainstorm" title="B">Brainstorm ideas</button>
+    </div>
+    <details class="trendbar" id="trendBar"><summary><span class="arr">▸</span> Trending this week <span id="trendDate" style="margin-left:auto"></span></summary>
+      <div class="trends" id="trends"></div>
+      <div class="row" style="margin-top:8px"><button class="link" id="refresh" title="Search the web again">↻ refresh trends</button><span class="hint" style="margin:0">Click a trend to add it to the Direction.</span></div>
+    </details>
 
-    <p class="label"><span>Trending this week</span><span class="lc"><span id="trendDate"></span> <button class="link" id="refresh" title="Search the web again">↻ refresh</button></span></p>
-    <div class="trends" id="trends"></div>
+    <h2 style="margin-top:28px"><span class="n">1</span> Ideas <span class="r"><span class="status" id="ideaStatus"></span> <button class="link" id="clearIdeas" title="Remove all ideas that are not pinned">clear unpinned</button></span></h2>
+    <div class="ideas" id="ideas"></div>
+    <div class="ideabar"><button class="main" id="writeN" style="display:none">Write scripts</button><span class="hint" id="pickHint" style="margin:0">Tick ideas to write them, or click one to tweak it below.</span></div>
 
-    <p class="label"><span>Your idea</span></p>
-    <textarea id="idea" rows="5" aria-label="Your idea" title="Cmd/Ctrl+Enter writes the script" placeholder="- POV: the doctor says it's serious&#10;- Noncha thinks it's the end&#10;- it's about something dumb"></textarea>
-    <div><button class="main" id="go">Write script</button><span class="status" id="status"></span></div>
-    <div class="progress" id="progress" role="status" aria-live="polite" style="display:none"></div>
+    <div class="yours">
+      <p class="label"><span>Your idea</span><span class="lc">Cmd/Ctrl+Enter writes it</span></p>
+      <textarea id="idea" rows="4" aria-label="Your idea" placeholder="Click an idea above to tweak it here, or write your own:&#10;- POV: Dad whispers 'he won't wake up till spring'&#10;- it's about the garden tortoise"></textarea>
+      <div class="row" style="margin-top:8px"><button class="main" id="go">Write script</button><span class="status" id="status"></span></div>
+    </div>
+  </section>
 
-    <section id="out">
-      <p class="label"><span>Script <span id="saved" class="lc"></span></span><span class="view lc" role="group" aria-label="Script view"><button class="on" data-view="text">Text</button><button data-view="scenes">Scenes</button></span></p>
-      <textarea id="script" spellcheck="false" aria-label="Script text"></textarea>
-      <div id="scenes" style="display:none"></div>
-      <div class="row">
-        <button class="btn" id="copy">Copy</button>
-        <button class="btn vote" id="up" title="I like this script" aria-label="Thumbs up">👍</button><button class="btn vote" id="down" title="Not for me" aria-label="Thumbs down">👎</button>
-        <input id="change" placeholder="Change something: e.g. funnier punchline, make it 15 seconds" aria-label="What to change (Enter to apply)">
-        <button class="btn" id="redo">Change</button>
-      </div>
-      <div class="row"><button class="btn" id="render">Render SFX track</button><button class="btn" id="preview" title="Hear the lines with simple local voices over the SFX track, to check the timing">Preview with voices</button><button class="btn" id="export" title="Download the scenes as JSON for the Roblox Studio engine">Export for Studio</button><span class="status" id="renderStatus" style="margin:0"></span></div>
-      <div id="pinned" class="pinned-c" style="display:none"></div>
-      <div id="variants"></div>
-      <div id="extras"></div>
-    </section>
-   </div>
+  <!-- 2 writing -->
+  <section class="step" id="s-writing" style="display:none">
+    <h2><span class="n">2</span> Writing</h2>
+    <div id="progress" role="status" aria-live="polite" style="display:none"></div>
+    <div id="queue" aria-live="polite"></div>
+  </section>
 
-    <section class="saved">
-      <p class="label">Saved scripts</p>
-      <input id="listSearch" placeholder="Search saved scripts" aria-label="Search saved scripts" style="margin-bottom:6px">
+  <!-- 3 scripts -->
+  <section class="step" id="s-scripts">
+    <h2><span class="n">3</span> Scripts</h2>
+    <div id="listView">
+      <input id="listSearch" placeholder="Search scripts" aria-label="Search scripts" style="margin-bottom:6px">
       <div id="list"></div>
-    </section>
-  </main>
-
-  <!-- right: rules -->
-  <aside class="rules-col">
-    <details class="box" id="rulesBox" open>
-      <summary><p class="label"><span>Rules for every video</span></p></summary>
-      <textarea id="rules" spellcheck="false" aria-label="Rules for every video"></textarea>
-      <div class="row"><span class="status" id="rulesStatus" style="margin:0"></span><span style="flex:1"></span><button class="link" id="resetRules">reset to default</button></div>
-      <p class="hint">Saved automatically. Every new script and every change follows these.</p>
-    </details>
-    <details class="box" id="castBox" style="margin-top:18px">
-      <summary><p class="label"><span>Cast</span></p></summary>
-      <textarea id="cast" spellcheck="false" aria-label="Recurring cast" style="min-height:260px"></textarea>
-      <div class="row"><span class="status" id="castStatus" style="margin:0"></span><span style="flex:1"></span><button class="link" id="resetCast">reset to default</button></div>
-      <p class="hint">One block per character: a name line, then “- look:”, “- voice:”, “- personality:”, “- catchphrase:”. Scripts copy look and voice exactly; brainstorm prefers these characters.</p>
-    </details>
-  </aside>
+    </div>
+    <div id="out" style="display:none">
+      <div class="sv-head"><button class="link" id="back">← All scripts</button><h3 id="svTitle"></h3><span class="status" id="saved"></span></div>
+      <div class="upload" id="upload"></div>
+      <div class="viewbar"><p class="label" style="margin:0">Scenes</p><button class="link" id="editText">Edit text</button></div>
+      <div id="scenes"></div>
+      <textarea id="script" spellcheck="false" aria-label="Script text" style="display:none"></textarea>
+      <div class="actions">
+        <button class="main" id="export" title="Download the scenes as JSON for the Roblox Studio engine">Export for Studio</button>
+        <button class="btn" id="copy">Copy script</button>
+        <span class="grp"><small>Audio</small><button class="btn" id="render">Render SFX track</button><button class="btn" id="preview" title="Hear the lines with simple local voices over the SFX track">Preview with voices</button></span>
+        <span class="grp"><button class="btn" id="up" title="I like this script" aria-label="Thumbs up">👍</button><button class="btn" id="down" title="Not for me" aria-label="Thumbs down">👎</button></span>
+      </div>
+      <div class="changerow"><input id="change" placeholder="Change something: e.g. funnier reveal, make it 15 seconds" aria-label="What to change (Enter to apply)"><button class="btn" id="redo">Change</button></div>
+      <div class="status" id="renderStatus" style="margin-top:8px"></div>
+      <details class="alts" id="alts"><summary>Alternatives ▸</summary>
+        <div class="tabs" role="tablist"><button class="on" data-pane="versions">Other versions</button><button data-pane="openings">Openings</button><button data-pane="titles">Titles</button></div>
+        <div class="pane" id="pane-versions"></div><div class="pane" id="pane-openings" style="display:none"></div><div class="pane" id="pane-titles" style="display:none"></div>
+      </details>
+    </div>
+  </section>
 </div>
+
 <div class="sfx-page" id="tab-sfx" style="display:none">
   <p class="label">Add a sound</p>
-  <div class="row" style="margin-top:0">
-    <input id="sfxLine" placeholder="search: metal pipe   or a Myinstants link / .mp3 link / local file" aria-label="Sound to add: search term or link">
+  <div class="row">
+    <input id="sfxLine" placeholder="search: metal pipe   or a Myinstants link / .mp3 link / local file" aria-label="Sound to add: search term or link" style="flex:1;width:auto">
     <input id="sfxTags" placeholder="tags: punchline,fail" style="max-width:220px" aria-label="Tags for the new sound">
     <button class="btn" id="sfxAdd">Add</button>
   </div>
   <span class="status" id="sfxStatus" style="margin:6px 0 0;display:block"></span>
-  <div class="row" style="margin-top:22px"><input id="sfxSearch" placeholder="Search sounds" aria-label="Search sounds"><span class="status" id="sfxCount"></span></div>
+  <div class="row" style="margin-top:22px"><input id="sfxSearch" placeholder="Search sounds" aria-label="Search sounds" style="flex:1;width:auto"><span class="status" id="sfxCount"></span></div>
   <div class="tagf" id="sfxTagsFilter"></div>
   <table><thead><tr><th></th><th>Name (id)</th><th>Tags</th><th>Length</th><th>Source</th><th></th></tr></thead><tbody id="sfxRows"></tbody></table>
 </div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="settings" aria-label="Settings">
+  <h3>Settings <button class="link" id="closeSettings" title="Esc">✕</button></h3>
+  <p class="label"><span>Rules for every video</span><button class="link" id="resetRules">reset to default</button></p>
+  <textarea id="rules" spellcheck="false" aria-label="Rules for every video"></textarea>
+  <div class="status" id="rulesStatus" style="margin:4px 0 0"></div>
+  <p class="hint">Saved automatically. Every new script and every change follows these.</p>
+  <p class="label" style="margin-top:24px"><span>Cast</span><button class="link" id="resetCast">reset to default</button></p>
+  <textarea id="cast" spellcheck="false" aria-label="Recurring cast"></textarea>
+  <div class="status" id="castStatus" style="margin:4px 0 0"></div>
+  <p class="hint">One block per character: a name line, then “- look:”, “- voice:”, “- personality:”, “- catchphrase:”.</p>
+  <p class="label" style="margin-top:24px">Notifications</p>
+  <label class="row" style="font-size:14px"><input type="checkbox" id="soundOn"> Soft sound when a script is ready or failed</label>
+</aside>
+<div class="toasts" id="toasts" aria-live="polite"></div>
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -252,27 +241,36 @@ const getJSON = async (url) => (await req(url)).json();
 const getText = async (url) => (await req(url)).text();
 const post = (url, body, method = "POST") => req(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 const postJSON = async (url, body, method) => (await post(url, body, method)).json();
-let ideaId = null, ideaTitle = "";  // the brainstorm idea in #idea, sent along so the server can use all its fields
-let trend = "", cur = null, saveT = null;
+let ideaId = null, ideaTitle = "", cur = null, saveT = null;
 localStorage.removeItem("sf-format");  // the Sus / Normal split is gone: everything is sus
-// one Direction box for brainstorm and writing, remembered between visits
-$("#direction").value = localStorage.getItem("sf-direction") || "";
-$("#direction").oninput = () => localStorage.setItem("sf-direction", $("#direction").value);
-// one indicator for every idea: ★–★★★ from the ranker's place in its batch (old ideas: their 1-10 score), else nothing
-function stars(x) {
-  let v = null;
-  if (x.rank && x.rank_of) v = x.rank_of > 1 ? 1 - (x.rank - 1) / (x.rank_of - 1) : 1;
-  else if (x.score) v = (Math.min(10, +x.score) - 1) / 9;
-  if (v === null || isNaN(v)) return "";
-  const n = v >= 0.67 ? 3 : v >= 0.34 ? 2 : 1;
-  return ` <span title="${["", "lower", "middle", "top"][n]} third of its batch" aria-label="${n} of 3 stars" style="color:#e9c48b;letter-spacing:1px">${"★".repeat(n)}<span style="opacity:.25">${"★".repeat(3 - n)}</span></span>`;
+
+// toasts: {action, onAction, onClick, ms}
+function toast(msg, o = {}) {
+  const t = document.createElement("div"); t.className = "toast" + (o.onClick ? " click" : "");
+  t.innerHTML = `<span>${esc(msg)}</span>` + (o.action ? `<button>${esc(o.action)}</button>` : "");
+  const close = () => t.remove();
+  if (o.onClick) t.onclick = (e) => { if (!e.target.closest("button")) { o.onClick(); close(); } };
+  if (o.action) t.querySelector("button").onclick = () => { o.onAction(); close(); };
+  $("#toasts").append(t); setTimeout(close, o.ms || 6000);
+  return t;
 }
+// delete without a pop-up: hide now, really delete after 8 s unless Undo (pending deletes are sent when the page closes)
+const pendingDeletes = new Map();
+function deleteLater(url, label, hide, restore) {
+  hide();
+  const key = url + Date.now();
+  const fire = () => { pendingDeletes.delete(key); return req(url, { method: "DELETE" }).catch((e) => toast("Delete failed: " + e.message)); };
+  const timer = setTimeout(async () => { await fire(); if (pendingDeletes.size === 0) { loadList(); loadIdeas(); } }, 8000);
+  pendingDeletes.set(key, { url, timer });
+  toast(label, { action: "Undo", ms: 8000, onAction: () => { clearTimeout(timer); pendingDeletes.delete(key); restore(); } });
+}
+window.addEventListener("pagehide", () => { for (const { url, timer } of pendingDeletes.values()) { clearTimeout(timer); fetch(url, { method: "DELETE", keepalive: true }); } });
 
 const MAX_WAIT = 3 * 60 * 1000;
 async function wait(job, ctl = {}, maxWait = MAX_WAIT, onPoll = null) {
   const t0 = Date.now(); let j;
   do {
-    await new Promise((r) => setTimeout(r, 1500));
+    await new Promise((r) => setTimeout(r, 1200));
     if (ctl.cancelled) throw new Error("Cancelled");
     if (Date.now() - t0 > maxWait) throw new Error("Timed out");
     j = await getJSON(`/api/jobs/${job}`);
@@ -281,22 +279,26 @@ async function wait(job, ctl = {}, maxWait = MAX_WAIT, onPoll = null) {
   if (j.state === "error") throw new Error(j.error);
   return j;
 }
-// a "cancel" link after a status element; returns the control object wait() checks
 function cancellable(statusEl, onCancel) {
   const ctl = { cancelled: false };
-  const a = document.createElement("button"); a.className = "link cancel"; a.textContent = "cancel"; a.style.marginLeft = "8px";
+  const a = document.createElement("button"); a.className = "link"; a.textContent = "cancel"; a.style.marginLeft = "8px";
   a.onclick = () => { ctl.cancelled = true; a.remove(); if (onCancel) onCancel(); };
   statusEl.after(a); ctl.done = () => a.remove();
   return ctl;
 }
 
-// trends
+// direction: one box for brainstorm and writing, remembered between visits
+$("#direction").value = localStorage.getItem("sf-direction") || "";
+$("#direction").oninput = () => localStorage.setItem("sf-direction", $("#direction").value);
+
+// trends: collapsed; a click adds the trend to the Direction
+let showHidden = false;
 async function loadTrends() {
   let t; try { t = await getJSON("/api/trends"); } catch (e) { $("#trendDate").textContent = "couldn't load trends"; return; }
-  const chip = (x) => `<span class="trend ${x.name === trend ? "on" : ""}" data-name="${esc(x.name)}"><button class="tsel" aria-pressed="${x.name === trend}">${esc(x.name)}</button><button class="tx" title="Hide this trend" aria-label="Hide ${esc(x.name)}">✕</button></span>`;
+  const chip = (x) => `<span class="trend" data-name="${esc(x.name)}"><button class="tsel">${esc(x.name)}</button><button class="tx" title="Hide this trend" aria-label="Hide ${esc(x.name)}">✕</button></span>`;
   const groups = [["game", "Games"], ["slang", "Slang"], ["meme", "Memes"], ["event", "Events"]];
   $("#trends").innerHTML = groups.map(([g, label]) => { const l = t.items.filter((x) => (x.group || "meme") === g); return l.length ? `<div class="tgroup"><span class="tg">${label}</span>${l.map(chip).join("")}</div>` : ""; }).join("")
-    + (t.hidden && t.hidden.length ? `<div class="tgroup"><button class="link" id="showHidden" style="font-size:12px">hidden (${t.hidden.length}) · ${showHidden ? "hide" : "show"}</button>${showHidden ? t.hidden.map((n) => `<span class="trend hid" data-name="${esc(n)}">${esc(n)}<button class="tx" data-unhide title="Show this trend again" aria-label="Unhide ${esc(n)}">↺</button></span>`).join("") : ""}</div>` : "");
+    + (t.hidden && t.hidden.length ? `<div class="tgroup"><button class="link" id="showHidden" style="font-size:12px">hidden (${t.hidden.length}) · ${showHidden ? "hide" : "show"}</button>${showHidden ? t.hidden.map((n) => `<span class="trend hid" data-name="${esc(n)}">${esc(n)}<button class="tx" data-unhide title="Show this trend again">↺</button></span>`).join("") : ""}</div>` : "");
   if (t.job) {
     $("#trendDate").textContent = "searching the web…"; $("#refresh").disabled = true;
     try { await wait(t.job); } catch (e) { $("#trendDate").textContent = "update failed"; $("#refresh").disabled = false; return; }
@@ -306,169 +308,177 @@ async function loadTrends() {
   $("#trendDate").textContent = t.updated ? `updated ${t.updated}` : "no trends yet";
 }
 $("#refresh").onclick = async () => { try { await post("/api/trends"); } catch (e) { $("#trendDate").textContent = e.message; } loadTrends(); };
-let showHidden = false;
 $("#trends").onclick = async (e) => {
   if (e.target.id === "showHidden") { showHidden = !showHidden; return loadTrends(); }
   const b = e.target.closest(".trend"); if (!b) return;
-  if (e.target.closest("[data-unhide]")) {
-    try { await post("/api/trends/unhide", { name: b.dataset.name }); } catch (err) { $("#trendDate").textContent = "Couldn't unhide: " + err.message; }
-    return loadTrends();
-  }
-  if (!e.target.closest("button")) return;
-  if (e.target.closest(".tx")) {
-    try { await post("/api/trends/hide", { name: b.dataset.name }); if (trend === b.dataset.name) trend = ""; loadTrends(); }
-    catch (err) { $("#trendDate").textContent = "Couldn't hide: " + err.message; }
-    return;
-  }
-  const on = !b.classList.contains("on");
-  document.querySelectorAll("#trends .trend").forEach((x) => x.classList.remove("on"));
-  b.classList.toggle("on", on); trend = on ? b.dataset.name : "";
-  document.querySelectorAll("#trends .tsel").forEach((x) => x.setAttribute("aria-pressed", x.closest(".trend") === b && on));
+  if (e.target.closest("[data-unhide]")) { try { await post("/api/trends/unhide", { name: b.dataset.name }); } catch (err) { toast(err.message); } return loadTrends(); }
+  if (e.target.closest(".tx")) { try { await post("/api/trends/hide", { name: b.dataset.name }); loadTrends(); } catch (err) { toast("Couldn't hide: " + err.message); } return; }
+  if (!e.target.closest(".tsel")) return;
+  const d = $("#direction"), v = d.value.trim();
+  if (!v.toLowerCase().includes(b.dataset.name.toLowerCase())) d.value = v ? `${v}, ${b.dataset.name}` : b.dataset.name;
+  d.dispatchEvent(new Event("input")); d.focus();
 };
 
 // ideas
+let ideaRows = [], skeletons = 0;
+const picked = new Set();
+const who = (x) => (x.sus_who || "").replace(/[,(].*$/, "").trim() || "Someone";
 async function loadIdeas() {
   let l; try { l = await getJSON("/api/ideas"); } catch (e) { $("#ideaStatus").textContent = "Couldn't load ideas: " + e.message; return; }
-  const who = (x) => (x.sus_who || "").replace(/[,(].*$/, "").trim() || "Someone";
   ideaRows = l;
-  $("#ideas").innerHTML = l.map((x, i) => `<div class="idea ${x.pinned ? "pinned" : ""}" data-i="${i}">
+  $("#ideas").innerHTML = l.map((x, i) => `<div class="idea ${x.pinned ? "pinned" : ""} ${picked.has(x.id) ? "picked" : ""}" data-i="${i}">
       <input type="checkbox" class="pick" data-pick aria-label="Write a script from this idea" ${picked.has(x.id) ? "checked" : ""}>
-      <button class="idea-main" title="Put this idea in the idea field to tweak it"><b>${esc(x.title)}</b>
+      <button class="idea-main" title="Put this idea in “Your idea” to tweak it"><b>${esc(x.title)}</b>
         <span class="sit">${esc(x.situation || x.premise || x.noncha || "")}</span>
         ${x.sus_line ? `<span class="line">🤫 ${esc(who(x))}: “${esc(x.sus_line)}”</span>` : x.hint ? `<span class="line">${esc(x.hint)}</span>` : ""}</button>
       <span class="idea-tools"><button class="pin ${x.pinned ? "on" : ""}" data-pin aria-label="${x.pinned ? "Unpin" : "Pin"} idea" title="${x.pinned ? "Unpin" : "Pin"}">${x.pinned ? "★" : "☆"}</button><button data-dismiss aria-label="Dismiss idea" title="Dismiss">✕</button></span>
-    </div>`).join("")
-    + (skeletons ? `<div class="idea skel"></div>`.repeat(skeletons) : "")
-    || `<p class="hint">No ideas yet — set a direction and hit Brainstorm.</p>`;
+    </div>`).join("") + `<div class="idea skel"></div>`.repeat(skeletons);
+  if (!l.length && !skeletons) $("#ideas").innerHTML = `<p class="hint" style="grid-column:1/-1">No ideas yet — set a direction and hit Brainstorm.</p>`;
   renderWriteN();
-  $("#ideas").onclick = async (e) => {
-    const c = e.target.closest(".idea"); if (!c) return;
-    const x = l[+c.dataset.i];
-    try {
-      if (e.target.closest("[data-pin]")) { await post(`/api/ideas/${x.id}`, { pinned: !x.pinned }, "PUT"); return loadIdeas(); }
-      if (e.target.closest("[data-dismiss]")) return dismissIdea(x, c);
-      if (e.target.closest("[data-pick]")) { e.target.checked ? picked.add(x.id) : picked.delete(x.id); return renderWriteN(); }
-      if (!e.target.closest(".idea-main")) return;
-    } catch (err) { $("#ideaStatus").textContent = err.message; return; }
-    $("#idea").value = [x.title, x.premise && "Premise: " + x.premise,
-      x.sus_line && `Sus line (${who(x)}${x.sus_where ? ", " + x.sus_where : ""}): “${x.sus_line}”`,
-      (x.escalation || []).length && "Escalation: " + x.escalation.join(" → "),
-      x.punchline && (x.sus_line ? "Reveal: " : "Punchline: ") + x.punchline, x.resus && "Re-sus: " + x.resus, x.noncha && "Noncha: " + x.noncha]
-      .filter(Boolean).map((l) => "- " + l).join("\n");
-    ideaId = x.id; ideaTitle = x.title;
-    $("#idea").focus(); $("#idea").scrollIntoView({ behavior: "smooth", block: "center" });
-  };
 }
-let ideaRows = [], skeletons = 0;
-const picked = new Set();
 function renderWriteN() {
   [...picked].forEach((id) => { if (!ideaRows.some((x) => x.id === id)) picked.delete(id); });
-  $("#writeN").style.display = picked.size ? "block" : "none";
+  $("#writeN").style.display = picked.size ? "" : "none"; $("#pickHint").style.display = picked.size ? "none" : "";
   $("#writeN").textContent = `Write ${picked.size} script${picked.size === 1 ? "" : "s"}`;
 }
-$("#writeN").onclick = async () => {
-  try { await postJSON("/api/queue", { ids: [...picked], direction: $("#direction").value }); picked.clear(); renderWriteN(); loadIdeas(); pollQueue(); }
-  catch (e) { $("#ideaStatus").textContent = e.message; }
+$("#ideas").onclick = async (e) => {
+  const c = e.target.closest(".idea"); if (!c || c.classList.contains("skel")) return;
+  const x = ideaRows[+c.dataset.i];
+  if (e.target.closest("[data-pick]")) { e.target.checked ? picked.add(x.id) : picked.delete(x.id); c.classList.toggle("picked", e.target.checked); return renderWriteN(); }
+  if (e.target.closest("[data-pin]")) { try { await post(`/api/ideas/${x.id}`, { pinned: !x.pinned }, "PUT"); } catch (err) { toast(err.message); } return loadIdeas(); }
+  if (e.target.closest("[data-dismiss]")) return dismissIdea(x, c);
+  if (!e.target.closest(".idea-main")) return;
+  $("#idea").value = [x.title, x.premise && "Premise: " + x.premise,
+    x.sus_line && `Sus line (${who(x)}${x.sus_where ? ", " + x.sus_where : ""}): “${x.sus_line}”`,
+    (x.escalation || []).length && "Escalation: " + x.escalation.join(" → "),
+    x.punchline && (x.sus_line ? "Reveal: " : "Punchline: ") + x.punchline, x.resus && "Re-sus: " + x.resus, x.noncha && "Noncha: " + x.noncha]
+    .filter(Boolean).map((l) => "- " + l).join("\n");
+  ideaId = x.id; ideaTitle = x.title;
+  $("#idea").focus(); $("#idea").scrollIntoView({ behavior: "smooth", block: "center" });
 };
 const REASONS = ["not sus enough", "boring", "seen it", "unsafe", "doesn't make sense", "other"];
 function dismissIdea(x, card) {
-  if (card.querySelector(".why")) return;
+  if (card.querySelector(".why")) return card.querySelector(".why").remove();
   card.insertAdjacentHTML("beforeend", `<div class="why"><span>Why not?</span>${REASONS.map((r) => `<button class="chip" data-r="${esc(r)}">${esc(r)}</button>`).join("")}</div>`);
-  card.querySelector(".why").onclick = async (e) => {
+  card.querySelector(".why").onclick = (e) => {
     const b = e.target.closest("[data-r]"); if (!b) return;
-    e.stopPropagation();
-    try { await req(`/api/ideas/${x.id}?reason=${encodeURIComponent(b.dataset.r)}`, { method: "DELETE" }); } catch (err) { $("#ideaStatus").textContent = err.message; }
-    loadIdeas();
+    e.stopPropagation(); picked.delete(x.id); renderWriteN();
+    deleteLater(`/api/ideas/${x.id}?reason=${encodeURIComponent(b.dataset.r)}`, "Idea dismissed", () => { card.style.display = "none"; }, () => { card.style.display = ""; card.querySelector(".why")?.remove(); });
   };
 }
-const ideaBtns = () => ["#brainstorm", "#surprise", "#clearIdeas"].map((q) => $(q));
-async function brainstorm(extraBody = {}) {
-  ideaBtns().forEach((b) => b.disabled = true); const t0 = Date.now();
+$("#writeN").onclick = async () => {
+  try {
+    const r = await postJSON("/api/queue", { ids: [...picked], direction: $("#direction").value });
+    picked.clear(); renderWriteN(); loadIdeas(); pollQueue(); toast(`${r.queued} script${r.queued === 1 ? "" : "s"} queued`);
+    $("#s-writing").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { toast(e.message); }
+};
+let brainstorming = false;
+async function brainstorm() {
+  if (brainstorming) return; brainstorming = true;
+  $("#brainstorm").disabled = $("#clearIdeas").disabled = true; const t0 = Date.now();
   // one fast model call; every idea that passes the filters shows up as soon as it arrives
-  let got = 0; skeletons = 10; loadIdeas();
-  const tick = setInterval(() => $("#brainstorm").textContent = `Brainstorming… ${Math.round((Date.now() - t0) / 1000)}s`, 500);
-  const onPoll = (j) => {
-    if ((j.picked || 0) > got) { got = j.picked; skeletons = Math.max(0, 10 - got); loadIdeas(); }
-  };
-  const ctl = cancellable($("#ideaStatus"), () => { clearInterval(tick); skeletons = 0; $("#brainstorm").textContent = "Brainstorm ideas"; loadIdeas(); ideaBtns().forEach((b) => b.disabled = false); });
-  try { const { job } = await postJSON("/api/ideas", { extra: $("#direction").value, ...extraBody }); await wait(job, ctl, 4 * 60 * 1000, onPoll); $("#ideaStatus").textContent = `${got} ideas in ${Math.round((Date.now() - t0) / 1000)}s`; }
-  catch (e) { if (!ctl.cancelled) $("#ideaStatus").textContent = "Something went wrong: " + e.message; }
-  ctl.done(); clearInterval(tick); skeletons = 0; $("#brainstorm").textContent = "Brainstorm ideas"; loadIdeas(); ideaBtns().forEach((b) => b.disabled = false);
+  let got = 0; skeletons = 6; loadIdeas();
+  const secs = () => Math.round((Date.now() - t0) / 1000);
+  const tick = setInterval(() => $("#brainstorm").textContent = `Brainstorming… ${secs()}s`, 500);
+  const stop = () => { clearInterval(tick); skeletons = 0; brainstorming = false; $("#brainstorm").textContent = "Brainstorm ideas"; $("#brainstorm").disabled = $("#clearIdeas").disabled = false; loadIdeas(); };
+  const ctl = cancellable($("#ideaStatus"), () => { stop(); $("#ideaStatus").textContent = ""; });
+  try {
+    const { job } = await postJSON("/api/ideas", { extra: $("#direction").value });
+    await wait(job, ctl, 4 * 60 * 1000, (j) => { if ((j.picked || 0) > got) { got = j.picked; skeletons = Math.max(0, 6 - got); loadIdeas(); } });
+    $("#ideaStatus").textContent = `${got} new ideas in ${secs()}s`;
+  } catch (e) { if (!ctl.cancelled) $("#ideaStatus").textContent = "Something went wrong: " + e.message; }
+  ctl.done(); stop();
 }
-$("#brainstorm").onclick = () => brainstorm();
-// the writing queue: only the ideas the user ticked, up to 2 at a time
-let queueSeen = "";
+$("#brainstorm").onclick = brainstorm;
+$("#clearIdeas").onclick = async () => { try { await post("/api/ideas/clear"); loadIdeas(); } catch (e) { toast("Couldn't clear: " + e.message); } };
+
+// 2 writing: the queue (ticked ideas, 2 at a time) + a single "Write script"
 const fmtS = (s) => s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
+const LABEL = { waiting: "waiting", writing: "writing…", checking: "checking…", repairing: "repairing…", done: "script ready", failed: "couldn't make it" };
+let qState = null, unseen = new Set(), singleRunning = false;
+function updateWritingVisible(items) {
+  const active = singleRunning || items.some((x) => !["done", "failed"].includes(x.state) || Date.now() / 1000 - (x.finished || x.at) < 30 * 60);
+  $("#s-writing").style.display = active ? "" : "none";
+}
+function updateTabTitle() { document.title = (unseen.size ? `(${unseen.size} ready) ` : "") + "Noncha · POV Scripts"; }
 async function pollQueue() {
   let q; try { q = await getJSON("/api/queue"); } catch (e) { return; }
   const items = q.items.filter((x) => Date.now() / 1000 - x.at < 6 * 3600);
-  const sig = items.map((x) => x.qid + x.state).join();
-  if (sig !== queueSeen) { if (queueSeen) { loadIdeas(); loadList(); } queueSeen = sig; }
-  $("#queue").innerHTML = items.map((x) => `<div class="qi ${x.state}"><span class="qs">${{ waiting: "waiting", writing: "writing…", checking: "checking…", repairing: "repairing…", done: "✓ ready", failed: "–" }[x.state] || x.state}</span>
-      ${x.state === "done" ? `<button class="link" data-open="${x.sid}">${esc(x.title)}</button>` : esc(x.title)}
-      ${x.elapsed ? `<small>${fmtS(x.elapsed)}</small>` : ""}${x.state === "failed" ? ` <small>${esc(x.message || "")}</small>` : ""}</div>`).join("");
+  const prev = qState; qState = Object.fromEntries(items.map((x) => [x.qid, x.state]));
+  if (prev) for (const x of items) {
+    if (prev[x.qid] === x.state || !["done", "failed"].includes(x.state)) continue;
+    notify();
+    if (x.state === "done") { unseen.add(x.sid); toast(`Script ready: ${x.title}`, { onClick: () => openScript(x.sid), ms: 10000 }); loadList(); loadIdeas(); }
+    else toast(`Couldn't make a good script from this idea: ${x.title}`, { ms: 10000 });
+  }
+  updateTabTitle();
+  $("#queue").innerHTML = items.map((x) => `<div class="qi ${x.state}"><span class="dot"></span><span class="qs">${LABEL[x.state] || x.state}</span>
+      <span class="qt">${x.state === "done" ? `<button class="link" style="color:var(--text);font-size:14px" data-open="${x.sid}">${esc(x.title)}</button>` : esc(x.title)}</span>
+      <span class="qe">${x.elapsed ? fmtS(x.elapsed) : ""}</span></div>`).join("");
+  updateWritingVisible(items);
 }
 $("#queue").onclick = (e) => { const b = e.target.closest("[data-open]"); if (b) openScript(b.dataset.open); };
-setInterval(pollQueue, 3000); pollQueue();
-$("#surprise").onclick = () => brainstorm({ surprise: true });
-$("#clearIdeas").onclick = async () => {
-  try { await post("/api/ideas/clear"); loadIdeas(); } catch (e) { $("#ideaStatus").textContent = "Couldn't clear: " + e.message; }
+setInterval(pollQueue, 3000);
+function notify() {
+  if (localStorage.getItem("sf-sound") !== "1") return;
+  try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 660; g.gain.setValueAtTime(0.0001, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.08, a.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.5); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + 0.55); } catch (e) {}
+}
+// progress of one writing job: 3 versions → pick the best → checks/repairs; a fresh attempt starts over (max 3)
+function progressOf(jj) {
+  const v = jj.scan || {}, att = (jj.attempt || 1) - 1, n = jj.attempts || 1;
+  const step = { variants: 0.05, ranking: 0.3, writing: 0.05, changing: 0.05, checking: 0.4 + 0.15 * (v.round || 0), repairing: 0.45 + 0.15 * (v.round || 0), passed: 1, failed: 1 }[v.phase] ?? 0.02;
+  return Math.min(0.98, (att + Math.min(step, 0.97)) / n);
+}
+async function run(url, body, label) {
+  $("#go").disabled = $("#redo").disabled = true; $("#status").textContent = ""; singleRunning = true; $("#s-writing").style.display = "";
+  const t0 = Date.now(), ctl = { cancelled: false }; let jid = null, frac = 0.02;
+  const draw = () => {
+    $("#progress").innerHTML = `<span>${esc(label)}…</span><span class="bar"><i style="width:${Math.round(frac * 100)}%"></i></span><span class="secs">${fmtS(Math.round((Date.now() - t0) / 1000))}</span><button class="link" id="progCancel">cancel</button>`;
+    $("#progress").style.display = "flex";
+    $("#progCancel").onclick = () => { ctl.cancelled = true; if (jid) post(`/api/jobs/${jid}/cancel`, {}).catch(() => {}); };
+  };
+  draw(); const tick = setInterval(draw, 1000);
+  let msg = "";
+  try {
+    const { job } = await postJSON(url, body); jid = job;
+    const j = await wait(job, ctl, 75 * 60 * 1000, (jj) => { frac = progressOf(jj); });
+    const r = j.id;
+    if (r.saved) { notify(); await openScript(r.sid); loadList(); if (label === "Writing") loadIdeas(); }
+    else msg = r.message || "Couldn't make a good script from this idea — try another one.";
+  } catch (e) { msg = ctl.cancelled ? "Cancelled." : "Something went wrong: " + e.message; }
+  clearInterval(tick); $("#progress").style.display = "none"; singleRunning = false; pollQueue();
+  $("#go").disabled = $("#redo").disabled = false;
+  if (msg) { if (label === "Changing") $("#renderStatus").textContent = msg; else $("#status").textContent = msg; }
+}
+$("#go").onclick = () => {
+  if (!$("#idea").value.trim() && !$("#direction").value.trim()) return ($("#status").textContent = "Write an idea, or set a direction.");
+  if (ideaId && !$("#idea").value.includes(ideaTitle)) ideaId = null;  // the user replaced the idea with their own
+  run("/api/generate", { idea: $("#idea").value, trend: "", idea_id: ideaId, direction: $("#direction").value }, "Writing");
 };
 
-// rules + cast: autosaving text panels
-function textPanel(name, url, what) {
-  const area = $("#" + name), st = $(`#${name}Status`);
-  const load = async () => { try { area.value = await getText(url); } catch (e) { st.textContent = `Couldn't load ${what}: ` + e.message; } };
-  let t = null;
-  area.oninput = () => {
-    clearTimeout(t); st.textContent = "Unsaved changes…"; pending[name] = true;
-    t = setTimeout(async () => {
-      try { await post(url, { text: area.value }, "PUT"); st.textContent = "Saved"; pending[name] = false; }
-      catch (e) { st.textContent = "Save failed: " + e.message; }
-    }, 800);
-  };
-  $(`#reset${name[0].toUpperCase() + name.slice(1)}`).onclick = async () => {
-    if (!confirm(`Go back to the default ${what}?`)) return;
-    try { area.value = await (await post(url, { text: "" }, "PUT")).text(); st.textContent = "Reset"; } catch (e) { st.textContent = "Reset failed: " + e.message; }
-  };
-  return load;
-}
-const pending = {};
-const loadRules = textPanel("rules", "/api/rules", "rules");
-const loadCast = textPanel("cast", "/api/cast", "cast");
-window.addEventListener("beforeunload", (e) => { if (Object.values(pending).some(Boolean) || saveT) { e.preventDefault(); e.returnValue = ""; } });
-// side panels start collapsed on narrow screens, and follow the window when it is resized
-const narrow = matchMedia("(max-width: 1299px)");
-const fitPanels = () => { $("#rulesBox").open = !narrow.matches; };
-narrow.addEventListener("change", fitPanels); fitPanels();
-
-// scripts
+// 3 scripts: list with search; a click opens the script view
+let scriptList = [], showAllScripts = false;
 async function loadList() {
   try { scriptList = await getJSON("/api/scripts"); } catch (e) { $("#list").textContent = "Couldn't load scripts: " + e.message; return; }
-  renderList();
+  renderList(); renderVote();
 }
-let scriptList = [];
 $("#listSearch").oninput = () => renderList();
-let showAllScripts = false;
 function renderList() {
   const q = $("#listSearch").value.toLowerCase();
   const all = scriptList.filter((s) => !q || s.title.toLowerCase().includes(q));
-  const l = q || showAllScripts ? all : all.slice(0, 5);
-  $("#list").innerHTML = l.map((s) => `<div class="item" data-id="${s.id}"><span class="t">${esc(s.title)}</span><span><span class="tag-st ${s.status}">${s.status}</span><span class="d">${s.id.slice(6, 8)}/${s.id.slice(4, 6)} ${s.id.slice(9, 11)}:${s.id.slice(11, 13)}</span> <button class="x" data-del="${s.id}" title="Delete">✕</button></span></div>`).join("")
-    || `<span style="color:var(--muted);font-size:14px">${scriptList.length ? "No match." : "Nothing yet."}</span>`;
-  if (!q && all.length > 5) $("#list").insertAdjacentHTML("beforeend", `<button class="link" id="allScripts" style="margin-top:8px">${showAllScripts ? "show latest 5" : `show all (${all.length})`}</button>`);
+  const l = q || showAllScripts ? all : all.slice(0, 12);
+  $("#list").innerHTML = l.map((s) => `<div class="item" data-id="${s.id}"><span class="v" title="${s.vote ? "you voted " + s.vote : "no vote"}">${s.vote === "up" ? "👍" : s.vote === "down" ? "👎" : ""}</span><span class="t">${unseen.has(s.id) ? "● " : ""}${esc(s.title)}</span>${s.status === "rendered" ? `<span class="tag-st rendered">rendered</span>` : ""}<span class="d">${s.id.slice(6, 8)}/${s.id.slice(4, 6)} ${s.id.slice(9, 11)}:${s.id.slice(11, 13)}</span><button class="x" data-del="${s.id}" title="Delete" aria-label="Delete script">✕</button></div>`).join("")
+    || `<p class="hint">${scriptList.length ? "No match." : "No scripts yet — tick ideas and press Write, or write your own idea."}</p>`;
+  if (!q && all.length > 12) $("#list").insertAdjacentHTML("beforeend", `<button class="link" id="allScripts" style="margin-top:8px">${showAllScripts ? "show latest 12" : `show all (${all.length})`}</button>`);
 }
-$("#list").onclick = async (e) => {
+$("#list").onclick = (e) => {
   if (e.target.id === "allScripts") { showAllScripts = !showAllScripts; return renderList(); }
-  const d = e.target.dataset.del;
-  if (d) {
-    if (!confirm("Delete this script?")) return;
-    try { await req(`/api/scripts/${d}`, { method: "DELETE" }); if (cur === d) { cur = null; $("#out").style.display = "none"; } } catch (err) { $("#status").textContent = "Delete failed: " + err.message; }
-    return loadList();
-  }
-  const it = e.target.closest(".item"); if (it) openScript(it.dataset.id);
+  const d = e.target.dataset.del, row = e.target.closest(".item");
+  if (d) return deleteLater(`/api/scripts/${d}`, "Script deleted", () => { row.style.display = "none"; if (cur === d) closeScript(); }, () => { row.style.display = ""; });
+  if (row) openScript(row.dataset.id);
 };
-// the quality gate is invisible: only a progress bar while writing
 function renderVote() {
   const v = (scriptList.find((s) => s.id === cur) || {}).vote;
   $("#up").classList.toggle("on", v === "up"); $("#down").classList.toggle("on", v === "down");
@@ -476,66 +486,51 @@ function renderVote() {
 for (const [btn, vote] of [["#up", "up"], ["#down", "down"]]) $(btn).onclick = async () => {
   if (!cur) return;
   const s = scriptList.find((x) => x.id === cur); const nv = s && s.vote === vote ? null : vote;
-  try { await postJSON(`/api/scripts/${cur}/react`, { vote: nv }); if (s) s.vote = nv; renderVote(); } catch (e) { $("#renderStatus").textContent = e.message; }
+  try { await postJSON(`/api/scripts/${cur}/react`, { vote: nv }); if (s) s.vote = nv; renderVote(); renderList(); } catch (e) { toast(e.message); }
 };
+const field = (t, k) => ((t.match(new RegExp(`^\\s*${k}:\\s*(.*)$`, "m")) || [])[1] || "").trim();
 async function openScript(id) {
-  try { $("#script").value = await getText(`/api/scripts/${id}`); } catch (e) { $("#status").textContent = "Couldn't open the script: " + e.message; return; }
-  cur = id;
-  $("#out").style.display = "block"; $("#saved").textContent = ""; $("#renderStatus").textContent = "";
-  renderScenes(); renderVote(); $("#out").scrollIntoView({ behavior: "smooth" });
+  try { $("#script").value = await getText(`/api/scripts/${id}`); } catch (e) { toast("Couldn't open the script: " + e.message); return; }
+  cur = id; unseen.delete(id); updateTabTitle(); renderList();
+  $("#listView").style.display = "none"; $("#out").style.display = "block";
+  $("#saved").textContent = ""; $("#renderStatus").textContent = ""; $("#change").value = "";
+  setEdit(false); renderVote(); renderUpload(); $("#alts").open = false;
+  $("#s-scripts").scrollIntoView({ behavior: "smooth" });
   loadExtras();
 }
-// alternative openings + titles that came with the script
-let extras = {};
-let variants = { variants: [] };
-async function loadVariants() {
-  variants = { variants: [] }; $("#variants").innerHTML = "";
-  const id = cur;
-  try { variants = await getJSON(`/api/scripts/${id}/variants`); } catch (e) { return; }
-  const vs = variants.variants || [];
-  if (!vs.length || id !== cur) return;
-  const t = variants.tournament || {};
-  $("#variants").innerHTML = `<details><summary>Other versions (${vs.length})${t.ranking ? ` · ranked ${t.ranking.join(" > ")}` : ""}</summary>`
-    + (t.reason || variants.reason ? `<div class="why">Why this version won: ${esc(t.reason || variants.reason)}</div>` : "")
-    + vs.map((v, i) => `<div class="ex"><span>${v.version === "previous" ? "Previous version" : `#${v.rank || i + 2}`} <small>${esc(v.note || "")}</small></span><button class="link" data-use="${i}" title="Checks this version with the quality scan; it replaces the script only when it is green">use this</button></div><pre>${esc(v.text || "")}</pre>`).join("")
-    + `</details>`;
+function closeScript() { cur = null; $("#out").style.display = "none"; $("#listView").style.display = ""; }
+$("#back").onclick = closeScript;
+function copyBtn(text, label = "Copy") { return `<button class="btn" data-copy="${esc(text)}">${label}</button>`; }
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-copy]"); if (!b) return;
+  await navigator.clipboard.writeText(b.dataset.copy); const t = b.textContent; b.textContent = "Copied"; setTimeout(() => b.textContent = t, 1200);
+});
+// upload box: what goes into YouTube, each with its own copy button
+function renderUpload() {
+  const t = $("#script").value, title = field(t, "Title"), desc = field(t, "Description");
+  $("#svTitle").textContent = title.replace(/#\S+/g, "").trim() || cur;
+  const row = (k, v, empty) => `<div class="up"><span class="k">${k}</span><span class="val">${v ? esc(v) : `<span class="status">${empty}</span>`}</span>${v ? copyBtn(v) : "<span></span>"}</div>`;
+  $("#upload").innerHTML = row("Title", title, "no title line") + row("Description", desc, "no description line")
+    + row("Pinned comment", extras.pinned_comment || "", "none for this script");
 }
-$("#variants").onclick = (e) => {
-  const b = e.target.closest("[data-use]");
-  if (b && cur) run(`/api/scripts/${cur}/variants/${b.dataset.use}/use`, {}, "Checking");
-};
-async function loadExtras() {
-  loadVariants();
-  extras = {}; $("#extras").innerHTML = ""; $("#pinned").style.display = "none"; $("#pinned").innerHTML = "";
-  try { extras = await getJSON(`/api/scripts/${cur}/extras`); } catch (e) { return; }
-  if (extras.pinned_comment) {
-    $("#pinned").innerHTML = `<p class="label" style="margin-top:22px">Pinned comment</p><div class="pc"><span>${esc(extras.pinned_comment)}</span><button class="btn" id="copyPinned">Copy</button></div>`;
-    $("#pinned").style.display = "block";
-    $("#copyPinned").onclick = async () => { await navigator.clipboard.writeText(extras.pinned_comment); $("#copyPinned").textContent = "Copied"; setTimeout(() => { const b = $("#copyPinned"); if (b) b.textContent = "Copy"; }, 1200); };
-  }
-  const hooks = extras.hooks || [], titles = extras.titles || [];
-  if (!hooks.length && !titles.length) return;
-  $("#extras").innerHTML =
-    (hooks.length ? `<p class="label" style="margin-top:22px">Other openings</p>` + hooks.map((h, i) => `<div class="ex"><span>“${esc(h.line || "")}” <small>${esc(h.speaker || "")} · ${esc(h.shot || "")}</small></span><button class="link" data-hook="${i}">use this</button></div>`).join("") : "") +
-    (titles.length ? `<p class="label" style="margin-top:18px">Other titles</p>` + titles.map((t, i) => `<div class="ex"><span>${esc(t.title || "")} <small>${esc(t.style || "")}</small>${(t.problems || []).length ? `<small class="bad">${esc(t.problems.join(" · "))}</small>` : ""}</span><button class="link" data-title="${i}">use</button></div>`).join("") : "");
+let view = "scenes";
+function setEdit(on) {
+  view = on ? "text" : "scenes";
+  $("#script").style.display = on ? "" : "none"; $("#scenes").style.display = on ? "none" : "";
+  $("#editText").textContent = on ? "Show scenes" : "Edit text"; renderScenes();
 }
-$("#extras").onclick = (e) => {
-  const ta = $("#script"); let t = ta.value;
-  if (e.target.dataset.hook !== undefined) {
-    const h = extras.hooks[+e.target.dataset.hook];
-    const m = t.match(/^Scene\s+1\b[\s\S]*?(?=^Scene\s+2\b|^🔊|$(?![\s\S]))/m);
-    if (!m) return ($("#renderStatus").textContent = "Couldn't find Scene 1");
-    let sc = m[0];
-    if (h.shot) sc = sc.replace(/^(\s*Camera:\s*).*$/m, `$1${h.shot}`);
-    const line = ` Dialogue (${h.speaker || "Noncha"}): “${h.line}”`;
-    sc = /^\s*Dialogue\b.*$/m.test(sc) ? sc.replace(/^\s*Dialogue\b.*$/m, line) : sc.replace(/^(\s*Tone:.*)$/m, `${line}\n$1`);
-    t = t.replace(m[0], sc);
-  } else if (e.target.dataset.title !== undefined) {
-    const nt = extras.titles[+e.target.dataset.title].title;
-    t = /^\s*Title:.*$/m.test(t) ? t.replace(/^(\s*Title:\s*).*$/m, `$1${nt}`) : t;
-  } else return;
-  ta.value = t; ta.dispatchEvent(new Event("input")); renderScenes();
+$("#editText").onclick = () => setEdit(view !== "text");
+$("#script").oninput = () => {
+  clearTimeout(saveT); $("#saved").textContent = "";
+  saveT = setTimeout(async () => {
+    saveT = null;
+    try { await post(`/api/scripts/${cur}`, { text: $("#script").value }, "PUT"); $("#saved").textContent = "saved"; renderUpload(); loadList(); }
+    catch (e) { $("#saved").textContent = "save failed"; $("#saved").title = e.message; }
+  }, 700);
 };
+$("#copy").onclick = async () => { await navigator.clipboard.writeText($("#script").value); $("#copy").textContent = "Copied"; setTimeout(() => $("#copy").textContent = "Copy script", 1200); };
+$("#change").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#redo").click(); } });
+$("#redo").onclick = () => { if (cur && $("#change").value.trim()) run(`/api/scripts/${cur}/change`, { change: $("#change").value }, "Changing"); };
 $("#export").onclick = async () => {
   if (!cur) return;
   const r = await fetch(`/api/scripts/${cur}/export`);
@@ -544,67 +539,18 @@ $("#export").onclick = async () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }));
   a.download = `${cur}_studio.json`; a.click(); URL.revokeObjectURL(a.href);
-  $("#renderStatus").textContent = `Exported ${d.scenes.length} scenes`;
+  toast(`Exported ${d.scenes.length} scenes`);
 };
-// progress of a writing job: 3 versions → pick the best → checks/repairs; a fresh attempt starts over (max 3)
-function progressOf(jj) {
-  const v = jj.scan || {}, att = (jj.attempt || 1) - 1, n = jj.attempts || 1;
-  const step = { variants: 0.05, ranking: 0.3, writing: 0.05, changing: 0.05, checking: 0.4 + 0.15 * (v.round || 0), repairing: 0.45 + 0.15 * (v.round || 0), passed: 1, failed: 1 }[v.phase] ?? 0.02;
-  return Math.min(0.98, (att + Math.min(step, 0.97)) / n);
-}
-function showProgress(label, frac, secs, onCancel) {
-  $("#progress").innerHTML = `<span>${esc(label)}…</span><span class="bar"><i style="width:${Math.round(frac * 100)}%"></i></span><span class="secs">${secs}s</span><button class="link" id="progCancel">cancel</button>`;
-  $("#progress").style.display = "flex";
-  $("#progCancel").onclick = onCancel;
-}
-async function run(url, body, label) {
-  $("#go").disabled = $("#redo").disabled = true; $("#status").textContent = "";
-  const t0 = Date.now(), ctl = { cancelled: false }; let jid = null, frac = 0.02;
-  const draw = () => showProgress(label, frac, Math.round((Date.now() - t0) / 1000), async () => { ctl.cancelled = true; if (jid) post(`/api/jobs/${jid}/cancel`, {}).catch(() => {}); });
-  draw(); const tick = setInterval(draw, 1000);
-  try {
-    const { job } = await postJSON(url, body); jid = job;
-    const j = await wait(job, ctl, 75 * 60 * 1000, (jj) => { frac = progressOf(jj); });
-    const r = j.id;
-    if (r.saved) { await openScript(r.sid); loadList(); if (label === "Writing") loadIdeas(); }
-    else $("#status").textContent = r.message || "Couldn't make a good script from this idea — try another one.";
-  } catch (e) { $("#status").textContent = ctl.cancelled ? "Cancelled." : "Something went wrong: " + e.message; }
-  clearInterval(tick); $("#progress").style.display = "none"; $("#go").disabled = $("#redo").disabled = false;
-}
-$("#go").onclick = () => {
-  if (!$("#idea").value.trim() && !trend) return ($("#status").textContent = "Write an idea or pick a trend.");
-  if (ideaId && !$("#idea").value.includes(ideaTitle)) ideaId = null;  // the user replaced the idea with their own
-  run("/api/generate", { idea: $("#idea").value, trend, idea_id: ideaId, direction: $("#direction").value }, "Writing");
-};
-["#idea", "#direction"].forEach((q) => $(q).addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#go").click(); } }));
-$("#change").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#redo").click(); } });
-$("#redo").onclick = () => { if (cur && $("#change").value.trim()) run(`/api/scripts/${cur}/change`, { change: $("#change").value }, "Changing"); };
-$("#script").oninput = () => {
-  clearTimeout(saveT); $("#saved").textContent = "";
-  saveT = setTimeout(async () => {
-    saveT = null;
-    try { await post(`/api/scripts/${cur}`, { text: $("#script").value }, "PUT"); $("#saved").textContent = "· saved"; loadList(); }
-    catch (e) { $("#saved").textContent = "· save failed"; $("#saved").title = e.message; }
-  }, 700);
-};
-$("#copy").onclick = async () => { await navigator.clipboard.writeText($("#script").value); $("#copy").textContent = "Copied"; setTimeout(() => $("#copy").textContent = "Copy", 1200); };
 
-// scenes view (read-only, parsed from the text, which stays the source of truth)
-let view = "text";
-document.querySelector(".view").onclick = (e) => {
-  const b = e.target.closest("button"); if (!b) return; view = b.dataset.view;
-  document.querySelectorAll(".view button").forEach((x) => x.classList.toggle("on", x === b));
-  $("#script").style.display = view === "text" ? "" : "none"; $("#scenes").style.display = view === "scenes" ? "" : "none";
-  renderScenes();
-};
+// scenes (cards, parsed from the text, which stays the source of truth)
 function parseScenes(text) {
   const parts = text.split(/^(?=Scene\s+\d+)/m).slice(1);
   return parts.map((p) => {
     const body = p.split("🔊")[0];
     const get = (k) => (body.match(new RegExp(`^\\s*${k}:\\s*(.*)$`, "m")) || [])[1] || "";
     const tm = body.match(/^\s*Time:\s*([\d.]+)\s*[-–]\s*([\d.]+)/m);
-    const says = [...body.matchAll(/^\s*Dialogue(?:\s*\(([^)]*)\))?\s*:\s*(.*)$/gm)].map((m) => ({ who: m[1] || "", text: m[2] }));
-    return { head: p.split("\n")[0].trim(), t0: tm ? +tm[1] : null, t1: tm ? +tm[2] : null, camera: get("Camera"), fov: get("FOV"), character: get("Character"), tone: get("Tone"), sound: get("Sound"), says };
+    const says = [...body.matchAll(/^\s*Dialogue(?:\s*\(([^)]*)\))?\s*:\s*(.*)$/gm)].filter((m) => !/^\(none/i.test(m[2].trim())).map((m) => ({ who: m[1] || "", text: m[2] }));
+    return { head: p.split("\n")[0].trim(), t0: tm ? +tm[1] : null, t1: tm ? +tm[2] : null, beat: get("Beat"), camera: get("Camera"), fov: get("FOV"), character: get("Character"), tone: get("Tone"), sound: get("Sound"), says };
   });
 }
 function renderScenes() {
@@ -614,17 +560,57 @@ function renderScenes() {
   const total = Math.max(...sc.map((s) => s.t1 || 0), 0.1);
   $("#scenes").innerHTML = `<div class="tl" aria-label="Scene lengths">${sc.map((s, i) => { const d = (s.t1 ?? 0) - (s.t0 ?? 0); return `<div style="flex:${Math.max(d, 0.2)}" data-jump="${i}" title="${esc(s.head)} · ${d.toFixed(1)}s">${i + 1}</div>`; }).join("")}</div>`
     + sc.map((s, i) => `<div class="scene" id="scene-${i}">
-        <h3>${esc(s.head)} <span>${s.t0 != null ? `${s.t0}–${s.t1}s · ${((s.t1 - s.t0) || 0).toFixed(1)}s` : "no time"}</span></h3>
+        <h4><span style="color:var(--text);font-weight:600">${esc(s.head)}${s.beat ? `<span class="beat">${esc(s.beat)}</span>` : ""}</span><span>${s.t0 != null ? `${s.t0}–${s.t1}s · ${((s.t1 - s.t0) || 0).toFixed(1)}s` : "no time"}</span></h4>
         <div class="r"><span class="k">Camera</span><span>${esc(s.camera)}${s.fov ? ` · FOV ${esc(s.fov)}` : ""}</span></div>
         <div class="r"><span class="k">On screen</span><span>${esc(s.character)}</span></div>
-        ${s.says.map((d) => `<div class="r say"><span class="k">${d.who ? esc(d.who) : "Dialogue"}</span><span>${esc(d.text)}</span></div>`).join("")}
+        ${s.says.map((d) => `<div class="r"><span class="k">${d.who ? esc(d.who) : "Dialogue"}</span><span><b>${esc(d.text)}</b></span></div>`).join("")}
         ${s.tone ? `<div class="r"><span class="k">Tone</span><span>${esc(s.tone)}</span></div>` : ""}
         <div class="r"><span class="k">Sound</span><span>${esc(s.sound) || "–"}</span></div>
-      </div>`).join("") + `<p class="hint">Total ${total.toFixed(1)}s. Edit in the Text view; this view follows it.</p>`;
+      </div>`).join("") + `<p class="hint">Total ${total.toFixed(1)}s. “Edit text” to change anything.</p>`;
 }
 $("#scenes").onclick = (e) => { const d = e.target.closest("[data-jump]"); if (d) document.getElementById("scene-" + d.dataset.jump).scrollIntoView({ behavior: "smooth", block: "center" }); };
 
-// render
+// alternatives (collapsed): other versions · openings · titles
+let extras = {}, variants = { variants: [] };
+$("#alts").querySelector(".tabs").onclick = (e) => {
+  const b = e.target.closest("[data-pane]"); if (!b) return;
+  $("#alts").querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  ["versions", "openings", "titles"].forEach((p) => $("#pane-" + p).style.display = p === b.dataset.pane ? "" : "none");
+};
+async function loadExtras() {
+  const id = cur; extras = {}; variants = { variants: [] };
+  try { extras = await getJSON(`/api/scripts/${id}/extras`); } catch (e) {}
+  try { variants = await getJSON(`/api/scripts/${id}/variants`); } catch (e) {}
+  if (id !== cur) return;
+  renderUpload();
+  const vs = variants.variants || [], t = variants.tournament || {}, hooks = extras.hooks || [], titles = extras.titles || [];
+  $("#alts").querySelector("summary").textContent = `Alternatives ▸  ${vs.length} versions · ${hooks.length} openings · ${titles.length} titles`;
+  $("#pane-versions").innerHTML = (t.reason || variants.reason ? `<p class="hint">Why this version won: ${esc(t.reason || variants.reason)}</p>` : "")
+    + (vs.map((v, i) => `<div class="ex"><span>${v.version === "previous" ? "Previous version" : `#${v.rank || i + 2}`} <small>${esc(v.note || "")}</small></span><button class="link" data-use="${i}" title="Checks this version; it replaces the script only when it passes">use this</button></div><pre>${esc(v.text || "")}</pre>`).join("") || `<p class="hint">No other versions.</p>`);
+  $("#pane-openings").innerHTML = hooks.map((h, i) => `<div class="ex"><span>“${esc(h.line || "")}” <small>${esc(h.speaker || "")} · ${esc(h.shot || "")}</small></span><button class="link" data-hook="${i}">use this</button></div>`).join("") || `<p class="hint">No other openings.</p>`;
+  $("#pane-titles").innerHTML = titles.map((x, i) => `<div class="ex"><span>${esc(x.title || "")} <small>${esc(x.style || "")}</small>${(x.problems || []).length ? `<small class="bad">${esc(x.problems.join(" · "))}</small>` : ""}</span>${copyBtn(x.title || "")}<button class="link" data-title="${i}">use</button></div>`).join("") || `<p class="hint">No other titles.</p>`;
+}
+$("#alts").onclick = (e) => {
+  const u = e.target.closest("[data-use]");
+  if (u && cur) return run(`/api/scripts/${cur}/variants/${u.dataset.use}/use`, {}, "Checking");
+  const ta = $("#script"); let t = ta.value;
+  if (e.target.dataset.hook !== undefined) {
+    const h = extras.hooks[+e.target.dataset.hook];
+    const m = t.match(/^Scene\s+1\b[\s\S]*?(?=^Scene\s+2\b|^🔊|$(?![\s\S]))/m);
+    if (!m) return toast("Couldn't find Scene 1");
+    let sc = m[0];
+    if (h.shot) sc = sc.replace(/^(\s*Camera:\s*).*$/m, `$1${h.shot}`);
+    const line = ` Dialogue (${h.speaker || "Noncha"}): “${h.line}”`;
+    sc = /^\s*Dialogue\b.*$/m.test(sc) ? sc.replace(/^\s*Dialogue\b.*$/m, line) : sc.replace(/^(\s*Tone:.*)$/m, `${line}\n$1`);
+    t = t.replace(m[0], sc);
+  } else if (e.target.dataset.title !== undefined) {
+    const nt = extras.titles[+e.target.dataset.title].title;
+    t = /^\s*Title:.*$/m.test(t) ? t.replace(/^(\s*Title:\s*).*$/m, `$1${nt}`) : t;
+  } else return;
+  ta.value = t; ta.dispatchEvent(new Event("input")); renderScenes(); renderUpload(); toast("Applied");
+};
+
+// audio
 $("#render").onclick = async () => {
   if (!cur) return; $("#render").disabled = true; $("#renderStatus").textContent = "Rendering…";
   try {
@@ -637,8 +623,6 @@ $("#render").onclick = async () => {
   } catch (e) { if (e.message !== "Cancelled") $("#renderStatus").textContent = "Render failed: " + e.message; }
   $("#render").disabled = false;
 };
-
-// voice preview: local macOS voices over the SFX track
 $("#preview").onclick = async () => {
   if (!cur) return; $("#preview").disabled = true; $("#renderStatus").textContent = "Speaking the lines…";
   const ctl = cancellable($("#renderStatus"), () => { $("#renderStatus").textContent = "Cancelled."; $("#preview").disabled = false; });
@@ -652,12 +636,51 @@ $("#preview").onclick = async () => {
   ctl.done(); $("#preview").disabled = false;
 };
 
+// settings drawer: rules, cast, sound
+function openSettings(on) { $("#settings").classList.toggle("on", on); $("#scrim").classList.toggle("on", on); if (on) $("#rules").focus(); }
+$("#openSettings").onclick = () => openSettings(true);
+$("#closeSettings").onclick = $("#scrim").onclick = () => openSettings(false);
+$("#soundOn").checked = localStorage.getItem("sf-sound") === "1";
+$("#soundOn").onchange = () => { localStorage.setItem("sf-sound", $("#soundOn").checked ? "1" : "0"); if ($("#soundOn").checked) notify(); };
+const pending = {};
+function textPanel(name, url, what) {
+  const area = $("#" + name), st = $(`#${name}Status`);
+  const load = async () => { try { area.value = await getText(url); } catch (e) { st.textContent = `Couldn't load ${what}: ` + e.message; } };
+  let t = null;
+  area.oninput = () => {
+    clearTimeout(t); st.textContent = "Unsaved changes…"; pending[name] = true;
+    t = setTimeout(async () => {
+      try { await post(url, { text: area.value }, "PUT"); st.textContent = "Saved"; pending[name] = false; }
+      catch (e) { st.textContent = "Save failed: " + e.message; }
+    }, 800);
+  };
+  $(`#reset${name[0].toUpperCase() + name.slice(1)}`).onclick = async () => {
+    const old = area.value;
+    try { area.value = await (await post(url, { text: "" }, "PUT")).text(); st.textContent = "Reset to default";
+      toast(`${what[0].toUpperCase() + what.slice(1)} reset to default`, { action: "Undo", ms: 8000, onAction: async () => { area.value = old; await post(url, { text: old }, "PUT"); st.textContent = "Restored"; } }); }
+    catch (e) { st.textContent = "Reset failed: " + e.message; }
+  };
+  return load;
+}
+const loadRules = textPanel("rules", "/api/rules", "rules");
+const loadCast = textPanel("cast", "/api/cast", "cast");
+window.addEventListener("beforeunload", (e) => { if (Object.values(pending).some(Boolean) || saveT) { e.preventDefault(); e.returnValue = ""; } });
+
+// keyboard: B = brainstorm, Cmd/Ctrl+Enter in Direction or idea = write, Esc closes drawers
+document.addEventListener("keydown", (e) => {
+  const typing = e.target.closest ? e.target.closest("input, textarea, select, [contenteditable]") : null;
+  if (e.key === "Escape") { openSettings(false); if (typing) e.target.blur(); return; }
+  if ((e.key === "Enter") && (e.metaKey || e.ctrlKey) && (e.target.id === "idea" || e.target.id === "direction")) { e.preventDefault(); $("#go").click(); return; }
+  if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "b" || e.key === "B") && $("#tab-scripts").style.display !== "none") { e.preventDefault(); brainstorm(); }
+});
+
 // tabs
 document.querySelector(".nav").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   document.querySelectorAll(".nav button").forEach((x) => x.classList.toggle("on", x === b));
   $("#tab-scripts").style.display = b.dataset.tab === "scripts" ? "" : "none";
   $("#tab-sfx").style.display = b.dataset.tab === "sfx" ? "" : "none";
+  $("#steps").style.visibility = b.dataset.tab === "scripts" ? "" : "hidden";
   if (b.dataset.tab === "sfx") loadSfx();
 };
 
@@ -700,9 +723,7 @@ $("#sfxRows").onclick = async (e) => {
     return;
   }
   if (e.target.hasAttribute("data-del")) {
-    if (!confirm(`Delete ${id}? The file is removed too.`)) return;
-    try { await req(`/api/sfx/${id}`, { method: "DELETE" }); } catch (err) { $("#sfxStatus").textContent = "Delete failed: " + err.message; }
-    return loadSfx();
+    return deleteLater(`/api/sfx/${id}`, `${id} deleted`, () => { tr.style.display = "none"; }, () => { tr.style.display = ""; });
   }
   if (e.target.hasAttribute("data-untrim")) {
     try { const d = await postJSON(`/api/sfx/${id}/untrim`); $("#sfxStatus").textContent = `${id} is back to the original (${d.duration.toFixed(2)}s)`; Object.assign(sfx.find((x) => x.id === id), d); delete sfx.find((x) => x.id === id).trimmed; renderSfx(); }
@@ -754,7 +775,7 @@ $("#sfxAdd").onclick = async () => {
   $("#sfxAdd").disabled = false;
 };
 
-loadTrends(); loadIdeas(); loadRules(); loadCast(); loadList();
+loadTrends(); loadIdeas(); loadRules(); loadCast(); loadList(); pollQueue();
 </script>
 </body>
 </html>
