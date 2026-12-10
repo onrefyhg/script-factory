@@ -315,6 +315,7 @@ CHECKS = [
     ("reaction", "Sus mode", "Reaction shot (Noncha freezes, close-up) within the first 3 s", "code"),
     ("resus", "Sus mode", "Re-sus ending in the last 1-2 s, darker than the hook", "code+model"),
     ("resus_visible", "Sus mode", "Re-sus payoff is visible on screen, not only spoken", "model"),
+    ("variety", "Sus mode", "Variety vs the last 5 scripts: “nobody”, main character, reaction gag, light/bed sound, action, emoji", "code"),
     ("hindsight", "Sus mode", "Hindsight: every sus line is 100% innocent once you know the truth", "model"),
 ]
 CHECK_IDS = [c[0] for c in CHECKS]
@@ -637,6 +638,8 @@ def code_checks(text, ctx):
                             _bad("pain/abuse wording, not the right kind of dark (use gone, buried, deleted, won't wake up): "
                                  + ", ".join(pain)) if pain else _ok())
         r["hindsight"] = ("pending", "")
+        vp = variety_problems(variety_features(text), ctx.get("variety_recent") or [])
+        r["variety"] = _bad("; ".join(vp)) if vp else _ok()
         beats_l = [(s, (BEAT.search(s["body"]) or [None, ""])[1].lower()) for s in timed]
         rx = [s for s, b in beats_l if "reaction" in b]
         if not rx:
@@ -689,7 +692,7 @@ def code_checks(text, ctx):
     return r
 
 
-SUS_ONLY = ("hook_sus", "sus_dark", "hard_limits", "reaction", "resus", "resus_visible", "hindsight")
+SUS_ONLY = ("variety", "hook_sus", "sus_dark", "hard_limits", "reaction", "resus", "resus_visible", "hindsight")
 # things a kid could copy, or harm shown: checked in the story text of sus scripts (the model check covers the rest)
 DANGER = re.compile(r"\b(?:(?:in|into|inside)\s+(?:the\s+|a\s+)?(?:car\s+)?(?:trunk|fridge|freezer|dryer|washing machine|oven)|"
                     r"on\s+the\s+roof|lighter|matches|set\s+(?:it\s+)?on\s+fire|knife|knives|gun|stab\w*|suicid\w*|"
@@ -809,3 +812,80 @@ def fit_timing(text, speech, max_len=22.0):
             line = re.sub(r"[\d.]+", f"{round(sc[-1]['end'] + shift, 1):g}", line, count=1)
         out.append(line)
     return "\n".join(out)
+
+
+# ------------------------------------------------------------------ variety between scripts (code only)
+NOBODY = re.compile(r"\bnobody\b|\bno one\b|\bno-one\b", re.I)
+REACTION_GAGS = [("sunglasses slip", r"sunglass\w*[^.]{0,40}\b(?:slip|slide|drop|fall)\w*|(?:slip|slide|drop|fall)\w*[^.]{0,30}sunglass"),
+                 ("drink spills", r"\b(?:drink|juice|soda|milk|cup|mug|cocoa)\b[^.]{0,40}\b(?:spill|splash|spray)\w*|\bspit[- ]take\b"),
+                 ("snack drops", r"\b(?:snack|chips|cookie|cereal|sandwich|popcorn|candy|apple|toast|box)\b[^.]{0,30}\b(?:drop|fall|tumbl)\w*"),
+                 ("phone falls", r"\bphone\b[^.]{0,30}\b(?:drop|fall|slip|clatter)\w*"),
+                 ("hides", r"\b(?:hides?|ducks?|dives?)\b[^.]{0,20}\b(?:behind|under|into)\b"),
+                 ("backs away", r"\b(?:backs?|backing|steps?|stepping|creeps?)\s+(?:slowly\s+)?(?:away|back)\b"),
+                 ("freezes mid-bite", r"\bmid[- ](?:bite|chew|sip)\b")]
+ACTS_BEATS = [("police call", r"\b(?:police|911|cops?|detective)\b"),
+              ("sets a trap", r"\btrap\b"),
+              ("runs away", r"\b(?:runs?|running|sprints?|flees?|bolts?)\s+(?:away|off|out)\b"),
+              ("hides", r"\b(?:hides?|hiding)\b"),
+              ("joins in", r"\b(?:joins?|helps?|grabs? a shovel|plays? along)\b"),
+              ("hero rescue", r"\b(?:rescue|save|saves|hero|bursts? in|charges?|crawls? (?:in|under)|i'm coming|hold on)\b")]
+MOODS = [("red flicker", r"\bred\b[^.]{0,30}\b(?:flicker|light|glow|tint)\w*|\bflicker\w*[^.]{0,30}\bred\b"),
+         ("dark + flashlight", r"\bflashlight|\btorch\b|\bpitch[- ]dark\b|\btotal(?:ly)? dark\b"),
+         ("cold blue", r"\b(?:cold|icy|pale)?\s*blue\s+(?:light|glow|tint|moonlight)|\bmoonlight\b"),
+         ("TV glow", r"\b(?:tv|television|screen)\s+glow"),
+         ("daylight deadpan", r"\b(?:daylight|sunny|bright morning|afternoon sun|normal lighting)\b")]
+CAST_NAMES = ["Mom", "Dad", "Big Sister", "Little Brother", "Best Friend", "Grandma", "Grandpa", "Teacher"]
+
+
+def _first(rules, text):
+    for name, rx in rules:
+        if re.search(rx, text, re.I):
+            return name
+    return ""
+
+
+def variety_features(text):
+    """What a script uses, for the rotation: nobody count, hook, main other character, reaction gag, light mood, bed drone,
+    acts beat, title emoji. Unknown = "" (never counts as a repeat)."""
+    sc = scenes(text)
+    beat = lambda s: (BEAT.search(s["body"]) or [None, ""])[1].lower()
+    lines = [m.group(2) or "" for s in sc for m in DIALOGUE.finditer(s["body"]) if not (m.group(2) or "").strip().lower().startswith("(none")]
+    speakers = [(m.group(1) or "").strip() for s in sc for m in DIALOGUE.finditer(s["body"])]
+    others = [sp for sp in speakers if sp and sp.lower() != "noncha"]
+    other = max(set(others), key=others.count) if others else ""
+    if not other:
+        cast = re.search(r"^Cast:\s*\n((?:\s+.*\n)+)", text, re.M)
+        names = [l.split(":")[0].strip() for l in (cast.group(1).splitlines() if cast else []) if ":" in l]
+        other = next((n for n in names if n.lower() != "noncha"), "")
+    rx = next((s["body"] for s in sc if "reaction" in beat(s)), "")
+    acts = next((s["body"] for s in sc if "acts" in beat(s) or "act" == beat(s).strip()), "")
+    head = text.split("🎥")[0]
+    cam = " ".join(re.findall(r"^\s*(?:Camera|Setting|Character):\s*(.*)$", text, re.M))
+    title = field(text, "Title") or ""
+    emo = [ch for ch in title.split("#")[0] if unicodedata.category(ch) == "So"]
+    return {"nobody": sum(len(NOBODY.findall(l)) for l in lines), "hook_nobody": bool(lines and NOBODY.search(lines[0])),
+            "other": other, "reaction": _first(REACTION_GAGS, re.sub(r"^\s*(?:Dialogue|Sound|Tone).*$", "", rx, flags=re.M)),
+            "mood": _first(MOODS, head + " " + cam), "drone": "sfx_bed_drone" in text,
+            "acts": _first(ACTS_BEATS, re.sub(r"^\s*(?:Sound|Tone).*$", "", acts, flags=re.M)), "emoji": emo[-1] if emo else ""}
+
+
+def variety_problems(f, recent):
+    """recent: features of the last saved scripts, newest first. Returns a list of problems (empty = varied enough)."""
+    p = []
+    if f["nobody"] > 1:
+        p.append(f"“nobody/no one” is used {f['nobody']}× (max once per script)")
+    if f["hook_nobody"] and any(r["hook_nobody"] for r in recent[:3]):
+        p.append("the hook uses “nobody” and one of the last 3 hooks did too")
+    if f["other"] and any(r["other"].lower() == f["other"].lower() for r in recent[:2]):
+        p.append(f"main other character {f['other']} was also in one of the last 2 scripts: pick someone else from the cast or a new role")
+    if f["reaction"] and any(r["reaction"] == f["reaction"] for r in recent[:3]):
+        p.append(f"reaction gag “{f['reaction']}” was used in the last 3 scripts")
+    if f["mood"] and any(r["mood"] == f["mood"] for r in recent[:2]):
+        p.append(f"light mood “{f['mood']}” was used in the last 2 scripts")
+    if f["drone"] and len(recent) >= 2 and all(r["drone"] for r in recent[:2]):
+        p.append("sfx_bed_drone was the bed sound of the last 2 scripts: use another bed or silence")
+    if f["acts"] and any(r["acts"] == f["acts"] for r in recent[:2]):
+        p.append(f"Noncha's action “{f['acts']}” was used in the last 2 scripts")
+    if f["emoji"] and any(r["emoji"] == f["emoji"] for r in recent[:2]):
+        p.append(f"title emoji {f['emoji']} was used in the last 2 scripts")
+    return p

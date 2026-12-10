@@ -405,9 +405,21 @@ def visible_trend_names():
     return [x["name"] for x in visible_trends()]
 
 
-def variety_text():
-    """What recent scripts already used (filled in by the variety rotation)."""
-    return ""
+def variety_text(sid=None):
+    """What the last scripts already used, for the writer and the brainstorm: do something else."""
+    r = recent_features(sid)
+    if not r:
+        return ""
+    used = lambda k, n: ", ".join(dict.fromkeys(x[k] for x in r[:n] if x[k])) or "-"
+    return ("VARIETY (the last scripts already used these; do something ELSE):\n"
+            f"- main other character of the last 2: {used('other', 2)} (rotate: Dad, Mom, Big Sister, Little Brother, Best Friend, or a new role)\n"
+            f"- reaction gags of the last 3: {used('reaction', 3)} (others: drink spills, snack drops, hides behind something, slowly backs away, phone falls…)\n"
+            f"- light moods of the last 2: {used('mood', 2)}" + (", with sfx_bed_drone" if any(x["drone"] for x in r[:2]) else "")
+            + " (others: total dark + flashlight, cold blue, normal daylight played deadpan, TV glow, silence)\n"
+            f"- Noncha's action of the last 2: {used('acts', 2)} (others: hero rescue, toy-phone police call, runs away, sets a trap, joins in, hides)\n"
+            f"- title emoji of the last 2: {used('emoji', 2)}\n"
+            "- “nobody” (nobody can know / will notice / can hear…) at most ONCE per script"
+            + (", and NOT in the hook (a recent hook used it)" if any(x["hook_nobody"] for x in r[:3]) else "") + ".")
 
 
 def make_ideas(extra, format_name="sus", like_id=None, surprise=False):
@@ -953,7 +965,22 @@ def check_ctx(sid=None, idea=None, loop=False, mode=None):
     if mode == "sus":  # the style examples count as earlier scripts for the structural-copy check
         others += [(f"style example {n.split(':')[0]}", t) for n, t in sus_examples()]
     return {"library": sounds(), "bible": bible(), "idea": idea, "fmt": fmt_entry, "loop": loop, "mode": mode, "others": others,
-            "catchphrases": catchphrases(), "sid": sid}
+            "catchphrases": catchphrases(), "sid": sid, "variety_recent": recent_features(sid)}
+
+
+def recent_features(sid=None, n=5):
+    """Variety features of the last n saved scripts (newest first, the script itself left out). Code only, no model."""
+    files = sorted(list(SCRIPTS.glob("*.md")) + list((DATA / "archive").glob("*.md")), key=lambda f: f.stem, reverse=True)
+    out = []
+    for f in files:
+        if f.stem == sid:
+            continue
+        if sid and f.stem > sid:  # checking an older script: compare with the ones before it
+            continue
+        out.append(script_check.variety_features(f.read_text()))
+        if len(out) == n:
+            break
+    return out
 
 
 def judge(text, ctx):
@@ -1190,7 +1217,8 @@ def catchphrase_rule(sid=None):
 
 
 def writing_rules(ctx=None, sid=None):
-    return WRITING_RULES.format(catchphrase=catchphrase_rule(sid))
+    v = variety_text(sid or (ctx or {}).get("sid")) if (ctx or {}).get("mode", "sus") == "sus" else ""
+    return WRITING_RULES.format(catchphrase=catchphrase_rule(sid)) + ("\n" + v if v else "")
 
 
 def cast_for_script():
