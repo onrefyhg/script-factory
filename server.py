@@ -1622,6 +1622,27 @@ class H(BaseHTTPRequestHandler):
     def ok_host(self):
         return (self.headers.get("Host") or "").split(":")[0] in ("127.0.0.1", "localhost")
 
+    # The API has no login: any website the user visits could send requests to it. Browsers always send Origin on
+    # cross-site POST/PUT/DELETE, so a foreign Origin is refused, and JSON bodies must say so (a "simple" text/plain or
+    # form POST needs no CORS preflight, so it could otherwise start a paid job). No OPTIONS handler and no CORS headers
+    # on purpose: a cross-site preflight fails, which blocks everything else.
+    ALLOWED_ORIGINS = (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")
+
+    def refuse_write(self, needs_json=True):
+        """An error response was sent (True) when this write request must be refused."""
+        if not self.ok_host():
+            self.send(403, {"error": "wrong host"})
+            return True
+        origin = self.headers.get("Origin")
+        if origin is not None and origin not in self.ALLOWED_ORIGINS:
+            self.send(403, {"error": "requests from other sites are not allowed"})
+            return True
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if needs_json and ctype != "application/json":
+            self.send(415, {"error": "send JSON (Content-Type: application/json)"})
+            return True
+        return False
+
     def sid(self):
         m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})", self.path)
         return m.group(1) if m and (SCRIPTS / f"{m.group(1)}.md").exists() else None
@@ -1704,8 +1725,8 @@ class H(BaseHTTPRequestHandler):
         self.send(404, {})
 
     def do_POST(self):
-        if not self.ok_host():
-            return self.send(403, {})
+        if self.refuse_write():
+            return
         b, p = self.body(), self.path
         m = re.fullmatch(r"/api/jobs/([a-f0-9]+)/cancel", p)
         if m:  # the job stops at its next model call; nothing half-done is saved
@@ -1800,8 +1821,8 @@ class H(BaseHTTPRequestHandler):
         self.send(404, {})
 
     def do_PUT(self):
-        if not self.ok_host():
-            return self.send(403, {})
+        if self.refuse_write():
+            return
         if self.path == "/api/cast":
             text = self.body().get("text", "").strip()
             if text:
@@ -1842,6 +1863,8 @@ class H(BaseHTTPRequestHandler):
         self.send(200, {"ok": True})
 
     def do_DELETE(self):
+        if self.refuse_write(needs_json=False):  # no body (Undo timers and the page-close keepalive send none)
+            return
         m = re.fullmatch(r"/api/ideas/([a-f0-9]+)", self.path.split("?")[0])
         if m and self.ok_host():
             with ILOCK:
@@ -1882,4 +1905,4 @@ if __name__ == "__main__":
     print(f"Noncha POV Script Factory on http://127.0.0.1:{PORT}")
     if "--no-browser" not in sys.argv:
         threading.Timer(0.6, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}")).start()
-    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()  # loopback only: never reachable from the network
