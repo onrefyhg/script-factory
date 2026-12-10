@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 WORDS_PER_SEC = 2.5
-RULES_VERSION = 7  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
+RULES_VERSION = 8  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
 MAX_SECONDS = 22  # hard maximum; aim for 10-18 s
 MIN_SCENES, MAX_SCENES = 4, 8
 HASHTAGS = "#roblox #robloxanimation"
@@ -237,7 +237,7 @@ def export(text):
                      "new": new})
     if not cast:
         problems.append("no Cast block")
-    out_scenes = []
+    out_scenes, warnings, nofov = [], [], []
     marks = list(SCENE.finditer(text))
     for i, mk in enumerate(marks):
         end_at = marks[i + 1].start() if i + 1 < len(marks) else len(text)
@@ -249,6 +249,8 @@ def export(text):
         if not t:
             problems.append(f"scene {mk.group(1)} has no Time line")
         fov = _line(body, "FOV")
+        if not re.fullmatch(r"[\d.]+", fov or ""):
+            nofov.append(mk.group(1))
         tone = _line(body, "Tone")
         lines = []
         for d in DIALOGUE.finditer(body):
@@ -272,8 +274,17 @@ def export(text):
     if problems:
         raise ValueError(problems)
     title = field(text, "Title") or ""
+    if nofov:
+        warnings.append(f"no FOV line in scene {', '.join(nofov)} (Studio uses its default)")
+    for k in ("Title", "Description", "Setting"):
+        if not field(text, k):
+            warnings.append(f"no {k} line")
+    if not re.search(r"^\s*Loop:\s*(?:yes|no)\b", text, re.M | re.I):
+        warnings.append("no Loop: yes/no line")
+    if not cues(text):
+        warnings.append("no 🔊 Audio track")
     return {"title": title, "description": field(text, "Description") or "", "cast": cast,
-            "setting": field(text, "Setting") or "", "scenes": out_scenes, "audio_track": cues(text)}
+            "setting": field(text, "Setting") or "", "scenes": out_scenes, "audio_track": cues(text), "warnings": warnings}
 
 
 # ================================================================== quality gate
@@ -301,7 +312,7 @@ CHECKS = [
     ("beats", "Content", "Structure follows the format's beat outline", "code"),
     ("not_copy", "Content", "Not a structural copy of the last 10 scripts", "code"),
     ("joke", "Content", "Joke check: clear punchline, a 12-year-old gets it", "model"),
-    ("loop", "Content", "Loop ending (when the script declares one): last shot matches the first shot's framing", "code"),
+    ("loop", "Content", "A “Loop: yes/no” line; with yes, the last shot matches the first shot's framing", "code"),
     ("fov", "Format & rules", "Every scene has an FOV line (Roblox Studio)", "code"),
     ("consistency", "Story", "Reveal details match the setup (counts, names, objects)", "model"),
     ("lines_before", "Story", "At most 5 dialogue lines before the reveal/punchline", "code"),
@@ -315,7 +326,7 @@ CHECKS = [
     ("reaction", "Sus mode", "Reaction shot (Noncha freezes, close-up) within the first 3 s", "code"),
     ("resus", "Sus mode", "Re-sus ending in the last 1-2 s, darker than the hook", "code+model"),
     ("resus_visible", "Sus mode", "Re-sus payoff is visible on screen, not only spoken", "model"),
-    ("fits_setting", "Story", "Every character has a reason to be in this setting (family stays family; jobs are a new role)", "model"),
+    ("fits_setting", "Story", "Every character has a reason to be in this setting and keeps their cast-sheet role (family stays family; jobs are a new role)", "code+model"),
     ("variety", "Sus mode", "Variety vs the last 5 scripts: “nobody”, main character, reaction gag, light/bed sound, action, emoji", "code"),
     ("hindsight", "Sus mode", "Hindsight: every sus line is 100% innocent once you know the truth", "model"),
 ]
@@ -380,6 +391,49 @@ def cast_block(text):
         look, _, voice = rest.partition("· voice:")
         out.append((re.sub(r"\s*\(new\)\s*", "", name, flags=re.I).strip(), look.strip(" ·"), voice.strip(),
                     bool(re.search(r"\(new\)", name, re.I))))
+    return out
+
+
+# jobs a recurring cast member does NOT have: when the text gives someone one of these, the Cast needs a "(new)" role for it
+ROLE_WORDS = {
+    "manager": r"(?:store |shop )?manager", "cashier": r"cashier", "clerk": r"(?:store |shop )?clerk",
+    "store worker": r"(?:store|shop) (?:worker|employee|owner)", "teacher": r"teacher|principal|substitute",
+    "nurse": r"nurse", "doctor": r"doctor", "coach": r"coach", "waiter": r"waiter|waitress", "chef": r"chef",
+    "janitor": r"janitor|caretaker", "librarian": r"librarian", "lunch lady": r"lunch lady", "delivery": r"delivery (?:guy|person|man|driver)|mail ?man|courier",
+    "police officer": r"police officer|policeman|sheriff", "lifeguard": r"lifeguard", "bus driver": r"bus driver",
+    "dentist": r"dentist", "vet": r"\bvet\b", "boss": r"\bboss\b"}
+# places that need staff: a family member alone there "after class / at closing time" is playing a job they don't have
+STAFF_PLACES = [(r"\b(?:classroom|teacher'?s desk|staff ?room|school office)\b", "teacher", r"teacher|principal"),
+                (r"\b(?:behind the (?:counter|register|till)|stock ?room|back office of the (?:store|shop))\b", "store worker",
+                 r"manager|cashier|clerk|worker|employee|owner")]
+FAMILY = ("mom", "dad", "grandma", "grandpa", "big sister", "little brother")
+
+
+def role_problems(text, only=None):
+    """Code half of "fits_setting": a cast member called by a job the cast sheet doesn't give them (Mom = "the manager"), or a
+    family member running a classroom/shop with no "(new)" role for that job. A side character marked "(new)" may have the job."""
+    cb = cast_block(text)
+    if not cb:
+        return []
+    new_roles = " ".join(f"{n} {look}" for n, look, _, new in cb if new).lower()
+    names = [n for n, _, _, new in cb if not new]
+    words = only if only is not None else " ".join(filter(None, [field(text, "Title"), field(text, "Description"), field(text, "Setting")]
+                                                                 + re.findall(r"^\s*Character:\s*(.*)$", text, re.M)))
+    out = []
+    for role, rx in ROLE_WORDS.items():
+        m = re.search(rf"\b(?:{rx})s?\b", words, re.I)
+        if m and not re.search(rf"\b(?:{rx})", new_roles, re.I):
+            who = next((n for n in names if n.lower() in FAMILY), None)
+            out.append(f"“{m.group(0)}” is a job nobody in the cast has" + (f" (is it {who}? {who} stays {who})" if who else "")
+                       + f": keep the character as they are, or add a new side character marked “(new)” for the {role}")
+    if only is not None:  # e.g. one alternative title
+        return out
+    setting = field(text, "Setting") or ""
+    fam = [n for n in names if n.lower() in FAMILY]
+    for rx, role, ok_rx in STAFF_PLACES:
+        if fam and re.search(rx, setting, re.I) and not re.search(ok_rx, new_roles, re.I):
+            out.append(f"{fam[0]} in “{re.search(rx, setting, re.I).group(0)}” with no {role}: {fam[0]} is family, not the {role}. "
+                       f"Move the story home, give {fam[0]} a family reason to be there, or add a (new) {role}")
     return out
 
 
@@ -603,6 +657,9 @@ def code_checks(text, ctx):
                 ([f"missing beats: {', '.join(absent)}"] if absent else []) + ([] if order_ok else ["beats are out of order"])
         r["beats"] = _bad(f"{fmt['name']}: " + "; ".join(probs)) if probs else _ok(fmt["name"] + ": " + " → ".join(want))
 
+    rp = role_problems(text)
+    r["fits_setting"] = _bad("; ".join(rp)) if rp else _ok()
+
     nofov = [str(s["n"]) for s in sc if not re.search(r"^\s*FOV:\s*\d", s["body"], re.M)]
     r["fov"] = _bad(f"no FOV line in scene {', '.join(nofov)}") if nofov else _ok()
     r["consistency"] = ("pending", "")
@@ -673,8 +730,10 @@ def code_checks(text, ctx):
         r["not_copy"] = _ok(f"compared with {len(ctx.get('others', []))} scripts" + (f", closest {worst[0]} matching scenes ({worst[1]})" if worst else ""))
 
     declared = re.search(r"^\s*Loop:\s*yes\b", text, re.M | re.I)
-    if not (ctx.get("loop") or declared):
-        r["loop"] = _na("the script doesn't declare a loop")
+    if not re.search(r"^\s*Loop:\s*(?:yes|no)\b", text, re.M | re.I):
+        r["loop"] = _bad("no “ Loop: yes” or “ Loop: no” line in the Short Overview (right under “ Video length:”)")
+    elif not (ctx.get("loop") or declared):
+        r["loop"] = _na("the script says Loop: no")
     elif len(sc) < 2:
         r["loop"] = _bad("not enough scenes")
     else:

@@ -528,8 +528,16 @@ function renderUpload() {
   $("#svTitle").textContent = title.replace(/#\S+/g, "").trim() || cur;
   const row = (k, v, empty) => `<div class="up"><span class="k">${k}</span><span class="val">${v ? esc(v) : `<span class="status">${empty}</span>`}</span>${v ? copyBtn(v) : "<span></span>"}</div>`;
   $("#upload").innerHTML = row("Title", title, "no title line") + row("Description", desc, "no description line")
-    + row("Pinned comment", extras.pinned_comment || "", "none for this script");
+    + row("Pinned comment", extras.pinned_comment || "", "none for this script " + genExtrasBtn());
 }
+// older scripts have no pinned comment / openings / titles: one short model call fills only what is missing (only on a click)
+const genExtrasBtn = () => (extras.missing || []).length ? `<button class="link" data-genextras style="color:var(--blue)" title="One short model call; fills in only what is missing">· generate extras</button>` : "";
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-genextras]"); if (!b || !cur) return;
+  const id = cur; document.querySelectorAll("[data-genextras]").forEach((x) => { x.disabled = true; x.textContent = "· generating…"; });
+  try { const { job } = await postJSON(`/api/scripts/${id}/extras`); await wait(job, {}, 5 * 60 * 1000); if (id === cur) loadExtras(); toast("Extras ready"); }
+  catch (err) { toast("Couldn't make extras: " + err.message); if (id === cur) loadExtras(); }
+});
 let view = "scenes";
 function setEdit(on) {
   view = on ? "text" : "scenes";
@@ -555,10 +563,12 @@ $("#export").onclick = async () => {
   const r = await fetch(`/api/scripts/${cur}/export`);
   const d = await r.json().catch(() => ({}));
   if (!r.ok) { $("#renderStatus").textContent = (d.error || "Export failed") + (d.problems ? ": " + d.problems.join("; ") : ""); return; }
+  const { warnings = [], ...studio } = d;  // warnings are for you, not for Studio
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(studio, null, 2)], { type: "application/json" }));
   a.download = `${cur}_studio.json`; a.click(); URL.revokeObjectURL(a.href);
-  toast(`Exported ${d.scenes.length} scenes`);
+  toast(`Exported ${studio.scenes.length} scenes` + (warnings.length ? ` (${warnings.length} warning${warnings.length === 1 ? "" : "s"})` : ""));
+  $("#renderStatus").innerHTML = warnings.length ? `<div class="warn">Exported, but check: ${esc(warnings.join("; "))}</div>` : "";
 };
 
 // scenes (cards, parsed from the text, which stays the source of truth)
@@ -606,8 +616,8 @@ async function loadExtras() {
   $("#alts").querySelector("summary").textContent = `Alternatives ▸  ${vs.length} versions · ${hooks.length} openings · ${titles.length} titles`;
   $("#pane-versions").innerHTML = (t.reason || variants.reason ? `<p class="hint">Why this version won: ${esc(t.reason || variants.reason)}</p>` : "")
     + (vs.map((v, i) => `<div class="ex"><span>${v.version === "previous" ? "Previous version" : `#${v.rank || i + 2}`} <small>${esc(v.note || "")}</small></span><button class="link" data-use="${i}" title="Checks this version; it replaces the script only when it passes">use this</button></div><pre>${esc(v.text || "")}</pre>`).join("") || `<p class="hint">No other versions.</p>`);
-  $("#pane-openings").innerHTML = hooks.map((h, i) => `<div class="ex"><span>“${esc(h.line || "")}” <small>${esc(h.speaker || "")} · ${esc(h.shot || "")}</small></span><button class="link" data-hook="${i}">use this</button></div>`).join("") || `<p class="hint">No other openings.</p>`;
-  $("#pane-titles").innerHTML = titles.map((x, i) => `<div class="ex"><span>${esc(x.title || "")} <small>${esc(x.style || "")}</small>${(x.problems || []).length ? `<small class="bad">${esc(x.problems.join(" · "))}</small>` : ""}</span>${copyBtn(x.title || "")}<button class="link" data-title="${i}">use</button></div>`).join("") || `<p class="hint">No other titles.</p>`;
+  $("#pane-openings").innerHTML = hooks.map((h, i) => `<div class="ex"><span>“${esc(h.line || "")}” <small>${esc(h.speaker || "")} · ${esc(h.shot || "")}</small></span><button class="link" data-hook="${i}">use this</button></div>`).join("") || `<p class="hint">No other openings. ${genExtrasBtn()}</p>`;
+  $("#pane-titles").innerHTML = titles.map((x, i) => `<div class="ex"><span>${esc(x.title || "")} <small>${esc(x.style || "")}</small>${(x.problems || []).length ? `<small class="bad">${esc(x.problems.join(" · "))}</small>` : ""}</span>${copyBtn(x.title || "")}<button class="link" data-title="${i}">use</button></div>`).join("") || `<p class="hint">No other titles. ${genExtrasBtn()}</p>`;
 }
 // Openings → "use this": new Scene 1 camera + first line. The title quotes the hook line, so its quote follows it
 // (emoji + hashtags stay). Pure: returns {text, warn[]} or {error}; the caller applies and saves.

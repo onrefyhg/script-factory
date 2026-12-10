@@ -6,6 +6,7 @@ Cast:
  <Other character>: <look> · voice: <voice>
 Setting: <the place inside the map, time of day, the 1-3 props the joke needs>
  Video length: <end time of the last scene> seconds
+ Loop: <yes or no>
  Mandatory Hook Rule: The video starts at 0.0s with sound + visual movement + dialogue immediately.
 🎥 Scene Breakdown
 Scene 1 - <your own short scene name>

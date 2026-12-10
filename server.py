@@ -79,7 +79,8 @@ WRITING_RULES = """WRITING RULES (they win over anything above that says otherwi
   e.g. "Description: Three suspects, one missing gingerbread man. Who took the 4th bite? 👀 #roblox #robloxanimation".
 - CHARACTERS FIT THE PLACE: every character needs a reason to be there. Mom/Dad/siblings are family, not store managers or
   teachers. If the setting needs a store worker, teacher, delivery person, etc., add that as a new role in the Cast, marked
-  "(new)", or move the story home.
+  "(new)", or move the story home. A cast member keeps their cast-sheet role everywhere, also in the Title and Description
+  (never "a manager" or "the teacher" for Mom).
 - {catchphrase}"""
 
 EXTRAS_RULES = """AFTER the script, write one line with exactly ===EXTRAS=== and then ONE JSON object (no other text after it):
@@ -106,6 +107,7 @@ LAYOUT = """Use EXACTLY this layout (same headings, same order):
   Noncha is always in it. Every character who speaks must be in the Cast.
 - The overview line " Video length: <n> seconds" is the ACTUAL length: exactly the end time of the last scene.
 - Every scene has an " FOV: <number>" line right after its Camera line (Roblox Studio needs it), e.g. " FOV: 45".
+- The overview has a " Loop: yes" or " Loop: no" line right under " Video length:" (always, also when it doesn't loop).
 - Every scene has " Time: <start>-<end>s" right under the heading, then " Beat: <beat id>" when a STRUCTURE is given. Scenes are back to back from 0.0s with no gaps or overlaps.
 - Every dialogue line names the speaker: " Dialogue (Noncha): “...”" or " Dialogue (Dad): “...”". A silent scene: " Dialogue: (none)".
   If two characters talk in one scene, write two Dialogue lines.
@@ -133,6 +135,10 @@ How to fix the usual ones:
   Sound line of the scene it plays in. Only use sound ids from the list below.
 - cast: copy the look and voice of a recurring character EXACTLY from the cast bible below.
 - "Video length:" is the end time of the last scene.
+- missing FOV: add " FOV: <number>" right after the Camera line of that scene. Missing Loop line: add " Loop: yes" or " Loop: no"
+  right under " Video length:".
+- a character in a job the cast sheet doesn't give them (Mom as "the manager" or the teacher): keep the character as they are
+  (fix the description/title/scene), or add a new side character marked "(new)" in the Cast for that job.
 {map_rule}
 {writing}
 
@@ -183,10 +189,12 @@ JUDGE_QUESTIONS = {
                      'Noncha: white icing hair, sunglasses, blue sweater). A re-sus that is only a line of dialogue fails.',
     "consistency": '"consistency": details in the reveal match the setup exactly: counts, names, objects, who was there (e.g. 4 bite '
                    'marks with only 3 suspects fails). Say which detail does not match.',
-    "fits_setting": '"fits_setting": every character has a believable reason to be in this setting. Family members are family: Mom is not '
-                    'a store manager, a teacher or a nurse, and she is not alone in a classroom after school. If the place needs a store '
-                    'worker, teacher, delivery person etc., that must be a separate role marked "(new)" in the Cast, or the story must move '
-                    'home. Say which character does not fit and why.',
+    "fits_setting": '"fits_setting": every character has a believable reason to be in this setting AND keeps the role the cast sheet '
+                    'gives them. Family members are family: Mom is not a store manager, a teacher or a nurse, and she is not alone in a '
+                    'classroom after school; the Title, Description and scene lines must not call a cast member by a job they do not have '
+                    '(e.g. "a manager who stays very calm" when that manager is Mom). If the place needs a store worker, teacher, delivery '
+                    'person etc., that must be a separate role marked "(new)" in the Cast, or the story must move home. Say which character '
+                    'does not fit and why.',
     "hindsight": '"hindsight": every suspicious line is 100% innocent once you know the truth: rewatching, each line fits the innocent '
                  'version exactly (no line that only makes sense in the dark version).',
 }
@@ -1490,6 +1498,7 @@ def use_variant(sid, k):
     rec["model_hash"] = rec["hash"]
     rec["tournament"] = (load_scan(sid) or {}).get("tournament")
     save_scan(sid, rec)
+    ensure_extras(sid)
     return {"saved": True, "sid": sid}
 
 
@@ -1512,6 +1521,65 @@ def title_problems(t):
     return [w for w in script_check.check(tmp, [])[0] if w.startswith("Title")] + ([f"Title: {bad}"] if bad else [])
 
 
+EXTRAS_KEYS = ("pinned_comment", "hooks", "titles")
+EXTRAS_PROMPT = """Here is a finished script for the Noncha channel (Roblox-style 3D POV shorts for kids and teens):
+---
+{script}
+---
+{map_rule}
+Write ONLY the extras for this exact script (do not change or repeat the script). The titles follow the title rule: "POV:", a sus
+title quotes the suspicious line WITHOUT the answer, one emoji, then #roblox #robloxanimation, max 100 characters. Dark is fine;
+pain, abuse and hard-limit words are not. Cast members keep their cast-sheet role (Mom is never "the manager").
+{extras}"""
+
+
+def extras_complete(ex):
+    return all(ex.get(k) for k in EXTRAS_KEYS)
+
+
+def clean_extras(ex):
+    """Only well-formed extras without pain/abuse or hard-limit words."""
+    bw, out = script_check.banned_words, {}
+    pc = ex.get("pinned_comment")
+    if isinstance(pc, str) and pc.strip() and not bw(pc):
+        out["pinned_comment"] = pc.strip()
+    hooks = [h for h in ex.get("hooks") or [] if isinstance(h, dict) and str(h.get("line") or "").strip() and not bw(str(h["line"]))]
+    titles = [t for t in ex.get("titles") or [] if isinstance(t, dict) and str(t.get("title") or "").strip() and not bw(str(t["title"]))]
+    if hooks:
+        out["hooks"] = hooks[:3]
+    if titles:
+        out["titles"] = titles[:3]
+    return out
+
+
+def make_extras(sid):
+    """Pinned comment, 3 openings and 3 titles for a saved script that has none (one model call). Only fills what is missing:
+    extras that are already there are never replaced."""
+    path = EXTRAS / f"{sid}.json"
+    old = read_json(path, {})
+    if extras_complete(old):
+        return {"extras": "complete", "sid": sid}
+    out = claude(EXTRAS_PROMPT.format(script=(SCRIPTS / f"{sid}.md").read_text(), map_rule=script_check.MAP_RULE,
+                                      extras=EXTRAS_RULES.replace("AFTER the script, write", "Write")), model=BRAINSTORM_MODEL)
+    new = clean_extras(split_extras(out if "===EXTRAS===" in out else "===EXTRAS===\n" + out)[1])
+    merged = dict(old, **{k: new[k] for k in EXTRAS_KEYS if not old.get(k) and new.get(k)})
+    if merged == old:
+        raise RuntimeError("the model returned no usable extras; try again")
+    EXTRAS.mkdir(exist_ok=True)
+    write_atomic(path, json.dumps(merged, ensure_ascii=False, indent=1))
+    return {"extras": "made", "sid": sid}
+
+
+def ensure_extras(sid):
+    """After a script is saved: extras for every saved script (a failed call is logged, the script stays saved)."""
+    if extras_complete(read_json(EXTRAS / f"{sid}.json", {})):
+        return
+    try:
+        make_extras(sid)
+    except Exception as e:  # noqa: BLE001
+        gate_log(f"extras for {sid} failed: {str(e)[:120]}")
+
+
 def load_extras(sid):
     ex = read_json(EXTRAS / f"{sid}.json", {})
     bw = script_check.banned_words  # alternatives with pain/abuse or hard-limit words are never offered
@@ -1521,6 +1589,12 @@ def load_extras(sid):
         ex.pop("pinned_comment")
     for t in ex.get("titles", []):
         t["problems"] = title_problems(t.get("title", ""))
+    f = SCRIPTS / f"{sid}.md"
+    if f.exists():  # a title that calls a cast member by a job they don't have (Mom = "the manager")
+        text = f.read_text()
+        for t in ex.get("titles", []):
+            t["problems"] += [f"Title: {x.split(':')[0]}" for x in script_check.role_problems(text, only=t.get("title", ""))]
+    ex["missing"] = [k for k in EXTRAS_KEYS if not ex.get(k)]
     return ex
 
 
@@ -1569,7 +1643,8 @@ def generate(idea, trend, format_name="sus", idea_id=None, loop=False, direction
         save_variants(sid, {"reason": won["info"]["reason"], "variants": won["rest"]})
     if extras:
         EXTRAS.mkdir(exist_ok=True)
-        (EXTRAS / f"{sid}.json").write_text(json.dumps(extras, ensure_ascii=False, indent=1))
+        (EXTRAS / f"{sid}.json").write_text(json.dumps(clean_extras(extras) or extras, ensure_ascii=False, indent=1))
+    ensure_extras(sid)
     meta = read_json(META, {})
     meta[sid] = {"idea_id": idea_id, "loop": bool(re.search(r"^\s*Loop:\s*yes\b", text, re.M | re.I)), "mode": ctx["mode"], "premise": rec.get("info", {}).get("premise", ""),
                  "payoff": rec.get("info", {}).get("payoff", "")}
@@ -1597,6 +1672,7 @@ def change(sid, instruction):
     rec["model_hash"] = rec["hash"]
     rec["tournament"] = (load_scan(sid) or {}).get("tournament")
     save_scan(sid, rec)
+    ensure_extras(sid)
     return {"saved": True, "sid": sid}
 
 
@@ -1815,6 +1891,9 @@ class H(BaseHTTPRequestHandler):
         if m and (SCRIPTS / f"{m.group(1)}.md").exists():
             sid, k = m.group(1), int(m.group(2))
             return self.send(200, {"job": job(lambda: use_variant(sid, k))})
+        m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/extras", p)
+        if m and (SCRIPTS / f"{m.group(1)}.md").exists():  # "generate extras" for an older script (one model call)
+            return self.send(200, {"job": job(lambda: make_extras(m.group(1)))})
         m = re.fullmatch(r"/api/scripts/(\d{8}-\d{6})/change", p)
         if m and (SCRIPTS / f"{m.group(1)}.md").exists():
             return self.send(200, {"job": job(lambda: change(m.group(1), b.get("change", "")))})
