@@ -1,3 +1,158 @@
+# Fast ideas, pick-then-write, one-column UI: report (10 Dec 2026)
+
+Principle: ideas are cheap and fast; the heavy quality work only runs for ideas you tick.
+Backup before this round: `../script-factory-data-backup-20261210/`. No saved script, rule, pinned idea or trend was deleted.
+**At your request, I made NO model calls after you asked me to stop.** Everything below was tested in code, with a fake model,
+or in the page without generating anything. The tests that need the model are listed under "Still to test (needs your OK)".
+
+## What happened before the work started
+- **The morning queue was lost.** 5 scripts were queued this morning (spider, "tie him down", delivery guy, cooler, "deleting
+  Noncha"). The spider failed again after 3 attempts. While "tie him down" was on its 3rd attempt, the server process died
+  during a timing test of mine (my shell call ended with exit code 144). That took the 3 waiting items with it. Nothing
+  half-written was saved: only passing scripts are ever saved. Those ideas are still in the list, so you can tick them again.
+- **ideas.json was emptied (10:43, the same moment).** The likely cause: the file was read while it was half-written, the read
+  failed, and it was then saved as an empty list.
+  - Fixed: ideas, meta and history are now written atomically (temp file + rename), and an unreadable ideas.json is never
+    overwritten.
+  - The 10 ideas are back, restored from the brainstorm output and the history.
+- **The CLI sign-in expires between 12 and 15 Dec.** Run `claude auth login` before then, or writing stops.
+- **Model calls retry.** A failed CLI call is now retried up to 3 times. Yesterday's cooler script died on a single failed call.
+  The CLI also starts without MCP servers or skills, and without reading stdin (it used to read stdin into the prompt).
+
+## 1. No more Sus / Normal split (commit e0866b4, together with section 2)
+The toggle is gone from the page, localStorage and the API; everything is sus. The button says "Brainstorm ideas".
+Old pov ideas and scripts are left as they are.
+
+## 2. One Direction box
+At the top: label "Direction" and the requested placeholder. It is remembered and sent to both the brainstorm and the writer.
+The writer gets it as "Direction from the user".
+
+## 3. Fast ideas (commit 47a4112, together with section 4)
+- A brainstorm is one streamed model call (Sonnet, effort low) for 12 candidates, with JSON Lines output.
+- Filters are in code only:
+  - dedupe against the history and saved scripts;
+  - format rotation (the last 2 batches' formats rest);
+  - recent payoffs and props;
+  - banned, hard-limit and pain keywords.
+- No critic, no ranking. Below 8 survivors there is one quick top-up call.
+- Every idea that survives shows up as soon as it streams in (skeleton cards while waiting), and the button shows the
+  elapsed time.
+- **Speed, measured before you stopped me** (a test outside the page):
+  - The first idea took 55-60 s and a full batch 140-150 s. That is far from the 30 s target.
+  - The CLI itself starts in about 3.5 s, and a tiny prompt answers in about 1.5 s.
+  - So the delay is the model's time before its first line with this ~12k-character prompt.
+  - Caveat: those runs overlapped with the queue's own calls, which may have slowed them down.
+  - The next lever is a much shorter prompt (fewer formats, shorter avoid list). I did not test that, to save your tokens.
+- The keyword filter already caught pain/abuse lines from those test batches ("stop fighting, you're going in the bag",
+  "hit him harder").
+
+## 4. You pick, then the heavy work starts
+- "Make 5 scripts" and the automatic top-3 writing are gone. Nothing is written unless you ask.
+- Each card has a checkbox, and with 1 or more ticked "Write N scripts" appears. Clicking the card text puts the idea in
+  "Your idea" for tweaking.
+- The queue runs 2 scripts at the same time, each through the full gate.
+- Each item shows waiting / writing… / checking… / repairing… and the elapsed time, then "script ready" (click to open) or
+  "couldn't make it". The time per phase goes to `data/logs/gate.log`.
+- An idea leaves the list once its script is saved.
+- Tested with a fake writer: 3 items, 2 ran at once, the phases were timed, and the failure path worked.
+
+## 5. Script speed (commit 220492c)
+- **Timing in code.** When the measured speech doesn't fit a scene, the scene is stretched and the later scenes and audio cues
+  shift, as long as the video stays ≤ 22 s. This needs no model call. "Dialogue fits its scene" was the most common reason
+  for a repair round.
+- The writer is told the real speaking rate (about 2 words/s).
+- **Model checks run at the same time:**
+  - the title and explain-after-punchline checks on Haiku;
+  - the joke, the not-guessable guess→check chain, the re-sus check and the rest on the strong model.
+  - Hook length and catchphrase were already code checks.
+- **Fail fast.** If the tournament winner is too long, unsafe, breaks a hard limit, has the wrong scene count or names the
+  map, repairs are skipped and a fresh attempt starts.
+- Whether this reaches ≤ 3 min is **not measured yet** (needs model calls).
+
+## 6. Variety between scripts (commit 6f85c05)
+- Code reads each script's:
+  - "nobody" count and hook;
+  - main other character;
+  - reaction gag;
+  - light mood and the sfx_bed_drone bed sound;
+  - Noncha's action;
+  - title emoji.
+- The new "variety" check compares these with the last 5 saved scripts, using your rules (nobody max once and not in the hook
+  if one of the last 3 hooks had it; character ≠ the last 2; gag ≠ the last 3; mood/drone/action ≠ the last 2; emoji ≠ the last 2).
+- The writer and the brainstorm get the same "already used" list.
+- Run on your saved scripts:
+  - the cart script fails 6 of these rules (nobody 2×, nobody in the hook, Mom again, sunglasses slip again, red flicker
+    again, 👂 again);
+  - the snail script fails "nobody 2×".
+
+## 7. Characters fit the place (commit 48f9620)
+- New model check: "every character has a reason to be in this setting". Family stays family; a store worker, teacher or
+  delivery person is a new role marked "(new)", or the story moves home.
+- The writer gets the same rule.
+
+## 8. Dark, but the right kind (commit e7f8b98)
+- Dark means death, gone, buried, deleted, hidden. It never means pain, torture or abuse.
+- A pain keyword list (scream, cry, beg, tie him up/down, stop fighting, hit/beat him, when I touch him, …) is used in:
+  - the hard-limits code check;
+  - the brainstorm filter;
+  - the alternative titles, openings and pinned comments (the offending ones are dropped).
+- The writer, the brainstorm and the model hard-limits question all say it.
+- The staging rules no longer push red flicker + sunglasses drop.
+- On the cart script, hard-limits now fails on "scream, screams, when I touch him".
+- One of your current idea cards, "Dad says 'tie him down, he keeps running off'", would no longer pass the brainstorm filter.
+  I left it in your list.
+
+## 9. Re-sus must be darker (commit 217e995)
+- The re-sus check is now its own call. It sees ONLY the hook moment and the re-sus moment side by side, never the reveal.
+- It passes only when the re-sus is at least as alarming out of context AND is visibly shown on screen.
+- Its prompt names "your turn next weekend" as an example that is not darker.
+- Not run on the model yet.
+
+## 10. Leftover scan badge (commit 52da585)
+- The current page and server have no badge or "view the scan" anywhere: no "28/28" in the code or data.
+- What you saw was a page loaded before the previous round removed it.
+- I deleted the dead `badge()` function. The page was already sent with no-cache.
+
+## 11. UI / UX (commit dc0b18e)
+- One column (max 900 px) in workflow order, with step labels "1 Ideas · 2 Writing · 3 Scripts" in the top bar:
+  1. Direction + Brainstorm, with "Trending this week ▸" collapsed underneath. A trend chip goes into the Direction; hide ✕
+     and refresh stay inside.
+  2. Ideas: 2-column cards with checkboxes, then Write N scripts, then "Your idea" + Write script.
+  3. Writing: only visible while something runs, or for 30 min after.
+  4. Scripts: list with vote, date and search. A click opens a full-width script view (← All scripts):
+     - an Upload box (Title, Description and Pinned comment, each with Copy);
+     - scene cards with a timeline (Edit text switches to the raw text);
+     - an action bar with Export for Studio (primary), Copy script, Audio (Render SFX, Preview with voices) and 👍/👎;
+     - Change something;
+     - Alternatives, collapsed, with tabs Other versions · Openings · Titles.
+- Rules and Cast sit in a ⚙️ Settings drawer, with the optional soft sound (off by default).
+- Notifications: a toast when a queued script is ready or failed (click opens it), and "(N ready) Noncha" in the tab title.
+- Deletes (scripts, ideas, sounds, rules/cast reset) have no pop-up: an 8 s Undo toast instead. The delete is only sent after
+  8 s, or when the page closes.
+- Keys: B = brainstorm (not while typing), Cmd/Ctrl+Enter in Direction or Your idea = write, Esc closes the drawer.
+- Tested in the page:
+  - no console errors;
+  - no horizontal scroll at 1024 and 1440 px;
+  - delete + Undo restores the script and the idea (nothing was deleted);
+  - the drawer and Esc work;
+  - a trend goes into the Direction;
+  - the Alternatives tabs work;
+  - Edit text toggles;
+  - B is ignored inside inputs;
+  - toast + tab title "(1 ready)" appear with a simulated queue, and clicking the toast opens the script.
+- Screenshots: `docs/layout-1024.png` and `docs/layout-1440.png`.
+
+## Still to test (needs your OK: these use model calls)
+- 3 brainstorms with different directions: time each one (target ≤ 30 s), check the ideas follow the direction, and confirm
+  nothing is written automatically.
+- Tick 3 ideas and press "Write 3 scripts": time per script and per phase, pass/fail, check only those 3 are written, and
+  check the toast + tab title.
+- A table of the new scripts (hook, main other character, reaction gag, light/bed sound, action, emoji, re-sus), checked
+  against sections 6-9.
+
+## Commits
+Sections 1+2 and 3+4 were each committed together (they touched the same code); every other section has its own commit.
+
 # Dark sus, invisible gate, taste: report (9 Dec 2026)
 
 One commit per section (1 to 9), plus fixes found while testing. Before starting I backed up the data folder to
