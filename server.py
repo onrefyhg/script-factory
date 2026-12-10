@@ -2045,6 +2045,13 @@ if __name__ == "__main__":
     SCRIPTS.mkdir(parents=True, exist_ok=True)
     if time.time() - read_json(TRENDS, {"updated": 0})["updated"] > TRENDS_MAX_AGE:
         job(refresh_trends, "trends")
+    if sfx_import.SEED.exists() and not sfx_import.MANIFEST.exists():  # first start (fresh clone): build the SFX library
+        if shutil.which("ffmpeg"):
+            print("First start: fetching the SFX library in the background…")
+            threading.Thread(target=lambda: print("SFX library: %d added, %d failed" % sfx_import.import_seed(MLOCK)),
+                             daemon=True).start()
+        else:
+            print("No ffmpeg found: install it (brew install ffmpeg) and restart to get the SFX library.")
     for _ in range(QUEUE_WORKERS):
         threading.Thread(target=queue_worker, daemon=True).start()
     print(f"Noncha POV Script Factory on http://127.0.0.1:{PORT}")

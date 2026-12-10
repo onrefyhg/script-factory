@@ -7,6 +7,14 @@ One page, three parts:
 
 Start: double-click `start.command` (or `python3 server.py`) → http://127.0.0.1:7790
 
+### First time on a new Mac
+1. Install Python 3, ffmpeg (`brew install ffmpeg`) and the `claude` CLI, and log in to `claude` once.
+2. `git clone https://github.com/onrefyhg/script-factory.git`, then double-click `start.command`.
+3. On the first start the server builds the SFX library by itself: the own sounds come with the repo
+   (`sfx_library/own/`), the meme sounds are fetched again from their pages (`sfx_seed.json`, ~15 s).
+   By hand: `python3 sfx_import.py --seed`.
+4. `data/` starts empty: your own scripts, ideas and rules are made there.
+
 Everything runs through the local `claude` CLI, so it is free on your subscription. The trends are found with Claude's web search: they refresh by themselves when they are older than 3 days, and the **↻ refresh** button forces it.
 
 Data lives in `data/` (not in git): `scripts/*.md`, `trends.json`, `ideas.json`, `rules.md`.

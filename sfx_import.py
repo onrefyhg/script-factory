@@ -7,6 +7,7 @@ Gebruik:
     python sfx_import.py mijn_lijst.txt       # andere lijst
     python sfx_import.py --force              # alles opnieuw verwerken
     python sfx_import.py --studio             # eigen copyrightvrije SFX uit Noncha Studio toevoegen
+    python sfx_import.py --seed               # fill the library from sfx_seed.json (fetches missing meme sounds)
 
 Formaat van meme_links.txt (een regel per sound, # = commentaar):
     https://www.myinstants.com/en/instant/vine-boom-sound-70972/ | punchline,shock
@@ -237,9 +238,54 @@ def import_studio(manifest: dict) -> int:
     return n
 
 
+SEED = ROOT / "sfx_seed.json"
+
+
+def import_seed(lock=None) -> tuple:
+    """Fills the library from sfx_seed.json (same ids, tags and pages as the original library).
+    Own sounds come with the repo (sfx_library/own/); missing meme sounds are fetched again from their page.
+    Returns (added, failed). Safe to run again: sounds that are already there are skipped."""
+    import contextlib
+    lock = lock or contextlib.nullcontext()
+    seed = json.loads(SEED.read_text(encoding="utf-8"))["sounds"] if SEED.exists() else []
+    added = failed = 0
+    for s in seed:
+        with lock:
+            have = {x["id"]: x for x in load_manifest()["sounds"]}
+        if s["id"] in have and (LIB_DIR / have[s["id"]]["file"]).exists():
+            continue
+        f = LIB_DIR / s["file"]
+        try:
+            if not f.exists():
+                if s.get("category") != "meme":
+                    raise FileNotFoundError(f"{s['file']} is missing (own sounds come with the repo)")
+                data, _, _ = resolve_source(s["resolved_url"])
+                f.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.TemporaryDirectory() as tmp:
+                    raw = Path(tmp) / "raw.mp3"
+                    raw.write_bytes(data)
+                    ffmpeg_process(raw, f)
+            entry = dict(s, duration=duration(f))
+            with lock:
+                m = load_manifest()
+                m["sounds"] = [x for x in m["sounds"] if x["id"] != s["id"]] + [entry]
+                save_manifest(m)
+            added += 1
+            print(f"  OK   {s['id']}")
+        except Exception as e:
+            failed += 1
+            print(f"  FAILED {s['id']}: {e}")
+    return added, failed
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     force = "--force" in sys.argv
+    if "--seed" in sys.argv:
+        if not shutil.which("ffmpeg"):
+            sys.exit("ffmpeg not found. Install it (macOS: brew install ffmpeg) and try again.")
+        ok, bad = import_seed()
+        return print(f"Done: {ok} sounds added, {bad} failed ({len(load_manifest()['sounds'])} sounds in the library)")
     if "--studio" in sys.argv:
         m = load_manifest(); n = import_studio(m); save_manifest(m)
         return print(f"{n} eigen SFX uit Noncha Studio toegevoegd ({len(m['sounds'])} sounds totaal)")

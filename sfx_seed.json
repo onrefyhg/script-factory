@@ -1,0 +1,741 @@
+{
+  "version": 1,
+  "sounds": [
+    {
+      "id": "meme_airhorn",
+      "file": "meme/meme_airhorn.mp3",
+      "category": "meme",
+      "tags": [
+        "meme",
+        "punchline",
+        "win"
+      ],
+      "duration": 2.79,
+      "source": "search: airhorn",
+      "resolved_url": "https://www.myinstants.com/en/instant/dj-airhorn/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_among_us_sus",
+      "file": "meme/meme_among_us_sus.mp3",
+      "category": "meme",
+      "tags": [
+        "meme",
+        "sus"
+      ],
+      "duration": 2.947,
+      "source": "search: among us sus",
+      "resolved_url": "https://www.myinstants.com/en/instant/among-us-role-reveal-sound-effect-3925/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_anime_wow",
+      "file": "meme/meme_anime_wow.mp3",
+      "category": "meme",
+      "tags": [
+        "meme",
+        "shock",
+        "win"
+      ],
+      "duration": 3.325,
+      "source": "search: anime wow",
+      "resolved_url": "https://www.myinstants.com/en/instant/anime-wow/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_augh",
+      "file": "meme/meme_augh.mp3",
+      "category": "meme",
+      "tags": [
+        "fail",
+        "meme",
+        "shock"
+      ],
+      "duration": 4.43,
+      "source": "search: augh",
+      "resolved_url": "https://www.myinstants.com/en/instant/plankton-augh-12944/",
+      "search_index": 1,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_boing",
+      "file": "meme/meme_boing.mp3",
+      "category": "meme",
+      "tags": [
+        "comedic",
+        "fail",
+        "meme",
+        "transition"
+      ],
+      "duration": 1.486,
+      "source": "search: boing",
+      "resolved_url": "https://www.myinstants.com/en/instant/cartoon-boing-sfx-15600/",
+      "search_index": 0,
+      "risk": "meme",
+      "note": "meme: comedic boing for a silly fall or bounce"
+    },
+    {
+      "id": "meme_bruh",
+      "file": "meme/meme_bruh.mp3",
+      "category": "meme",
+      "tags": [
+        "awkward",
+        "fail",
+        "meme"
+      ],
+      "duration": 0.574,
+      "source": "search: bruh",
+      "resolved_url": "https://www.myinstants.com/en/instant/bruh/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_cartoon_slip",
+      "file": "meme/meme_cartoon_slip.mp3",
+      "category": "meme",
+      "tags": [
+        "fail",
+        "meme"
+      ],
+      "duration": 1.603,
+      "source": "search: cartoon slip",
+      "resolved_url": "https://www.myinstants.com/en/instant/cartoon-slip-and-fall-27140/",
+      "search_index": 1,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_crowd_laugh",
+      "file": "meme/meme_crowd_laugh.mp3",
+      "category": "meme",
+      "tags": [
+        "fail",
+        "meme",
+        "punchline"
+      ],
+      "duration": 4.809,
+      "source": "search: crowd laugh",
+      "resolved_url": "https://www.myinstants.com/en/instant/audience-laughing-40603/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_ding",
+      "file": "meme/meme_ding.mp3",
+      "category": "meme",
+      "tags": [
+        "meme",
+        "ui",
+        "win"
+      ],
+      "duration": 1.104,
+      "source": "search: ding",
+      "resolved_url": "https://www.myinstants.com/en/instant/ding-sound-effect/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_discord_notification",
+      "file": "meme/meme_discord_notification.mp3",
+      "category": "meme",
+      "tags": [
+        "meme",
+        "ui"
+      ],
+      "duration": 0.33,
+      "source": "search: discord notification",
+      "resolved_url": "https://www.myinstants.com/en/instant/discord-notification-38119/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_dramatic_dun_dun_dun",
+      "file": "meme/meme_dramatic_dun_dun_dun.mp3",
+      "category": "meme",
+      "tags": [
+        "meme",
+        "shock",
+        "transition"
+      ],
+      "duration": 4.886,
+      "source": "search: dramatic dun dun dun",
+      "resolved_url": "https://www.myinstants.com/en/instant/loud-dramatic-stinger-63275/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_emotional_damage",
+      "file": "meme/meme_emotional_damage.mp3",
+      "category": "meme",
+      "tags": [
+        "fail",
+        "meme",
+        "punchline"
+      ],
+      "duration": 3.174,
+      "source": "search: emotional damage",
+      "resolved_url": "https://www.myinstants.com/en/instant/emotional-damage-meme-74555/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_fahh",
+      "file": "meme/meme_fahh.mp3",
+      "category": "meme",
+      "tags": [
+        "fail",
+        "meme",
+        "punchline"
+      ],
+      "duration": 1.793,
+      "source": "search: fahh",
+      "resolved_url": "https://www.myinstants.com/en/instant/original-fah-91906/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_huh_cat",
+      "file": "meme/meme_huh_cat.mp3",
+      "category": "meme",
+      "tags": [
+        "awkward",
+        "meme",
+        "sus"
+      ],
+      "duration": 2.016,
+      "source": "search: huh cat",
+      "resolved_url": "https://www.myinstants.com/en/instant/confused-cross-eyed-kitten-meme-28555/",
+      "search_index": 2,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_metal_pipe_falling",
+      "file": "meme/meme_metal_pipe_falling.mp3",
+      "category": "meme",
+      "tags": [
+        "fail",
+        "meme",
+        "punchline",
+        "shock"
+      ],
+      "duration": 2.965,
+      "source": "search: metal pipe falling",
+      "resolved_url": "https://www.myinstants.com/en/instant/jixaw-metal-pipe-falling-sound-28270/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_oof",
+      "file": "meme/meme_oof.mp3",
+      "category": "meme",
+      "tags": [
+        "fail",
+        "meme"
+      ],
+      "duration": 0.845,
+      "source": "search: oof",
+      "resolved_url": "https://www.myinstants.com/en/instant/oof-minecraft-61039/",
+      "search_index": 4,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_pop",
+      "file": "meme/meme_pop.mp3",
+      "category": "meme",
+      "tags": [
+        "comedic",
+        "meme",
+        "transition",
+        "ui"
+      ],
+      "duration": 1.323,
+      "source": "search: pop",
+      "resolved_url": "https://www.myinstants.com/en/instant/anime-pop-sfx-61195/",
+      "search_index": 3,
+      "risk": "meme",
+      "note": "meme: cartoony comedic pop for a joke beat"
+    },
+    {
+      "id": "meme_record_scratch",
+      "file": "meme/meme_record_scratch.mp3",
+      "category": "meme",
+      "tags": [
+        "awkward",
+        "meme",
+        "shock",
+        "transition"
+      ],
+      "duration": 0.608,
+      "source": "search: record scratch",
+      "resolved_url": "https://www.myinstants.com/en/instant/record-scratch-clean-12972/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_rizz",
+      "file": "meme/meme_rizz.mp3",
+      "category": "meme",
+      "tags": [
+        "meme",
+        "sus",
+        "win"
+      ],
+      "duration": 1.435,
+      "source": "search: rizz",
+      "resolved_url": "https://www.myinstants.com/en/instant/rizz-sound-effect-54189/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_sad_violin",
+      "file": "meme/meme_sad_violin.mp3",
+      "category": "meme",
+      "tags": [
+        "awkward",
+        "fail",
+        "meme"
+      ],
+      "duration": 4.476,
+      "source": "search: sad violin",
+      "resolved_url": "https://www.myinstants.com/en/instant/meme-violin-sad-violin-1460/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_taco_bell_bong",
+      "file": "meme/meme_taco_bell_bong.mp3",
+      "category": "meme",
+      "tags": [
+        "meme",
+        "punchline",
+        "shock"
+      ],
+      "duration": 1.765,
+      "source": "search: taco bell bong",
+      "resolved_url": "https://www.myinstants.com/en/instant/death-bong-30415/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_vine_boom",
+      "file": "meme/meme_vine_boom.mp3",
+      "category": "meme",
+      "tags": [
+        "meme",
+        "punchline",
+        "shock"
+      ],
+      "duration": 1.188,
+      "source": "search: vine boom",
+      "resolved_url": "https://www.myinstants.com/en/instant/vine-boom-sound-70972/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_whoosh",
+      "file": "meme/meme_whoosh.mp3",
+      "category": "meme",
+      "tags": [
+        "comedic",
+        "meme",
+        "transition"
+      ],
+      "duration": 0.473,
+      "source": "search: whoosh",
+      "resolved_url": "https://www.myinstants.com/en/instant/whoosh-wind-64105/",
+      "search_index": 0,
+      "risk": "meme",
+      "note": "meme: comedic whoosh for a joke beat"
+    },
+    {
+      "id": "meme_windows_error",
+      "file": "meme/meme_windows_error.mp3",
+      "category": "meme",
+      "tags": [
+        "fail",
+        "meme",
+        "ui"
+      ],
+      "duration": 0.809,
+      "source": "search: windows error",
+      "resolved_url": "https://www.myinstants.com/en/instant/windows-xp-critical-error-full-version-77264/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "meme_wow",
+      "file": "meme/meme_wow.mp3",
+      "category": "meme",
+      "tags": [
+        "meme",
+        "shock",
+        "win"
+      ],
+      "duration": 0.653,
+      "source": "search: owen wilson wow",
+      "resolved_url": "https://www.myinstants.com/en/instant/wow-owen-wilson-61924/",
+      "search_index": 0,
+      "risk": "meme"
+    },
+    {
+      "id": "sfx_bed_chatter",
+      "file": "own/sfx_bed_chatter.mp3",
+      "category": "sfx",
+      "tags": [
+        "chatter"
+      ],
+      "duration": 8.0,
+      "source": "own: bed-chatter.wav",
+      "resolved_url": "own: bed-chatter.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_bed_drone",
+      "file": "own/sfx_bed_drone.mp3",
+      "category": "sfx",
+      "tags": [
+        "drone"
+      ],
+      "duration": 8.0,
+      "source": "own: bed-drone.wav",
+      "resolved_url": "own: bed-drone.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_bed_rain",
+      "file": "own/sfx_bed_rain.mp3",
+      "category": "sfx",
+      "tags": [
+        "rain"
+      ],
+      "duration": 8.0,
+      "source": "own: bed-rain.wav",
+      "resolved_url": "own: bed-rain.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_bed_wind",
+      "file": "own/sfx_bed_wind.mp3",
+      "category": "sfx",
+      "tags": [
+        "wind"
+      ],
+      "duration": 8.0,
+      "source": "own: bed-wind.wav",
+      "resolved_url": "own: bed-wind.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_boing_1",
+      "file": "own/sfx_boing_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "boing",
+        "neutral"
+      ],
+      "duration": 0.6,
+      "source": "own: boing-1.wav",
+      "resolved_url": "own: boing-1.wav",
+      "search_index": 0,
+      "risk": "own",
+      "note": "neutral light bounce"
+    },
+    {
+      "id": "sfx_creak_1",
+      "file": "own/sfx_creak_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "creak"
+      ],
+      "duration": 0.898,
+      "source": "own: creak-1.wav",
+      "resolved_url": "own: creak-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_door_1",
+      "file": "own/sfx_door_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "door"
+      ],
+      "duration": 0.517,
+      "source": "own: door-1.wav",
+      "resolved_url": "own: door-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_drip_1",
+      "file": "own/sfx_drip_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "drip"
+      ],
+      "duration": 0.18,
+      "source": "own: drip-1.wav",
+      "resolved_url": "own: drip-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_fall_1",
+      "file": "own/sfx_fall_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "fall"
+      ],
+      "duration": 0.8,
+      "source": "own: fall-1.wav",
+      "resolved_url": "own: fall-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_footsteps_1",
+      "file": "own/sfx_footsteps_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "footsteps"
+      ],
+      "duration": 0.994,
+      "source": "own: footsteps-1.wav",
+      "resolved_url": "own: footsteps-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_heartbeat_1",
+      "file": "own/sfx_heartbeat_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "heartbeat"
+      ],
+      "duration": 0.429,
+      "source": "own: heartbeat-1.wav",
+      "resolved_url": "own: heartbeat-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_hit_big_1",
+      "file": "own/sfx_hit_big_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "crash",
+        "hit_big"
+      ],
+      "duration": 1.4,
+      "source": "own: hit-big-1.wav",
+      "resolved_url": "own: hit-big-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_hit_dist_1",
+      "file": "own/sfx_hit_dist_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "hit_dist"
+      ],
+      "duration": 0.7,
+      "source": "own: hit-dist-1.wav",
+      "resolved_url": "own: hit-dist-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_impact_1",
+      "file": "own/sfx_impact_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "impact"
+      ],
+      "duration": 0.5,
+      "source": "own: impact-1.wav",
+      "resolved_url": "own: impact-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_pop_1",
+      "file": "own/sfx_pop_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "neutral",
+        "pop"
+      ],
+      "duration": 0.09,
+      "source": "own: pop-1.wav",
+      "resolved_url": "own: pop-1.wav",
+      "search_index": 0,
+      "risk": "own",
+      "note": "neutral UI/appear pop"
+    },
+    {
+      "id": "sfx_riser_1",
+      "file": "own/sfx_riser_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "riser"
+      ],
+      "duration": 0.865,
+      "source": "own: riser-1.wav",
+      "resolved_url": "own: riser-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_scratch_1",
+      "file": "own/sfx_scratch_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "record_scratch"
+      ],
+      "duration": 0.5,
+      "source": "own: scratch-1.wav",
+      "resolved_url": "own: scratch-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_sparkle_1",
+      "file": "own/sfx_sparkle_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "sparkle"
+      ],
+      "duration": 1.2,
+      "source": "own: sparkle-1.wav",
+      "resolved_url": "own: sparkle-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_splash_1",
+      "file": "own/sfx_splash_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "splash"
+      ],
+      "duration": 0.761,
+      "source": "own: splash-1.wav",
+      "resolved_url": "own: splash-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_splat_1",
+      "file": "own/sfx_splat_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "splat"
+      ],
+      "duration": 0.35,
+      "source": "own: splat-1.wav",
+      "resolved_url": "own: splat-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_sting_1",
+      "file": "own/sfx_sting_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "sting"
+      ],
+      "duration": 0.79,
+      "source": "own: sting-1.wav",
+      "resolved_url": "own: sting-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_swish_1",
+      "file": "own/sfx_swish_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "swish"
+      ],
+      "duration": 0.268,
+      "source": "own: swish-1.wav",
+      "resolved_url": "own: swish-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_thunder_1",
+      "file": "own/sfx_thunder_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "thunder"
+      ],
+      "duration": 2.6,
+      "source": "own: thunder-1.wav",
+      "resolved_url": "own: thunder-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_tick_1",
+      "file": "own/sfx_tick_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "tick"
+      ],
+      "duration": 0.04,
+      "source": "own: tick-1.wav",
+      "resolved_url": "own: tick-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_whoosh_1",
+      "file": "own/sfx_whoosh_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "neutral",
+        "whoosh"
+      ],
+      "duration": 0.45,
+      "source": "own: whoosh-1.wav",
+      "resolved_url": "own: whoosh-1.wav",
+      "search_index": 0,
+      "risk": "own",
+      "note": "neutral transition whoosh for camera moves"
+    },
+    {
+      "id": "sfx_whoosh_2",
+      "file": "own/sfx_whoosh_2.mp3",
+      "category": "sfx",
+      "tags": [
+        "whoosh"
+      ],
+      "duration": 0.55,
+      "source": "own: whoosh-2.wav",
+      "resolved_url": "own: whoosh-2.wav",
+      "search_index": 0,
+      "risk": "own"
+    },
+    {
+      "id": "sfx_zap_1",
+      "file": "own/sfx_zap_1.mp3",
+      "category": "sfx",
+      "tags": [
+        "zap"
+      ],
+      "duration": 0.35,
+      "source": "own: zap-1.wav",
+      "resolved_url": "own: zap-1.wav",
+      "search_index": 0,
+      "risk": "own"
+    }
+  ]
+}
