@@ -1202,20 +1202,6 @@ def scan_script(sid, text=None, full=False):
     return rec
 
 
-def badge(sid, text):
-    """The list badge: from the stored scan when it is about this exact text, else the code checks only."""
-    rec = load_scan(sid)
-    if rec and rec.get("hash") == text_hash(text) and rec.get("summary"):
-        if rec.get("rules_version") != script_check.RULES_VERSION:  # the checks changed since: code rows again, model rows kept
-            rec = scan_script(sid, text)
-        return dict(rec["summary"], edited=bool(rec.get("edited")))
-    meta = read_json(META, {}).get(sid, {})
-    rows = script_check.scan(text, {"library": sounds(), "bible": bible(), "loop": bool(meta.get("loop")), "mode": meta.get("mode") or "pov",
-                                    "catchphrases": catchphrases(), "sid": sid,
-                                    "others": [(f.stem, f.read_text()) for f in sorted(SCRIPTS.glob("*.md"), reverse=True) if f.stem != sid][:10]})
-    return dict(script_check.summary(rows), edited=False)
-
-
 def cast_text():
     return CAST.read_text() if CAST.exists() else (APP / "cast.default.md").read_text()
 
