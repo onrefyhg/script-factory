@@ -138,9 +138,53 @@ def quotes(t):
     return {" ".join(words(m.group(1) or m.group(2) or "")) for m in QUOTED.finditer(t)} - {""}
 
 
+# sus lines: words that say nothing about the mechanic ("nobody", "him") don't count as overlap
+SUS_GENERIC = {"nobody", "noncha", "him", "he", "tonight", "finally", "never", "ever", "one", "go", "get", "don't", "dont", "let",
+               "anyone", "everyone", "just", "out", "up", "down", "now", "again", "still", "till", "until"}
+DARK_KINDS = [  # the kind of dark a sus line is about; a batch mixes them (max DARK_KIND_MAX each)
+    ("a body that stopped moving", r"stop\w* moving|stopped breathing|won'?t wake|not breathing|\bbody\b|cover (?:him|it) up|lifeless|\bcold now\b"),
+    ("burying", r"\bbur(?:y|ied|ies|ying)\b|\bdig(?:ging)?\b|\bgrave\b|in the ground"),
+    ("deleting / gone", r"\bdelet\w*|\bgone\b|disappear\w*|\berase\w*|vanish\w*"),
+    ("getting rid of him", r"get(?:ting)? rid|has to go|dispose|take care of (?:him|it)|get(?:s)? (?:him|it) out"),
+    ("locked away / hidden", r"\block\w*|\bhid(?:e|den|ing)\b|\bunder\b|keep (?:him|it) in|in the (?:bag|box|basement|back)|nobody (?:finds|sees|saw|will find)"),
+    ("silenced", r"\bsilent\b|\bquiet\b|\bshh\b|can'?t hear"),
+    ("cooked / eaten", r"\bcook\w*|\boven\b|\beat(?:s|en|ing)?\b|\bserv\w*|\bchop\w*|\bslice\w*")]
+DARK_KIND_MAX = 2
+
+
+def dark_kind(line):
+    return next((k for k, rx in DARK_KINDS if re.search(rx, line or "", re.I)), "")
+
+
+def sus_line_of(x):
+    """The overheard line of a candidate or history entry (old entries only have sus_beat: 'who (where): “line”')."""
+    if x.get("sus_line"):
+        return x["sus_line"]
+    m = re.search(r"[“\"](.+?)[”\"]", x.get("sus_beat") or "")
+    return m.group(1) if m else ""
+
+
+def sus_words(line):
+    return {re.sub(r"([b-df-hj-np-tv-z])\1$", r"\1", w) for w in content(line) if w not in SUS_GENERIC}
+
+
+def same_sus_line(a, b):
+    """Reason when two sus lines say the same thing ("He finally stopped moving" / "He stopped moving."), else None."""
+    wa, wb = sus_words(a), sus_words(b)
+    if not wa or not wb:
+        return None
+    shared = wa & wb
+    if len(shared) >= 2 or len(shared) / len(wa | wb) >= 0.5:
+        return f"same sus line idea ({', '.join(sorted(shared))})"
+    return None
+
+
 def too_similar(c, other, cat, dismissed=False):
     """Reason string if candidate c is a near-duplicate of other (a candidate or a history entry), else None."""
     th = SIM_DISMISSED if dismissed else SIM
+    r = same_sus_line(sus_line_of(c), sus_line_of(other))
+    if r:
+        return f"{r} as “{other.get('title')}”"
     jt = jaccard(c["title"], other.get("title", ""))
     if jt >= th:
         return f"title overlaps {jt:.2f} with “{other.get('title')}”"
@@ -185,7 +229,7 @@ def remember(items, dismissed=False):
                 e["dismissed"] = True
             continue
         e = {k: it.get(k) for k in ("id", "title", "premise", "fmt", "setting", "trend", "other", "mode", "batch", "mechanic", "props",
-                                    "family", "punchline", "payoff", "sus_beat")}
+                                    "family", "punchline", "payoff", "sus_beat", "sus_line")}
         e["format"] = e.pop("fmt")
         if not e["mode"] and it.get("format") in ("sus", "pov"):  # ideas keep the mode under "format"
             e["mode"] = it["format"]
@@ -859,6 +903,8 @@ TRENDS THIS WEEK (optional, max 1 per idea; a game is the SETTING, never a speak
 {trends}
 
 FORMATS: use only these ids, each at most twice, every idea a different setting and a different kind of reveal.
+MIX THE KIND OF DARK across the batch: at most 2 ideas each about a body that "stopped moving", burying, deleting / someone
+gone, getting rid of him, locked away / hidden, silencing, cooking / eating. Never two sus lines that say the same thing.
 At least 2 ideas use a Roblox-native format if any are listed.
 {formats}
 
@@ -924,6 +970,10 @@ def fast_run(stream, trends, extra="", scripts_dirs=(), cast="", taste="", varie
         if not why:
             dup = next((o for o in chosen if too_similar(c, o, cat) or same_payoff(c, o)), None)
             why = f"near-duplicate of “{dup['title']}” in this batch" if dup else None
+        if not why:  # a mix of kinds of dark, not 6 variations of "him = a body"
+            kind = dark_kind(c.get("sus_line"))
+            if kind and sum(dark_kind(o.get("sus_line")) == kind for o in chosen) >= DARK_KIND_MAX:
+                why = f"already {DARK_KIND_MAX} “{kind}” sus lines in this batch"
         if why:
             rejected.append({"title": clean_title(str((raw or {}).get("title", ""))), "why": why})
             return

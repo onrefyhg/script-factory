@@ -74,11 +74,11 @@ Scene 1 - Kitchen Doorway
 Scene 2 - Cereal Freeze
  Time: 2.0-3.0s
  Beat: reaction
- Camera: snap zoom to a close-up of Noncha, a spoon frozen halfway to his mouth
+ Camera: slow push-in on Noncha from across the kitchen, a spoon frozen halfway to his mouth
  FOV: 45
  Character: Noncha freezes. He looks slowly at Little Brother playing on the floor.
  Dialogue: (none)
- Sound: sfx_sting_1
+ Sound: sfx_drip_1
 Scene 3 - The Plan
  Time: 3.0-6.6s
  Beat: escalation
@@ -156,7 +156,7 @@ Scene 5 - The Bathroom
  FOV: 70
  Character: Mom and Big Sister hold Dad in the bathtub and shave off his enormous, ugly mustache. Half of it is already gone.
  Dialogue: (none)
- Sound: meme_record_scratch, sfx_zap_1
+ Sound: sfx_zap_1
 Scene 6 - You're Next
  Time: 13.4-15.0s
  Beat: resus
@@ -181,11 +181,11 @@ Scene 1 - Hallway At Night
 Scene 2 - Stairs Freeze
  Time: 2.0-3.0s
  Beat: reaction
- Camera: snap zoom to a close-up of Noncha on the stairs
- FOV: 45
+ Camera: wide shot of the hallway, hold: the cat walks on, the clock ticks, only Noncha stops on the stairs
+ FOV: 65
  Character: Noncha freezes with one foot in the air.
  Dialogue: (none)
- Sound: sfx_sting_1
+ Sound: sfx_creak_1
 Scene 3 - Thumps
  Time: 3.0-7.0s
  Beat: escalation
@@ -235,9 +235,9 @@ Scene 1 - Backyard At Dusk
 Scene 2 - Fence Freeze
  Time: 2.0-3.0s
  Beat: reaction
- Camera: snap zoom to an extreme close-up of Noncha behind the fence
- FOV: 35
- Character: Noncha freezes. His sunglasses drop off his head.
+ Camera: Noncha's POV through the fence slats, the image shakes slightly
+ FOV: 50
+ Character: Noncha freezes and grips the fence slats with both hands.
  Dialogue: (none)
  Sound: sfx_sting_1
 Scene 3 - More Bubbles
@@ -264,7 +264,7 @@ Scene 5 - The Hole
  FOV: 55
  Character: A time-capsule box labeled “OPEN IN 2036” sits in the hole. A wind-up dancing toy on top twitches one last time.
  Dialogue: (none)
- Sound: meme_record_scratch, meme_boing
+ Sound: meme_boing
 Scene 6 - The Next One
  Time: 12.2-14.0s
  Beat: resus

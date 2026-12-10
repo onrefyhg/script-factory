@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 WORDS_PER_SEC = 2.5
-RULES_VERSION = 8  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
+RULES_VERSION = 9  # bump when a check changes: stored scans of an older version are rechecked (code rows) on the next load
 MAX_SECONDS = 22  # hard maximum; aim for 10-18 s
 MIN_SCENES, MAX_SCENES = 4, 8
 HASHTAGS = "#roblox #robloxanimation"
@@ -299,7 +299,7 @@ CHECKS = [
     ("contiguous", "Format & rules", "Scenes back to back (no gaps or overlaps)", "code"),
     ("scene_count", "Format & rules", "4 to 8 scenes", "code"),
     ("hook", "Format & rules", "Scene 1 starts at 0.0 s with dialogue + sound + movement", "code"),
-    ("scene_sounds", "Format & rules", "Every scene has a sound, a big one on the punchline", "code"),
+    ("scene_sounds", "Format & rules", "Every scene has a sound, a big one on the punchline (sus: on the reveal or the re-sus)", "code"),
     ("sound_ids", "Format & rules", "Sounds exist in the SFX library and are not flagged", "code"),
     ("audio_track", "Format & rules", "Audio track inside the video and matching the scene sounds", "code"),
     ("cast_size", "Characters & dialogue", "Noncha + 1 to 3 other characters", "code"),
@@ -323,11 +323,11 @@ CHECKS = [
     ("hook_sus", "Sus mode", "Hook: the first line is suspicious out of context", "model"),
     ("sus_dark", "Sus mode", "Sus lines are DARK out of context (not just odd)", "model"),
     ("hard_limits", "Sus mode", "Hard limits: no gore/violence shown, nothing sexual, no self-harm, nothing dangerous to copy", "code+model"),
-    ("reaction", "Sus mode", "Reaction shot (Noncha freezes, close-up) within the first 3 s", "code"),
+    ("reaction", "Sus mode", "Reaction shot (Noncha reacts, any framing) within the first 3 s", "code"),
     ("resus", "Sus mode", "Re-sus ending in the last 1-2 s, darker than the hook", "code+model"),
     ("resus_visible", "Sus mode", "Re-sus payoff is visible on screen, not only spoken", "model"),
     ("fits_setting", "Story", "Every character has a reason to be in this setting and keeps their cast-sheet role (family stays family; jobs are a new role)", "code+model"),
-    ("variety", "Sus mode", "Variety vs the last 5 scripts: “nobody”, main character, reaction gag, light/bed sound, action, emoji", "code"),
+    ("variety", "Sus mode", "Variety vs the last scripts: “nobody”, main character, reaction gag + shot, light/bed sound, action, emoji, reveal/re-sus sound, beat structure", "code"),
     ("hindsight", "Sus mode", "Hindsight: every sus line is 100% innocent once you know the truth", "model"),
 ]
 CHECK_IDS = [c[0] for c in CHECKS]
@@ -556,6 +556,8 @@ def code_checks(text, ctx):
     beats_in = [(s, (BEAT.search(s["body"]) or [None, ""])[1].strip().lower()) for s in sc]
     key = "reveal" if ctx.get("mode") == "sus" else "punchline"
     punch = [s for s, b in beats_in if key in b] or [s for s, b in beats_in if "punchline" in b] or sc[-2:]
+    if ctx.get("mode") == "sus":  # the big sound may also wait for the re-sus (a reveal in dead silence)
+        punch += [s for s, b in beats_in if re.search(r"\bre-?sus\b", b) and s not in punch]
     big = any(any(lib.get(x, {}).get("category") == "meme" or BIG_TAGS & set(lib.get(x, {}).get("tags", [])) for x in s["sounds"])
               for s in punch)
     probs = ([f"scene {', '.join(silent)} has no sound"] if silent else []) + \
@@ -642,13 +644,15 @@ def code_checks(text, ctx):
         r["beats"] = _na("no format chosen (free idea)")
     else:
         want = [b["id"] for b in fmt["beats"]]
+        optional = {b["id"] for b in fmt["beats"] if b.get("optional")}
         got = [norm(b) for _, b in beats_in]
         missing = [f"scene {s['n']}" for s, b in beats_in if not b]
         pos, order_ok, absent = -1, True, []
         for b in want:
             idx = [i for i, g in enumerate(got) if norm(b) == g or norm(b) in g]
             if not idx:
-                absent.append(b)
+                if b not in optional:
+                    absent.append(b)
             elif max(idx) < pos:
                 order_ok = False
             else:
@@ -704,8 +708,8 @@ def code_checks(text, ctx):
             r["reaction"] = _bad("no scene with Beat: reaction (Noncha freezes, close-up, snap zoom, sting)")
         elif rx[0]["start"] > 3 + TOL:
             r["reaction"] = _bad(f"the reaction shot starts at {rx[0]['start']:g}s; it must start within the first 3 s")
-        elif not re.search(r"close|zoom|push", (re.search(r"^\s*Camera:\s*(.*)$", rx[0]["body"], re.M) or [None, ""])[1], re.I):
-            r["reaction"] = _bad(f"scene {rx[0]['n']} (reaction): the Camera line has no close-up or snap zoom")
+        elif not (re.search(r"^\s*Camera:\s*(.*)$", rx[0]["body"], re.M) or [None, ""])[1].strip():
+            r["reaction"] = _bad(f"scene {rx[0]['n']} (reaction): no Camera line (how do we see him react?)")
         else:
             r["reaction"] = _ok(f"scene {rx[0]['n']} at {rx[0]['start']:g}s")
         rs = [s for s, b in beats_l if re.search(r"\bre-?sus\b", b)]
@@ -894,6 +898,10 @@ MOODS = [("red flicker", r"\bred\b[^.]{0,30}\b(?:flicker|light|glow|tint)\w*|\bf
          ("cold blue", r"\b(?:cold|icy|pale)?\s*blue\s+(?:light|glow|tint|moonlight)|\bmoonlight\b"),
          ("TV glow", r"\b(?:tv|television|screen)\s+glow"),
          ("daylight deadpan", r"\b(?:daylight|sunny|bright morning|afternoon sun|normal lighting)\b")]
+REACTION_SHOTS = [("snap zoom", r"snap[- ]?zoom|crash[- ]?zoom"), ("whip pan", r"whip[- ]?pan"),
+                  ("his POV", r"\bpov\b|first[- ]person|through (?:his|noncha'?s) eyes"), ("dutch angle", r"\bdutch\b|tilted (?:frame|camera|angle)"),
+                  ("slow push-in", r"push[- ]?in|creeps? in|dolly in"), ("wide hold", r"\bwide\b"),
+                  ("over the shoulder", r"over[- ]the[- ]shoulder"), ("close-up", r"close[- ]?up")]
 CAST_NAMES = ["Mom", "Dad", "Big Sister", "Little Brother", "Best Friend", "Grandma", "Grandpa", "Teacher"]
 
 
@@ -918,6 +926,10 @@ def variety_features(text):
         names = [l.split(":")[0].strip() for l in (cast.group(1).splitlines() if cast else []) if ":" in l]
         other = next((n for n in names if n.lower() != "noncha"), "")
     rx = next((s["body"] for s in sc if "reaction" in beat(s)), "")
+    meme = lambda key: next((x for s in sc if re.search(key, beat(s)) for x in s["sounds"] if x.startswith("meme_")), "")
+    beats = [re.sub(r"[^a-z-]+", "", beat(s).split()[0]) if beat(s).split() else "?" for s in sc]
+    big_on = next((b for b in ("reveal", "resus") if meme(r"\breveal\b" if b == "reveal" else r"\bre-?sus\b")), "none")
+    shape = "-".join(dict.fromkeys(b.replace("re-sus", "resus") for b in beats)) + f" | big sound on {big_on}" if beats else ""
     acts = next((s["body"] for s in sc if "acts" in beat(s) or "act" == beat(s).strip()), "")
     head = text.split("🎥")[0]
     cam = " ".join(re.findall(r"^\s*(?:Camera|Setting|Character):\s*(.*)$", text, re.M))
@@ -926,7 +938,9 @@ def variety_features(text):
     return {"nobody": sum(len(NOBODY.findall(l)) for l in lines), "hook_nobody": bool(lines and NOBODY.search(lines[0])),
             "other": other, "reaction": _first(REACTION_GAGS, re.sub(r"^\s*(?:Dialogue|Sound|Tone).*$", "", rx, flags=re.M)),
             "mood": _first(MOODS, head + " " + cam), "drone": "sfx_bed_drone" in text,
-            "acts": _first(ACTS_BEATS, re.sub(r"^\s*(?:Sound|Tone).*$", "", acts, flags=re.M)), "emoji": emo[-1] if emo else ""}
+            "acts": _first(ACTS_BEATS, re.sub(r"^\s*(?:Sound|Tone).*$", "", acts, flags=re.M)), "emoji": emo[-1] if emo else "",
+            "reaction_shot": _first(REACTION_SHOTS, (re.search(r"^\s*Camera:\s*(.*)$", rx, re.M) or [None, ""])[1]),
+            "reveal_sfx": meme(r"\breveal\b"), "resus_sfx": meme(r"\bre-?sus\b"), "shape": shape}
 
 
 def variety_problems(f, recent):
@@ -948,4 +962,16 @@ def variety_problems(f, recent):
         p.append(f"Noncha's action “{f['acts']}” was used in the last 2 scripts")
     if f["emoji"] and any(r["emoji"] == f["emoji"] for r in recent[:2]):
         p.append(f"title emoji {f['emoji']} was used in the last 2 scripts")
+    g = lambda r, k: r.get(k, "")  # features of scripts read before these keys existed count as unknown
+    if f.get("reaction_shot") and any(g(r, "reaction_shot") == f["reaction_shot"] for r in recent[:2]):
+        p.append(f"reaction shot “{f['reaction_shot']}” was used in the last 2 scripts (try a slow push-in, a whip pan, his POV, "
+                 "a wide hold where only he stops, a dutch angle…)")
+    if f.get("reveal_sfx") and any(g(r, "reveal_sfx") == f["reveal_sfx"] for r in recent[:3]):
+        p.append(f"reveal sound {f['reveal_sfx']} was used in the last 3 scripts: pick another meme_ sound, or play the reveal in "
+                 "silence and save the big sound for the re-sus")
+    if f.get("resus_sfx") and any(g(r, "resus_sfx") == f["resus_sfx"] for r in recent[:2]):
+        p.append(f"re-sus sound {f['resus_sfx']} was used in the last 2 scripts: pick another one")
+    if f.get("shape") and len(recent) >= 3 and all(g(r, "shape") == f["shape"] for r in recent[:3]):
+        p.append(f"same structure as the last 3 scripts ({f['shape']}): leave out Noncha's action beat, use two escalations, "
+                 "or put the big sound on the re-sus instead of the reveal")
     return p

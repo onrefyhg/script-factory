@@ -100,7 +100,7 @@ for punchlines and big reactions. Use whoosh/pop/swish/ui sounds ("sfx_" ids) fo
 End the script with this block, one cue per line, t = seconds from the start of the video, vol 0.0-1.0:
 🔊 Audio track
 {{"t": 0.0, "sfx": "sfx_whoosh_1", "vol": 0.8, "note": "camera bump"}}
-{{"t": 1.2, "sfx": "meme_vine_boom", "vol": 1.0, "note": "punchline"}}"""
+{{"t": 1.2, "sfx": "meme_<pick one from the list>", "vol": 1.0, "note": "the big moment"}}"""
 
 LAYOUT = """Use EXACTLY this layout (same headings, same order):
 - Short Overview has a "Cast:" block: one indented line per character, "Name: one-line look · voice: voice description".
@@ -225,11 +225,14 @@ SUS_RULES = """MODE: SUS: a dark misunderstanding, an innocent reveal, then it t
 Noncha overhears or sees something that sounds terrible out of context. The viewer must believe the dark version until the reveal.
 MANDATORY BEATS, in this order (the STRUCTURE below has the details for this format):
 1. hook (0-2 s): the most suspicious line of the video, out of context, max 8 words, heard or seen by Noncha. It is the FIRST line.
-2. reaction (about 1 s): Noncha freezes. Close-up, snap zoom, a sting sound. No words, or one tiny gasp.
+2. reaction (about 1 s): Noncha reacts. Shoot it DIFFERENTLY from the last scripts (see VARIETY): a slow push-in, a whip pan, his
+   shaky POV, a wide hold where only he stops, a dutch angle, or a snap zoom. A sting is optional. No words, or one tiny gasp.
 3. escalation (1-2 beats): each line or sound worse than the last. Show only what Noncha sees or hears; never show the viewer the
    innocent thing early, no hints, no winks.
-4. acts: Noncha does something: runs, plays hero, hides, or "calls the police" on a toy phone.
-5. reveal: the innocent truth in ONE shot. Nobody explains it; the picture says it all.
+4. acts (OPTIONAL): Noncha does something: runs, plays hero, hides, or "calls the police" on a toy phone. Many scripts are
+   stronger without it: a second escalation, or Noncha just watching frozen, is fine.
+5. reveal: the innocent truth in ONE shot. Nobody explains it; the picture says it all. The big meme sound may sit here OR wait for
+   the re-sus (a reveal in dead silence, then the big sound on the last line, is a strong variation).
 6. resus (the last 1-2 s): one short line or image that makes it suspicious all over again, then a hard cut.
 ALWAYS DARK / EXTREME: every sus line must sound like the darkest possible thing out of context: someone "gone",
 disappearing, "getting rid of him", burying, "he won't wake up", "deleting him tonight", hiding evidence, cleaning up. Adults say
@@ -427,7 +430,9 @@ def variety_text(sid=None):
     r = recent_features(sid)
     if not r:
         return ""
-    used = lambda k, n: ", ".join(dict.fromkeys(x[k] for x in r[:n] if x[k])) or "-"
+    used = lambda k, n: ", ".join(dict.fromkeys(x.get(k) for x in r[:n] if x.get(k))) or "-"
+    from collections import Counter
+    often = lambda k: ", ".join(f"{v} {c}×" for v, c in Counter(x.get(k) for x in r if x.get(k)).most_common(4)) or "-"
     return ("VARIETY (the last scripts already used these; do something ELSE):\n"
             f"- main other character of the last 2: {used('other', 2)} (rotate: Dad, Mom, Big Sister, Little Brother, Best Friend, or a new role)\n"
             f"- reaction gags of the last 3: {used('reaction', 3)} (others: drink spills, snack drops, hides behind something, slowly backs away, phone falls…)\n"
@@ -435,6 +440,11 @@ def variety_text(sid=None):
             + " (others: total dark + flashlight, cold blue, normal daylight played deadpan, TV glow, silence)\n"
             f"- Noncha's action of the last 2: {used('acts', 2)} (others: hero rescue, toy-phone police call, runs away, sets a trap, joins in, hides)\n"
             f"- title emoji of the last 2: {used('emoji', 2)}\n"
+            f"- reaction SHOTS of the last 2: {used('reaction_shot', 2)} (others: slow push-in, whip pan, his shaky POV, wide hold, dutch angle)\n"
+            f"- REVEAL sounds of the last 3: {used('reveal_sfx', 3)}: use a different one (or a silent reveal + the big sound on the re-sus)\n"
+            f"- RE-SUS sounds of the last 2: {used('resus_sfx', 2)}: use a different one\n"
+            f"- reveal / re-sus sounds of the last 10 (the more often, the more tired): {often('reveal_sfx')} / {often('resus_sfx')}\n"
+            f"- structure of the last 3: {used('shape', 3)}: vary it (skip Noncha's action, two escalations, big sound on the re-sus)\n"
             "- “nobody” (nobody can know / will notice / can hear…) at most ONCE per script"
             + (", and NOT in the hook (a recent hook used it)" if any(x["hook_nobody"] for x in r[:3]) else "") + ".")
 
@@ -977,7 +987,7 @@ def check_ctx(sid=None, idea=None, loop=False, mode=None):
     mode = script_mode(sid, idea, mode)
     fmt_entry = next((f for f in brainstorm.catalog()["formats"] if idea and f["id"] == idea.get("fmt")), None)
     if fmt_entry and mode == "sus" and fmt_entry.get("sus_beats"):
-        fmt_entry = dict(fmt_entry, beats=fmt_entry["sus_beats"])
+        fmt_entry = dict(fmt_entry, beats=[dict(b, **SUS_BEAT_OVERRIDES.get(b["id"], {})) for b in fmt_entry["sus_beats"]])
     others = [(f.stem, f.read_text()) for f in sorted(SCRIPTS.glob("*.md"), reverse=True) if f.stem != sid][:10]
     if mode == "sus":  # the style examples count as earlier scripts for the structural-copy check
         others += [(f"style example {n.split(':')[0]}", t) for n, t in sus_examples()]
@@ -985,7 +995,14 @@ def check_ctx(sid=None, idea=None, loop=False, mode=None):
             "catchphrases": catchphrases(), "sid": sid, "variety_recent": recent_features(sid)}
 
 
-def recent_features(sid=None, n=5):
+SUS_BEAT_OVERRIDES = {  # the catalog's sus beats, loosened so every script doesn't follow one template
+    "reaction": {"say": "about 1 s: Noncha reacts. Any framing that differs from the last scripts (slow push-in, whip pan, his POV, "
+                        "a wide hold, a dutch angle, a snap zoom); a sting is optional"},
+    "acts": {"optional": True, "say": "Noncha acts (flees, plays hero, hides, calls for help on a toy phone), or skip it "
+                                      "and use a second escalation"}}
+
+
+def recent_features(sid=None, n=10):
     """Variety features of the last n saved scripts (newest first, the script itself left out). Code only, no model."""
     files = sorted(list(SCRIPTS.glob("*.md")) + list((DATA / "archive").glob("*.md")), key=lambda f: f.stem, reverse=True)
     out = []
@@ -1108,7 +1125,7 @@ def beat_outline(f):
         return ""
     return (f"STRUCTURE ({f['name']}): follow these beats in this order. Write one \" Beat: <beat id>\" line in every scene, right under Time.\n"
             "A beat may take more than one scene. Scene names are your own (do not use the beat ids as names).\n"
-            + "\n".join(f"- {b['id']}: {b['say']}" for b in f["beats"]))
+            + "\n".join(f"- {b['id']}{' (optional: may be left out)' if b.get('optional') else ''}: {b['say']}" for b in f["beats"]))
 
 
 def gated(draft, ctx, label="Writing"):
@@ -1380,6 +1397,8 @@ CRITERIA = {
             "the reveal is clear in ONE shot, without anyone explaining it",
             "how strong the re-sus ending is (it makes it suspicious all over again)",
             "the \"WAIT WHAT 💀\" factor: would a 13-year-old send it to a friend?",
+            "variety: a version that repeats the recent scripts' reaction shot, reveal sound, re-sus sound or structure (see VARIETY "
+            "below) loses to one that doesn't",
             "length: 10-18 s is ideal"],
     "pov": ["how strong the hook (first line) is",
             "the joke is not guessable before the last 30% of the video",
@@ -1401,7 +1420,8 @@ def tournament(drafts, ctx):
     versions = "\n".join(f"=== VERSION {k} ===\n{t}\n" for k, (t, _) in enumerate(drafts, 1))
     try:
         out = claude(TOURNAMENT_PROMPT.format(n=len(drafts), kind=mode, criteria="\n".join(f"{i}. {c}" for i, c in enumerate(CRITERIA[mode], 1)),
-                                              scans="Automatic rule checks (problems can still be repaired, but count them):\n" + "\n".join(scans) + "\n",
+                                              scans="Automatic rule checks (problems can still be repaired, but count them):\n" + "\n".join(scans) + "\n"
+                                              + ((variety_text(ctx.get("sid")) + "\n") if mode == "sus" else ""),
                                               versions=versions))
         i, j = out.find("{"), out.rfind("}")
         ans = json.loads(out[i:j + 1], strict=False)
@@ -1438,8 +1458,9 @@ def style_block(k=0):
     base = len(list(SCRIPTS.glob("*.md"))) * N_VARIANTS + k
     pair = [ex[(2 * base) % len(ex)], ex[(2 * base + 1) % len(ex)]]
     return ("\nSTYLE REFERENCE: two example sus scripts (short form). Copy only the ENERGY and the rhythm: a short sus hook, a freeze,\n"
-            "worse and worse, Noncha acts, a one-shot reveal nobody explains, a re-sus ending. NEVER copy their story, lines, reveal,\n"
-            "scene names or sound order: yours must be about the idea below.\n"
+            "worse and worse, (sometimes) Noncha acts, a one-shot reveal nobody explains, a re-sus ending. NEVER copy their story, lines,\n"
+            "reveal, scene names, camera moves or sounds: yours must be about the idea below, and its reaction shot, reveal sound and\n"
+            "re-sus sound must differ from the recent scripts (see VARIETY).\n"
             + "\n".join(f"--- Example {n} ---\n{t}" for n, t in pair) + "\n--- end of examples ---\n")
 
 
