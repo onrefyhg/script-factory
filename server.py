@@ -3,6 +3,7 @@
 Run: python3 server.py  (opens http://127.0.0.1:7790). Everything runs through the local `claude` CLI (no API costs).
 """
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -255,8 +256,8 @@ STRONG_MODEL = ""       # writing, tournament, joke and not-guessable checks: th
 CLI_FLAGS = ["--strict-mcp-config", "--disable-slash-commands"]  # no MCP servers or skills: faster start
 
 
-def claude_cmd(prompt, web=False, model=None, stream=False):
-    cmd = [CLAUDE, "-p", prompt] + CLI_FLAGS
+def claude_cmd(prompt, web=False, model=None, stream=False, effort=None):
+    cmd = [CLAUDE, "-p", prompt] + CLI_FLAGS + (["--effort", effort] if effort else [])
     cmd += ["--output-format", "stream-json", "--verbose", "--include-partial-messages"] if stream else ["--output-format", "text"]
     cmd += ["--allowedTools", "WebSearch"] if web else ["--tools", ""]
     if model:
@@ -269,14 +270,14 @@ def clean_reply(text):
     return re.sub(r"^-{3,}\s*\n|\n\s*-{3,}$", "", t).strip()
 
 
-def claude(prompt, web=False, model=None, tries=3):
+def claude(prompt, web=False, model=None, tries=3, effort=None):
     """One model call through the CLI. A failed call (nonzero exit / empty answer) is retried: one hiccup
     must not throw away minutes of work. The error keeps the exit code and the end of stdout, not only stderr
     (stderr usually only holds the sign-in expiry warning)."""
     err = ""
     for k in range(tries):
         cancelled()
-        p = subprocess.run(claude_cmd(prompt, web, model), cwd=str(DATA), capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
+        p = subprocess.run(claude_cmd(prompt, web, model, effort=effort), cwd=str(DATA), capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
         if p.returncode == 0 and p.stdout.strip():
             return clean_reply(p.stdout)
         stderr = "\n".join(l for l in (p.stderr or "").splitlines() if "sign-in ends" not in l and "claude auth login" not in l)
@@ -286,10 +287,10 @@ def claude(prompt, web=False, model=None, tries=3):
     raise RuntimeError(err)
 
 
-def claude_stream(prompt, on_line, model=None):
+def claude_stream(prompt, on_line, model=None, effort=None):
     """Streams the answer and calls on_line(line) for every complete line as it arrives. Returns the full text."""
     for k in range(2):
-        p = subprocess.Popen(claude_cmd(prompt, model=model, stream=True), cwd=str(DATA), stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
+        p = subprocess.Popen(claude_cmd(prompt, model=model, stream=True, effort=effort), cwd=str(DATA), stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, text=True)
         buf, full = "", ""
         for raw in p.stdout:
@@ -396,7 +397,7 @@ def visible_trend_names():
     return [x["name"] for x in visible_trends()]
 
 
-def make_ideas(extra, format_name="pov", like_id=None, surprise=False, prewrite=3):
+def make_ideas(extra, format_name="sus", like_id=None, surprise=False, prewrite=3):
     for _ in range(120):  # if the trends are being refreshed, wait for them first
         if not any(j.get("key") == "trends" and j["state"] == "running" for j in JOBS.values()):
             break
@@ -517,7 +518,10 @@ IDEA_DAYS = 7
 
 
 def ideas():
-    items = read_json(IDEAS, [])
+    try:
+        items = json.loads(IDEAS.read_text()) if IDEAS.exists() else []
+    except ValueError:  # unreadable: never treat it as "no ideas" (that would overwrite the file with an empty list)
+        raise RuntimeError("ideas.json could not be read; nothing was changed")
     for i in items:  # older files had no ids
         i.setdefault("id", uuid.uuid4().hex[:8])
         i.setdefault("pinned", False)
@@ -528,8 +532,15 @@ def ideas():
     return items
 
 
+def write_atomic(p, text):
+    """Write to a temp file, then rename: a reader never sees a half-written file."""
+    tmp = p.with_name(p.name + f".{uuid.uuid4().hex[:6]}.tmp")
+    tmp.write_text(text)
+    os.replace(tmp, p)
+
+
 def save_ideas(items):
-    IDEAS.write_text(json.dumps(items, ensure_ascii=False, indent=1))
+    write_atomic(IDEAS, json.dumps(items, ensure_ascii=False, indent=1))
 
 
 def save(sid, text):
@@ -1173,9 +1184,9 @@ def idea_mode(i):
     return i.get("format") if i.get("format") in ("sus", "pov") else "pov"
 
 
-def idea_list(items, mode):
-    """The list the page shows: this mode only, pinned on top, then newest first, max IDEA_MAX."""
-    mine = [i for i in items if idea_mode(i) == mode]
+def idea_list(items, mode=None):
+    """The list the page shows: pinned on top, then newest first, max IDEA_MAX (mode None: every mode; everything new is sus)."""
+    mine = [i for i in items if mode is None or idea_mode(i) == mode]
     return sorted(mine, key=lambda i: (not i.get("pinned"), -i.get("created", 0)))[:max(IDEA_MAX, sum(1 for i in mine if i.get("pinned")))]
 
 
@@ -1406,7 +1417,7 @@ def load_extras(sid):
     return ex
 
 
-def generate(idea, trend, format_name="pov", idea_id=None, loop=False, prewrite=False):
+def generate(idea, trend, format_name="sus", idea_id=None, loop=False, prewrite=False, direction=""):
     it = find_idea(idea_id)
     ctx = check_ctx(None, it, loop, format_name if format_name in ("sus", "pov") else None)
     brief = idea_brief(it, ctx["mode"])
@@ -1418,7 +1429,9 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False, prewrite=
                                            sound=SOUND_RULES.format(library=sound_list_for_prompt()),
                                            idea=brief + (("Notes from the user:\n" if brief else "") + idea.strip() if idea.strip() else
                                                          ("" if brief else "(pick something funny around the trend)")),
-                                           trend=f"Trend to use: {trend}\n" if trend else "",
+                                           trend=(f"Trend to use: {trend}\n" if trend else "")
+                                           + (f"Direction from the user (where they want to go; follow it unless the idea says otherwise): {direction.strip()}\n"
+                                              if direction.strip() else ""),
                                            loop=LOOP_RULE, extras=EXTRAS_RULES))
     t0 = time.time()
     for attempt in range(1, ATTEMPTS + 1):  # a fresh attempt (3 new versions) when the gate stays red
@@ -1455,7 +1468,7 @@ def generate(idea, trend, format_name="pov", idea_id=None, loop=False, prewrite=
                  "payoff": rec.get("info", {}).get("payoff", "")}
     if not idea_id:
         meta[sid].pop("idea_id")
-    META.write_text(json.dumps(meta, indent=1))
+    write_atomic(META, json.dumps(meta, indent=1))
     if not prewrite:  # a script written in advance keeps its card ("script ready") until the user opens it
         idea_used(idea_id)
     return {"saved": True, "sid": sid, "attempts": rec["attempt"], "seconds": rec["seconds"]}
@@ -1518,11 +1531,10 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/trends":
             return self.send(200, trends_state())
         if p.split("?")[0] == "/api/ideas":
-            mode = "sus" if "mode=sus" in p else "pov" if "mode=pov" in p else None
             with ILOCK:
                 items = prune_ideas(ideas())
                 save_ideas(items)  # persist ids for old files
-            return self.send(200, idea_list(items, mode) if mode else items)
+            return self.send(200, idea_list(items))
         if p == "/api/rules":
             return self.send(200, rules(), "text/plain")
         if p == "/api/cast":
@@ -1593,8 +1605,8 @@ class H(BaseHTTPRequestHandler):
                 JOBS[m.group(1)]["cancel"] = True
             return self.send(200, {"ok": True})
         if p == "/api/generate":
-            return self.send(200, {"job": job(lambda: generate(b.get("idea", ""), b.get("trend", ""), b.get("format", "pov"), b.get("idea_id"),
-                                                                  bool(b.get("loop"))))})
+            return self.send(200, {"job": job(lambda: generate(b.get("idea", ""), b.get("trend", ""), "sus", b.get("idea_id"),
+                                                                  bool(b.get("loop")), direction=b.get("direction", "")))})
         if p == "/api/trends":
             return self.send(200, {"job": job(refresh_trends, "trends")})
         if p == "/api/trends/unhide":
@@ -1611,11 +1623,10 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, trends_state())
         if p == "/api/ideas":
             pre = int(b["prewrite"]) if str(b.get("prewrite", "")).isdigit() else 3
-            return self.send(200, {"job": job(lambda: make_ideas(b.get("extra", ""), b.get("format", "pov"), b.get("like"),
+            return self.send(200, {"job": job(lambda: make_ideas(b.get("extra", ""), "sus", b.get("like"),
                                                                  bool(b.get("surprise")), prewrite=pre), "ideas")})
         if p == "/api/make5":
-            mode = "sus" if b.get("format") == "sus" else "pov"
-            threading.Thread(target=lambda: _try(lambda: make_five(mode)), daemon=True).start()
+            threading.Thread(target=lambda: _try(lambda: make_five("sus")), daemon=True).start()
             return self.send(200, {"ok": True})
         m = re.fullmatch(r"/api/ideas/([a-f0-9]+)/used", p)
         if m:

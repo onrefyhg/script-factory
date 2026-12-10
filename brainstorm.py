@@ -10,6 +10,7 @@
 The model only supplies raw material: every rule above is enforced here, not trusted from the model's tags.
 """
 import json
+import random
 import re
 import time
 import unicodedata
@@ -194,7 +195,9 @@ def remember(items, dismissed=False):
         h.append(e)
         by_id[e["id"]] = e
     HISTORY.parent.mkdir(parents=True, exist_ok=True)
-    HISTORY.write_text(json.dumps(h, ensure_ascii=False, indent=1))
+    tmp = HISTORY.with_name(HISTORY.name + ".tmp")  # write + rename: never a half-written history
+    tmp.write_text(json.dumps(h, ensure_ascii=False, indent=1))
+    tmp.replace(HISTORY)
 
 
 def script_entries(scripts_dirs):
@@ -460,8 +463,10 @@ def check_candidate(raw, ctx):
         return None, f"title longer than {TITLE_MAX} characters"
     mech = {m.lower().strip(" ."): m for m in fmt.get("mechanics", [])}
     if c["mechanic"].lower().strip(" .") not in mech:
-        return None, f"payoff label “{c['mechanic']}” does not belong to the format {fmt['id']}"
-    c["mechanic"] = mech[c["mechanic"].lower().strip(" .")]
+        if not ctx.get("fast"):  # the fast brainstorm keeps the model's own label
+            return None, f"payoff label “{c['mechanic']}” does not belong to the format {fmt['id']}"
+    else:
+        c["mechanic"] = mech[c["mechanic"].lower().strip(" .")]
     if not c["payoff"]:
         return None, "no payoff written"
     if ctx.get("mode") == "sus":
@@ -831,6 +836,111 @@ def run(model, mode, trends, extra="", scripts_dirs=(), like=None, surprise=Fals
     for c in chosen:
         c["fmt_name"] = names.get(c["format"], c["format"])
         c["pattern_name"] = pats.get(c["pattern"], c["pattern"])
+    log = read_json(LOG, [])
+    LOG.write_text(json.dumps((log + [report])[-20:], ensure_ascii=False, indent=1))
+    return chosen, report
+
+
+# ------------------------------------------------------------------ fast brainstorm (one call, code filters only)
+FAST = """You brainstorm YouTube Shorts for "Noncha": Roblox-style 3D animated POV comedy, 10-20 seconds, vertical. Audience: kids
+and teens in the US (8-15); adults watch too. Kid-safe and advertiser-friendly. Every idea must make sense to a 12-year-old on the
+first read of the title. Noncha is a boy (he/him), a cocky teen in a blue UwU puffer with black sunglasses on his head.
+
+{mode_rule}
+{map_rule}
+
+CAST (use these; a new role only when the place needs one, e.g. a store worker or a teacher, never Mom/Dad in a job that isn't theirs):
+{cast}
+
+TRENDS THIS WEEK (optional, max 1 per idea; a game is the SETTING, never a speaker):
+{trends}
+
+FORMATS: use only these ids, each at most twice, every idea a different setting and a different kind of reveal.
+At least 2 ideas use a Roblox-native format if any are listed.
+{formats}
+
+{variety}
+{extra}
+NEVER repeat or rephrase these earlier ideas (✗ = the user rejected it: nothing like it at all):
+{avoid}
+
+Write {n} ideas. Output ONE JSON object per line (JSON Lines), nothing else: no list brackets, no numbering, no blank lines.
+Each line: {{"format": id, "trend": exact trend name or "", "setting": short place, "other": main other character,
+"title": "POV: …", "situation": max 15 words, "sus_who": who says it, "sus_where": where Noncha hears/sees it,
+"sus_line": max 8 words, "escalation": ["…", "…"], "punchline": the innocent reveal in one shot, "resus": the last 1-2 s,
+"payoff": "3-6 words", "mechanic": one payoff label of the format, "props": ["1-3 nouns"], "noncha": what Noncha does}}"""
+
+
+def fast_run(stream, trends, extra="", scripts_dirs=(), cast="", taste="", variety="", on_pick=None, target=10, banned=None):
+    """stream(prompt, on_line) -> full text. One call for `target` ideas, filtered in code only; if fewer than 8 survive,
+    one quick top-up call. on_pick(candidate) is called for every idea that survives, as it arrives."""
+    t0 = time.time()
+    cat = catalog()
+    hist = history()
+    scripts = script_entries(scripts_dirs)
+    allowed = formats_for("sus", cat)
+    bs = batches(hist)
+    stale = {h.get("format") for _, items in bs[-2:] for h in items}  # rotation: formats of the last 2 batches rest
+    fresh = [f for f in allowed if f["id"] not in stale]
+    allowed = fresh if len(fresh) >= 8 else allowed
+    random.shuffle(allowed)
+    recent_batches = [h for _, items in bs[-PAYOFF_BATCHES:] for h in items]
+    recent_props = [h for _, items in bs[-2:] for h in items]
+    ctx = {"cat": cat, "trends": trends, "history": hist, "scripts": scripts, "allowed": allowed, "mode": "sus",
+           "recent_mech": [h for _, items in bs[-2:] for h in items if h.get("mechanic")], "recent_props": recent_props,
+           "recent_payoffs": recent_batches[-30:], "relaxed": False, "fast": True}
+    chosen, rejected = [], []
+
+    def prompt(n, note=""):
+        return FAST.format(
+            mode_rule=SUS_MODE, map_rule=script_check.MAP_RULE, cast=cast or "Noncha, Mom, Dad, Big Sister, Little Brother, Best Friend",
+            trends="\n".join(f"- {t['name']} · {trend_type(t)}" for t in trends) or "- (none)",
+            formats="\n".join(f"- {f['id']}{' (Roblox-native)' if f.get('family') == 'roblox' else ''}: {f.get('sus') or f['structure']}"
+                              f" | payoff labels: " + " | ".join(f.get("mechanics", [])) for f in allowed),
+            variety=variety, n=n,
+            extra=(f"DIRECTION FROM THE USER (every idea follows it): {extra.strip()}\n" if extra.strip() else "")
+                  + (taste + "\n" if taste else "") + note,
+            avoid="\n".join(f"- {'✗ ' if h.get('dismissed') else ''}{h.get('title', '')}" for h in hist[-45:]) +
+                  "".join(f"\n- {s['title']}" for s in scripts[-15:]))
+
+    def on_line(line):
+        line = line.strip().strip(",")
+        if not line.startswith("{"):
+            return
+        try:
+            raw = json.loads(line, strict=False)
+        except ValueError:
+            return
+        if len(chosen) >= target:
+            return
+        if isinstance(raw, dict):
+            raw.setdefault("premise", raw.get("situation", ""))
+        c, why = check_candidate(raw, ctx)
+        if not why and banned:
+            why = banned(" ".join(str(raw.get(k) or "") for k in ("title", "situation", "sus_line", "escalation", "punchline", "resus")))
+        if not why:
+            dup = next((o for o in chosen if too_similar(c, o, cat) or same_payoff(c, o)), None)
+            why = f"near-duplicate of “{dup['title']}” in this batch" if dup else None
+        if why:
+            rejected.append({"title": clean_title(str((raw or {}).get("title", ""))), "why": why})
+            return
+        c["rank"], c["rank_of"], c["curiosity"], c["critique"] = len(chosen) + 1, target, 0, ""
+        chosen.append(c)
+        if on_pick:
+            on_pick(c)
+
+    stream(prompt(target + 2), on_line)
+    calls = 1
+    if len(chosen) < 8:  # one quick top-up
+        note = ("ALREADY CHOSEN (do not reuse their format, setting, reveal or props):\n" +
+                "\n".join(f"- {c['title']} [{c['format']}, {c['setting']}, reveal: {c['payoff']}]" for c in chosen))
+        stream(prompt(target - len(chosen) + 3, note), on_line)
+        calls = 2
+    names = {f["id"]: f["name"] for f in cat["formats"]}
+    for c in chosen:
+        c["fmt_name"] = names.get(c["format"], c["format"])
+    report = {"mode": "sus", "fast": True, "extra": extra, "started": t0, "seconds": round(time.time() - t0, 1), "calls": calls,
+              "chosen": [c["title"] for c in chosen], "rejected": rejected}
     log = read_json(LOG, [])
     LOG.write_text(json.dumps((log + [report])[-20:], ensure_ascii=False, indent=1))
     return chosen, report

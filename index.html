@@ -155,7 +155,6 @@
   <!-- left: brainstorm -->
   <aside class="ideas-col">
     <p class="label">Ideas</p>
-    <input id="direction" placeholder="Direction (optional): e.g. school, Christmas" aria-label="Brainstorm direction (optional)">
     <button class="main" id="brainstorm" style="width:100%">Brainstorm ideas</button>
     <button class="btn" id="make5" style="width:100%;margin-top:8px" title="Runs unattended: brainstorms if needed, then writes 5 scripts through the full quality gate">Make 5 scripts</button>
     <div id="queue" class="queue" aria-live="polite"></div>
@@ -169,11 +168,13 @@
    <div class="write">
     <h1>Noncha <span>· POV scripts</span></h1>
 
+    <p class="label"><span>Direction</span><span class="lc">optional · used by Brainstorm and Write script</span></p>
+    <input id="direction" class="direction" placeholder="Where do you want to go? e.g. Christmas, school, a road trip, Dad is hiding something…" aria-label="Direction (optional)" title="Cmd/Ctrl+Enter writes the script">
+
     <p class="label"><span>Trending this week</span><span class="lc"><span id="trendDate"></span> <button class="link" id="refresh" title="Search the web again">↻ refresh</button></span></p>
     <div class="trends" id="trends"></div>
 
     <p class="label"><span>Your idea</span></p>
-    <div class="trends" id="formats" style="margin-bottom:10px"><button class="trend" data-f="sus">Sus reveal</button><button class="trend" data-f="pov">Normal POV</button></div>
     <textarea id="idea" rows="5" aria-label="Your idea" title="Cmd/Ctrl+Enter writes the script" placeholder="- POV: the doctor says it's serious&#10;- Noncha thinks it's the end&#10;- it's about something dumb"></textarea>
     <div><button class="main" id="go">Write script</button><span class="status" id="status"></span></div>
     <div class="progress" id="progress" role="status" aria-live="polite" style="display:none"></div>
@@ -248,7 +249,11 @@ const getText = async (url) => (await req(url)).text();
 const post = (url, body, method = "POST") => req(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 const postJSON = async (url, body, method) => (await post(url, body, method)).json();
 let ideaId = null, ideaTitle = "";  // the brainstorm idea in #idea, sent along so the server can use all its fields
-let trend = "", cur = null, saveT = null, format = localStorage.getItem("sf-format") || "sus";
+let trend = "", cur = null, saveT = null;
+localStorage.removeItem("sf-format");  // the Sus / Normal split is gone: everything is sus
+// one Direction box for brainstorm and writing, remembered between visits
+$("#direction").value = localStorage.getItem("sf-direction") || "";
+$("#direction").oninput = () => localStorage.setItem("sf-direction", $("#direction").value);
 // one indicator for every idea: ★–★★★ from the ranker's place in its batch (old ideas: their 1-10 score), else nothing
 function stars(x) {
   let v = null;
@@ -258,8 +263,6 @@ function stars(x) {
   const n = v >= 0.67 ? 3 : v >= 0.34 ? 2 : 1;
   return ` <span title="${["", "lower", "middle", "top"][n]} third of its batch" aria-label="${n} of 3 stars" style="color:#e9c48b;letter-spacing:1px">${"★".repeat(n)}<span style="opacity:.25">${"★".repeat(3 - n)}</span></span>`;
 }
-function renderFormat() { document.querySelectorAll("#formats .trend").forEach((b) => b.classList.toggle("on", b.dataset.f === format)); $("#brainstorm").textContent = format === "sus" ? "Brainstorm sus ideas" : "Brainstorm ideas"; }
-document.querySelector("#formats").onclick = (e) => { const b = e.target.closest(".trend"); if (!b) return; format = b.dataset.f; localStorage.setItem("sf-format", format); renderFormat(); loadIdeas(); };
 
 const MAX_WAIT = 3 * 60 * 1000;
 async function wait(job, ctl = {}, maxWait = MAX_WAIT, onPoll = null) {
@@ -321,7 +324,7 @@ $("#trends").onclick = async (e) => {
 
 // ideas
 async function loadIdeas() {
-  let l; try { l = await getJSON(`/api/ideas?mode=${format}`); } catch (e) { $("#ideaStatus").textContent = "Couldn't load ideas: " + e.message; return; }
+  let l; try { l = await getJSON("/api/ideas"); } catch (e) { $("#ideaStatus").textContent = "Couldn't load ideas: " + e.message; return; }
   const who = (x) => (x.sus_who || "").replace(/[,(].*$/, "").trim() || "Someone";
   $("#ideas").innerHTML = l.map((x, i) => `<div class="idea ${x.pinned ? "pinned" : ""}" data-i="${i}">
       <button class="idea-main" title="Use this idea"><b>${esc(x.title)}</b>${x.script_ready ? `<span class="ready">script ready</span>` : ""}
@@ -370,7 +373,7 @@ async function brainstorm(extraBody = {}) {
     if ((j.picked || 0) > picked) { picked = j.picked; loadIdeas(); }  // show each idea as soon as it is picked
   };
   const ctl = cancellable($("#ideaStatus"), () => { clearInterval(tick); $("#ideaStatus").textContent = ""; ideaBtns().forEach((b) => b.disabled = false); });
-  try { const { job } = await postJSON("/api/ideas", { extra: $("#direction").value, format, ...extraBody }); await wait(job, ctl, 8 * 60 * 1000, onPoll); await loadIdeas(); $("#ideaStatus").textContent = ""; }
+  try { const { job } = await postJSON("/api/ideas", { extra: $("#direction").value, ...extraBody }); await wait(job, ctl, 8 * 60 * 1000, onPoll); await loadIdeas(); $("#ideaStatus").textContent = ""; }
   catch (e) { if (!ctl.cancelled) $("#ideaStatus").textContent = "Something went wrong: " + e.message; }
   ctl.done(); clearInterval(tick); ideaBtns().forEach((b) => b.disabled = false);
 }
@@ -388,7 +391,7 @@ async function pollQueue() {
   $("#make5").disabled = q.busy;
 }
 $("#queue").onclick = (e) => { const b = e.target.closest("[data-open]"); if (b) openScript(b.dataset.open); };
-$("#make5").onclick = async () => { $("#make5").disabled = true; try { await postJSON("/api/make5", { format }); } catch (e) { $("#ideaStatus").textContent = e.message; } setTimeout(pollQueue, 1500); };
+$("#make5").onclick = async () => { $("#make5").disabled = true; try { await postJSON("/api/make5", {}); } catch (e) { $("#ideaStatus").textContent = e.message; } setTimeout(pollQueue, 1500); };
 setInterval(pollQueue, 5000); pollQueue();
 $("#surprise").onclick = () => brainstorm({ surprise: true });
 $("#clearIdeas").onclick = async () => {
@@ -554,9 +557,9 @@ async function run(url, body, label) {
 $("#go").onclick = () => {
   if (!$("#idea").value.trim() && !trend) return ($("#status").textContent = "Write an idea or pick a trend.");
   if (ideaId && !$("#idea").value.includes(ideaTitle)) ideaId = null;  // the user replaced the idea with their own
-  run("/api/generate", { idea: $("#idea").value, trend, format, idea_id: ideaId }, "Writing");
+  run("/api/generate", { idea: $("#idea").value, trend, idea_id: ideaId, direction: $("#direction").value }, "Writing");
 };
-$("#idea").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#go").click(); } });
+["#idea", "#direction"].forEach((q) => $(q).addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#go").click(); } }));
 $("#change").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#redo").click(); } });
 $("#redo").onclick = () => { if (cur && $("#change").value.trim()) run(`/api/scripts/${cur}/change`, { change: $("#change").value }, "Changing"); };
 $("#script").oninput = () => {
@@ -734,7 +737,7 @@ $("#sfxAdd").onclick = async () => {
   $("#sfxAdd").disabled = false;
 };
 
-renderFormat(); loadTrends(); loadIdeas(); loadRules(); loadCast(); loadList();
+loadTrends(); loadIdeas(); loadRules(); loadCast(); loadList();
 </script>
 </body>
 </html>
