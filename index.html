@@ -58,6 +58,10 @@
   .idea-main .line { display:block; color:var(--text); margin-top:6px; font-weight:500 }
   .pinned-c .pc { display:flex; gap:10px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--card); font-size:14px }
   .pinned-c .pc span { flex:1 } .pinned-c .pc .btn { margin:0 }
+  .idea { position:relative } .idea .pick { position:absolute; left:-24px; top:12px; width:auto; accent-color:var(--accent, #6d8cff) }
+  .idea.skel { height:74px; background:linear-gradient(90deg, var(--card), #22252d, var(--card)); background-size:200% 100%; animation:sk 1.2s linear infinite; border-radius:10px }
+  @keyframes sk { from { background-position:200% 0 } to { background-position:-200% 0 } }
+  .qi .qs { display:inline-block; min-width:78px; color:var(--muted) } .qi small { margin-left:6px; color:var(--muted) }
   .queue { font-size:13px; color:var(--muted); margin-top:8px }
   .queue .qhead { color:var(--text); margin-bottom:4px }
   .queue .qi { padding:2px 0 } .queue .qi.done { color:#9fd3a7 } .queue .qi small { color:var(--muted) }
@@ -156,7 +160,7 @@
   <aside class="ideas-col">
     <p class="label">Ideas</p>
     <button class="main" id="brainstorm" style="width:100%">Brainstorm ideas</button>
-    <button class="btn" id="make5" style="width:100%;margin-top:8px" title="Runs unattended: brainstorms if needed, then writes 5 scripts through the full quality gate">Make 5 scripts</button>
+    <button class="main" id="writeN" style="width:100%;margin-top:8px;display:none">Write scripts</button>
     <div id="queue" class="queue" aria-live="polite"></div>
     <div class="idea-links"><button class="link" id="surprise" title="Only formats you haven't seen in the last 20 ideas">surprise me</button><span style="flex:1"></span><button class="link" id="clearIdeas" title="Remove all ideas that are not pinned">clear unpinned</button></div>
     <span class="status" id="ideaStatus" style="margin:0;display:block"></span>
@@ -326,21 +330,25 @@ $("#trends").onclick = async (e) => {
 async function loadIdeas() {
   let l; try { l = await getJSON("/api/ideas"); } catch (e) { $("#ideaStatus").textContent = "Couldn't load ideas: " + e.message; return; }
   const who = (x) => (x.sus_who || "").replace(/[,(].*$/, "").trim() || "Someone";
+  ideaRows = l;
   $("#ideas").innerHTML = l.map((x, i) => `<div class="idea ${x.pinned ? "pinned" : ""}" data-i="${i}">
-      <button class="idea-main" title="Use this idea"><b>${esc(x.title)}</b>${x.script_ready ? `<span class="ready">script ready</span>` : ""}
+      <input type="checkbox" class="pick" data-pick aria-label="Write a script from this idea" ${picked.has(x.id) ? "checked" : ""}>
+      <button class="idea-main" title="Put this idea in the idea field to tweak it"><b>${esc(x.title)}</b>
         <span class="sit">${esc(x.situation || x.premise || x.noncha || "")}</span>
         ${x.sus_line ? `<span class="line">🤫 ${esc(who(x))}: “${esc(x.sus_line)}”</span>` : x.hint ? `<span class="line">${esc(x.hint)}</span>` : ""}</button>
       <span class="idea-tools"><button class="pin ${x.pinned ? "on" : ""}" data-pin aria-label="${x.pinned ? "Unpin" : "Pin"} idea" title="${x.pinned ? "Unpin" : "Pin"}">${x.pinned ? "★" : "☆"}</button><button data-dismiss aria-label="Dismiss idea" title="Dismiss">✕</button></span>
     </div>`).join("")
-    || `<p class="hint">Click Brainstorm to get ideas.</p>`;
+    + (skeletons ? `<div class="idea skel"></div>`.repeat(skeletons) : "")
+    || `<p class="hint">No ideas yet — set a direction and hit Brainstorm.</p>`;
+  renderWriteN();
   $("#ideas").onclick = async (e) => {
     const c = e.target.closest(".idea"); if (!c) return;
     const x = l[+c.dataset.i];
     try {
       if (e.target.closest("[data-pin]")) { await post(`/api/ideas/${x.id}`, { pinned: !x.pinned }, "PUT"); return loadIdeas(); }
       if (e.target.closest("[data-dismiss]")) return dismissIdea(x, c);
+      if (e.target.closest("[data-pick]")) { e.target.checked ? picked.add(x.id) : picked.delete(x.id); return renderWriteN(); }
       if (!e.target.closest(".idea-main")) return;
-      if (x.script_ready) { await post(`/api/ideas/${x.id}/used`, {}); await openScript(x.script_ready); loadIdeas(); return; }
     } catch (err) { $("#ideaStatus").textContent = err.message; return; }
     $("#idea").value = [x.title, x.premise && "Premise: " + x.premise,
       x.sus_line && `Sus line (${who(x)}${x.sus_where ? ", " + x.sus_where : ""}): “${x.sus_line}”`,
@@ -351,6 +359,17 @@ async function loadIdeas() {
     $("#idea").focus(); $("#idea").scrollIntoView({ behavior: "smooth", block: "center" });
   };
 }
+let ideaRows = [], skeletons = 0;
+const picked = new Set();
+function renderWriteN() {
+  [...picked].forEach((id) => { if (!ideaRows.some((x) => x.id === id)) picked.delete(id); });
+  $("#writeN").style.display = picked.size ? "block" : "none";
+  $("#writeN").textContent = `Write ${picked.size} script${picked.size === 1 ? "" : "s"}`;
+}
+$("#writeN").onclick = async () => {
+  try { await postJSON("/api/queue", { ids: [...picked], direction: $("#direction").value }); picked.clear(); renderWriteN(); loadIdeas(); pollQueue(); }
+  catch (e) { $("#ideaStatus").textContent = e.message; }
+};
 const REASONS = ["not sus enough", "boring", "seen it", "unsafe", "doesn't make sense", "other"];
 function dismissIdea(x, card) {
   if (card.querySelector(".why")) return;
@@ -365,34 +384,32 @@ function dismissIdea(x, card) {
 const ideaBtns = () => ["#brainstorm", "#surprise", "#clearIdeas"].map((q) => $(q));
 async function brainstorm(extraBody = {}) {
   ideaBtns().forEach((b) => b.disabled = true); const t0 = Date.now();
-  // generate ~20, critique, select: 2-4 model calls
-  let step = "Thinking up candidates", picked = 0;
-  const tick = setInterval(() => $("#ideaStatus").textContent = `${step} ${Math.round((Date.now() - t0) / 1000)}s`, 500);
+  // one fast model call; every idea that passes the filters shows up as soon as it arrives
+  let got = 0; skeletons = 10; loadIdeas();
+  const tick = setInterval(() => $("#brainstorm").textContent = `Brainstorming… ${Math.round((Date.now() - t0) / 1000)}s`, 500);
   const onPoll = (j) => {
-    if (j.progress) step = j.progress;
-    if ((j.picked || 0) > picked) { picked = j.picked; loadIdeas(); }  // show each idea as soon as it is picked
+    if ((j.picked || 0) > got) { got = j.picked; skeletons = Math.max(0, 10 - got); loadIdeas(); }
   };
-  const ctl = cancellable($("#ideaStatus"), () => { clearInterval(tick); $("#ideaStatus").textContent = ""; ideaBtns().forEach((b) => b.disabled = false); });
-  try { const { job } = await postJSON("/api/ideas", { extra: $("#direction").value, ...extraBody }); await wait(job, ctl, 8 * 60 * 1000, onPoll); await loadIdeas(); $("#ideaStatus").textContent = ""; }
+  const ctl = cancellable($("#ideaStatus"), () => { clearInterval(tick); skeletons = 0; $("#brainstorm").textContent = "Brainstorm ideas"; loadIdeas(); ideaBtns().forEach((b) => b.disabled = false); });
+  try { const { job } = await postJSON("/api/ideas", { extra: $("#direction").value, ...extraBody }); await wait(job, ctl, 4 * 60 * 1000, onPoll); $("#ideaStatus").textContent = `${got} ideas in ${Math.round((Date.now() - t0) / 1000)}s`; }
   catch (e) { if (!ctl.cancelled) $("#ideaStatus").textContent = "Something went wrong: " + e.message; }
-  ctl.done(); clearInterval(tick); ideaBtns().forEach((b) => b.disabled = false);
+  ctl.done(); clearInterval(tick); skeletons = 0; $("#brainstorm").textContent = "Brainstorm ideas"; loadIdeas(); ideaBtns().forEach((b) => b.disabled = false);
 }
 $("#brainstorm").onclick = () => brainstorm();
-// the writing queue: scripts written in advance (top 3 after a brainstorm, "Make 5 scripts")
+// the writing queue: only the ideas the user ticked, up to 2 at a time
 let queueSeen = "";
+const fmtS = (s) => s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
 async function pollQueue() {
   let q; try { q = await getJSON("/api/queue"); } catch (e) { return; }
   const items = q.items.filter((x) => Date.now() / 1000 - x.at < 6 * 3600);
   const sig = items.map((x) => x.qid + x.state).join();
   if (sig !== queueSeen) { if (queueSeen) { loadIdeas(); loadList(); } queueSeen = sig; }
-  const done = items.filter((x) => x.state === "done").length, failed = items.filter((x) => x.state === "failed").length;
-  $("#queue").innerHTML = items.length ? `<div class="qhead">${q.busy ? `Writing scripts in the background… ${done}/${items.length} ready` : `Done: ${done} of ${items.length} ready`}${failed ? ` · ${failed} couldn't be made` : ""}</div>`
-    + items.map((x) => `<div class="qi ${x.state}">${{ waiting: "·", writing: "…", done: "✓", failed: "–" }[x.state]} ${x.state === "done" ? `<button class="link" data-open="${x.sid}">${esc(x.title)}</button>` : esc(x.title)}${x.state === "failed" ? ` <small>${esc(x.message || "")}</small>` : ""}</div>`).join("") : "";
-  $("#make5").disabled = q.busy;
+  $("#queue").innerHTML = items.map((x) => `<div class="qi ${x.state}"><span class="qs">${{ waiting: "waiting", writing: "writing…", checking: "checking…", repairing: "repairing…", done: "✓ ready", failed: "–" }[x.state] || x.state}</span>
+      ${x.state === "done" ? `<button class="link" data-open="${x.sid}">${esc(x.title)}</button>` : esc(x.title)}
+      ${x.elapsed ? `<small>${fmtS(x.elapsed)}</small>` : ""}${x.state === "failed" ? ` <small>${esc(x.message || "")}</small>` : ""}</div>`).join("");
 }
 $("#queue").onclick = (e) => { const b = e.target.closest("[data-open]"); if (b) openScript(b.dataset.open); };
-$("#make5").onclick = async () => { $("#make5").disabled = true; try { await postJSON("/api/make5", {}); } catch (e) { $("#ideaStatus").textContent = e.message; } setTimeout(pollQueue, 1500); };
-setInterval(pollQueue, 5000); pollQueue();
+setInterval(pollQueue, 3000); pollQueue();
 $("#surprise").onclick = () => brainstorm({ surprise: true });
 $("#clearIdeas").onclick = async () => {
   try { await post("/api/ideas/clear"); loadIdeas(); } catch (e) { $("#ideaStatus").textContent = "Couldn't clear: " + e.message; }

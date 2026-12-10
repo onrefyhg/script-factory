@@ -630,8 +630,12 @@ def code_checks(text, ctx):
         r["hook_sus"] = ("pending", "")
         r["sus_dark"] = ("pending", "")
         r["resus_visible"] = ("pending", "")
-        hits = sorted({m.group(0).lower() for m in DANGER.finditer(_story_text(text))})
-        r["hard_limits"] = _bad("check this (hard limits): " + ", ".join(hits)) if hits else _ok()
+        st = _story_text(text)
+        hits = sorted({m.group(0).lower() for m in DANGER.finditer(st)})
+        pain = sorted({m.group(0).lower() for m in PAIN.finditer(st)})
+        r["hard_limits"] = (_bad("check this (hard limits): " + ", ".join(hits)) if hits else
+                            _bad("pain/abuse wording, not the right kind of dark (use gone, buried, deleted, won't wake up): "
+                                 + ", ".join(pain)) if pain else _ok())
         r["hindsight"] = ("pending", "")
         beats_l = [(s, (BEAT.search(s["body"]) or [None, ""])[1].lower()) for s in timed]
         rx = [s for s, b in beats_l if "reaction" in b]
@@ -690,6 +694,18 @@ SUS_ONLY = ("hook_sus", "sus_dark", "hard_limits", "reaction", "resus", "resus_v
 DANGER = re.compile(r"\b(?:(?:in|into|inside)\s+(?:the\s+|a\s+)?(?:car\s+)?(?:trunk|fridge|freezer|dryer|washing machine|oven)|"
                     r"on\s+the\s+roof|lighter|matches|set\s+(?:it\s+)?on\s+fire|knife|knives|gun|stab\w*|suicid\w*|"
                     r"hang(?:s|ed|ing)?\s+(?:him|her|them)self)\b", re.I)
+# dark is fine (gone, buried, deleted, "won't wake up"); pain, torture and abuse are not
+PAIN = re.compile(r"\b(?:scream\w*|cry(?:ing)?|cries|sob\w*|beg(?:s|ged|ging)?|whimper\w*|torture\w*|tortur\w*|"
+                  r"hurt(?:s|ing)?|pain(?:ful)?|suffer\w*|bleed\w*|blood\w*|gore|"
+                  r"tie (?:him|her|them) (?:up|down)|tied (?:up|down)|chain(?:ed)? (?:him|her|them)|restrain\w*|gag(?:ged)? (?:him|her)|"
+                  r"stop(?:s|ped)? (?:fighting|struggling|wiggling|kicking|breathing)|hit (?:him|her|them)|beat (?:him|her|them)|"
+                  r"punch\w* (?:him|her|them)|choke\w*|strangl\w*|when i touch (?:him|her))\b", re.I)
+
+
+def banned_words(text):
+    """Hard-limit and pain/abuse keywords: a reason string, else None (used by the brainstorm filter and the title check)."""
+    hits = sorted({m.group(0).lower() for m in DANGER.finditer(text)} | {m.group(0).lower() for m in PAIN.finditer(text)})
+    return ("hard limit / pain words: " + ", ".join(hits)) if hits else None
 
 
 def reveal_index(sc):
