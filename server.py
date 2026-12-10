@@ -1656,7 +1656,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, out)
         if p == "/api/sfx":
             ss = [dict(x, flagged=script_check.flagged(x)) for x in sounds()]
-            return self.send(200, {"sounds": ss, "tags": sorted({t for x in ss for t in x["tags"]})})
+            return self.send(200, {"sounds": ss, "tags": sorted({t for x in ss for t in (x.get("tags") or []) if t})})
         if p.startswith("/sfx/"):
             f = (sfx_import.LIB_DIR / p[len("/sfx/"):].split("?")[0]).resolve()
             if sfx_import.LIB_DIR.resolve() not in f.parents or not f.is_file():

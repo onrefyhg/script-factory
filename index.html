@@ -125,13 +125,14 @@
   .play { width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer } .play.on { border-color:var(--blue); color:var(--blue) }
   .risk { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:1px 6px; white-space:nowrap } .risk.meme { color:var(--warn); border-color:#5a4423 } .risk.check { border-style:dashed }
   .tagf { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px } .tagf .trend.on { border-color:var(--blue); color:var(--text) }
+  @media (hover:none) { .idea-tools { opacity:1 } .idea.pinned:not(:hover) .idea-tools [data-dismiss] { visibility:visible } }
   @media (max-width:760px) { .ideas { grid-template-columns:1fr } .up { grid-template-columns:1fr auto } .up .k { grid-column:1 / -1 } .steps { display:none } }
 </style>
 </head>
 <body>
 <header class="top"><div class="top-in">
   <span class="brand">Noncha <span>· POV scripts</span></span>
-  <span class="steps" id="steps"><a href="#s-ideas"><b>1</b>Ideas</a> · <a href="#s-writing"><b>2</b>Writing</a> · <a href="#s-scripts"><b>3</b>Scripts</a></span>
+  <span class="steps" id="steps"><a href="#s-ideas"><b>1</b>Ideas</a><span id="stepWriting" style="display:none"> · <a href="#s-writing"><b>2</b>Writing</a></span> · <a href="#s-scripts"><b>3</b>Scripts</a></span>
   <nav class="nav"><button class="on" data-tab="scripts">Scripts</button><button data-tab="sfx">SFX library</button></nav>
   <button class="gear" id="openSettings" title="Rules, cast and notifications" aria-label="Settings">⚙️ Settings</button>
 </div></header>
@@ -163,7 +164,7 @@
   <!-- 2 writing -->
   <section class="step" id="s-writing" style="display:none">
     <h2><span class="n">2</span> Writing</h2>
-    <div id="progress" role="status" aria-live="polite" style="display:none"></div>
+    <div id="progress" class="progress" role="status" aria-live="polite" style="display:none"></div>
     <div id="queue" aria-live="polite"></div>
   </section>
 
@@ -187,6 +188,7 @@
         <span class="grp"><button class="btn" id="up" title="I like this script" aria-label="Thumbs up">👍</button><button class="btn" id="down" title="Not for me" aria-label="Thumbs down">👎</button></span>
       </div>
       <div class="changerow"><input id="change" placeholder="Change something: e.g. funnier reveal, make it 15 seconds" aria-label="What to change (Enter to apply)"><button class="btn" id="redo">Change</button></div>
+      <div id="svProgress" class="progress" role="status" aria-live="polite" style="display:none;margin-top:8px"></div>
       <div class="status" id="renderStatus" style="margin-top:8px"></div>
       <details class="alts" id="alts"><summary>Alternatives ▸</summary>
         <div class="tabs" role="tablist"><button class="on" data-pane="versions">Other versions</button><button data-pane="openings">Openings</button><button data-pane="titles">Titles</button></div>
@@ -256,24 +258,28 @@ function toast(msg, o = {}) {
 }
 // delete without a pop-up: hide now, really delete after 8 s unless Undo (pending deletes are sent when the page closes)
 const pendingDeletes = new Map();
-function deleteLater(url, label, hide, restore) {
+function deleteLater(url, label, hide, restore, settled = () => {}) {
   hide();
   const key = url + Date.now();
-  const fire = () => { pendingDeletes.delete(key); return req(url, { method: "DELETE" }).catch((e) => toast("Delete failed: " + e.message)); };
+  const fire = () => { pendingDeletes.delete(key); return req(url, { method: "DELETE" }).catch((e) => toast("Delete failed: " + e.message)).finally(settled); };
   const timer = setTimeout(async () => { await fire(); if (pendingDeletes.size === 0) { loadList(); loadIdeas(); } }, 8000);
-  pendingDeletes.set(key, { url, timer });
+  pendingDeletes.set(key, { url, timer, settled });
   toast(label, { action: "Undo", ms: 8000, onAction: () => { clearTimeout(timer); pendingDeletes.delete(key); restore(); } });
 }
 window.addEventListener("pagehide", () => { for (const { url, timer } of pendingDeletes.values()) { clearTimeout(timer); fetch(url, { method: "DELETE", keepalive: true }); } });
+// ids hidden while their delete waits for Undo: a reload from the server must not bring them back
+const hiddenIdeas = new Set(), hiddenScripts = new Set();
 
 const MAX_WAIT = 3 * 60 * 1000;
+const POLL_RETRIES = 5;  // a long job must not die on one failed poll (server busy, laptop asleep, network blip)
 async function wait(job, ctl = {}, maxWait = MAX_WAIT, onPoll = null) {
-  const t0 = Date.now(); let j;
+  const t0 = Date.now(); let j, fails = 0;
   do {
-    await new Promise((r) => setTimeout(r, 1200));
+    await new Promise((r) => setTimeout(r, 1200 * (fails ? 2 ** Math.min(fails, 4) : 1)));
     if (ctl.cancelled) throw new Error("Cancelled");
     if (Date.now() - t0 > maxWait) throw new Error("Timed out");
-    j = await getJSON(`/api/jobs/${job}`);
+    try { j = await getJSON(`/api/jobs/${job}`); fails = 0; }
+    catch (e) { if (++fails >= POLL_RETRIES) throw new Error(`lost contact with the server (${e.message})`); j = { state: "running" }; continue; }
     if (onPoll && j.state === "running") onPoll(j);
   } while (j.state === "running");
   if (j.state === "error") throw new Error(j.error);
@@ -325,6 +331,7 @@ const picked = new Set();
 const who = (x) => (x.sus_who || "").replace(/[,(].*$/, "").trim() || "Someone";
 async function loadIdeas() {
   let l; try { l = await getJSON("/api/ideas"); } catch (e) { $("#ideaStatus").textContent = "Couldn't load ideas: " + e.message; return; }
+  l = l.filter((x) => !hiddenIdeas.has(x.id));
   ideaRows = l;
   $("#ideas").innerHTML = l.map((x, i) => `<div class="idea ${x.pinned ? "pinned" : ""} ${picked.has(x.id) ? "picked" : ""}" data-i="${i}">
       <input type="checkbox" class="pick" data-pick aria-label="Write a script from this idea" ${picked.has(x.id) ? "checked" : ""}>
@@ -363,7 +370,10 @@ function dismissIdea(x, card) {
   card.querySelector(".why").onclick = (e) => {
     const b = e.target.closest("[data-r]"); if (!b) return;
     e.stopPropagation(); picked.delete(x.id); renderWriteN();
-    deleteLater(`/api/ideas/${x.id}?reason=${encodeURIComponent(b.dataset.r)}`, "Idea dismissed", () => { card.style.display = "none"; }, () => { card.style.display = ""; card.querySelector(".why")?.remove(); });
+    deleteLater(`/api/ideas/${x.id}?reason=${encodeURIComponent(b.dataset.r)}`, "Idea dismissed",
+      () => { hiddenIdeas.add(x.id); card.style.display = "none"; },
+      () => { hiddenIdeas.delete(x.id); loadIdeas(); },
+      () => { hiddenIdeas.delete(x.id); });
   };
 }
 $("#writeN").onclick = async () => {
@@ -400,6 +410,7 @@ let qState = null, unseen = new Set(), singleRunning = false;
 function updateWritingVisible(items) {
   const active = singleRunning || items.some((x) => !["done", "failed"].includes(x.state) || Date.now() / 1000 - (x.finished || x.at) < 30 * 60);
   $("#s-writing").style.display = active ? "" : "none";
+  $("#stepWriting").style.display = active ? "" : "none";
 }
 function updateTabTitle() { document.title = (unseen.size ? `(${unseen.size} ready) ` : "") + "Noncha · POV Scripts"; }
 async function pollQueue() {
@@ -431,13 +442,16 @@ function progressOf(jj) {
   const step = { variants: 0.05, ranking: 0.3, writing: 0.05, changing: 0.05, checking: 0.4 + 0.15 * (v.round || 0), repairing: 0.45 + 0.15 * (v.round || 0), passed: 1, failed: 1 }[v.phase] ?? 0.02;
   return Math.min(0.98, (att + Math.min(step, 0.97)) / n);
 }
-async function run(url, body, label) {
-  $("#go").disabled = $("#redo").disabled = true; $("#status").textContent = ""; singleRunning = true; $("#s-writing").style.display = "";
+// where: {status, progress} elements. "Writing" reports under Your idea + the Writing step; Changing/Checking inside the script view
+async function run(url, body, label, where = { status: $("#status"), progress: $("#progress") }) {
+  const { status, progress } = where, writing = progress === $("#progress");
+  $("#go").disabled = $("#redo").disabled = true; status.textContent = "";
+  if (writing) { singleRunning = true; updateWritingVisible([]); }
   const t0 = Date.now(), ctl = { cancelled: false }; let jid = null, frac = 0.02;
   const draw = () => {
-    $("#progress").innerHTML = `<span>${esc(label)}…</span><span class="bar"><i style="width:${Math.round(frac * 100)}%"></i></span><span class="secs">${fmtS(Math.round((Date.now() - t0) / 1000))}</span><button class="link" id="progCancel">cancel</button>`;
-    $("#progress").style.display = "flex";
-    $("#progCancel").onclick = () => { ctl.cancelled = true; if (jid) post(`/api/jobs/${jid}/cancel`, {}).catch(() => {}); };
+    progress.innerHTML = `<span>${esc(label)}…</span><span class="bar"><i style="width:${Math.round(frac * 100)}%"></i></span><span class="secs">${fmtS(Math.round((Date.now() - t0) / 1000))}</span><button class="link" data-cancel>cancel</button>`;
+    progress.style.display = "flex";
+    progress.querySelector("[data-cancel]").onclick = () => { ctl.cancelled = true; if (jid) post(`/api/jobs/${jid}/cancel`, {}).catch(() => {}); };
   };
   draw(); const tick = setInterval(draw, 1000);
   let msg = "";
@@ -448,10 +462,11 @@ async function run(url, body, label) {
     if (r.saved) { notify(); await openScript(r.sid); loadList(); if (label === "Writing") loadIdeas(); }
     else msg = r.message || "Couldn't make a good script from this idea — try another one.";
   } catch (e) { msg = ctl.cancelled ? "Cancelled." : "Something went wrong: " + e.message; }
-  clearInterval(tick); $("#progress").style.display = "none"; singleRunning = false; pollQueue();
+  clearInterval(tick); progress.style.display = "none"; if (writing) singleRunning = false; pollQueue();
   $("#go").disabled = $("#redo").disabled = false;
-  if (msg) { if (label === "Changing") $("#renderStatus").textContent = msg; else $("#status").textContent = msg; }
+  if (msg) status.textContent = msg;
 }
+const inView = () => ({ status: $("#renderStatus"), progress: $("#svProgress") });
 $("#go").onclick = () => {
   if (!$("#idea").value.trim() && !$("#direction").value.trim()) return ($("#status").textContent = "Write an idea, or set a direction.");
   if (ideaId && !$("#idea").value.includes(ideaTitle)) ideaId = null;  // the user replaced the idea with their own
@@ -467,7 +482,7 @@ async function loadList() {
 $("#listSearch").oninput = () => renderList();
 function renderList() {
   const q = $("#listSearch").value.toLowerCase();
-  const all = scriptList.filter((s) => !q || s.title.toLowerCase().includes(q));
+  const all = scriptList.filter((s) => !hiddenScripts.has(s.id) && (!q || s.title.toLowerCase().includes(q)));
   const l = q || showAllScripts ? all : all.slice(0, 12);
   $("#list").innerHTML = l.map((s) => `<div class="item" data-id="${s.id}"><span class="v" title="${s.vote ? "you voted " + s.vote : "no vote"}">${s.vote === "up" ? "👍" : s.vote === "down" ? "👎" : ""}</span><span class="t">${unseen.has(s.id) ? "● " : ""}${esc(s.title)}</span>${s.status === "rendered" ? `<span class="tag-st rendered">rendered</span>` : ""}<span class="d">${s.id.slice(6, 8)}/${s.id.slice(4, 6)} ${s.id.slice(9, 11)}:${s.id.slice(11, 13)}</span><button class="x" data-del="${s.id}" title="Delete" aria-label="Delete script">✕</button></div>`).join("")
     || `<p class="hint">${scriptList.length ? "No match." : "No scripts yet — tick ideas and press Write, or write your own idea."}</p>`;
@@ -476,7 +491,8 @@ function renderList() {
 $("#list").onclick = (e) => {
   if (e.target.id === "allScripts") { showAllScripts = !showAllScripts; return renderList(); }
   const d = e.target.dataset.del, row = e.target.closest(".item");
-  if (d) return deleteLater(`/api/scripts/${d}`, "Script deleted", () => { row.style.display = "none"; if (cur === d) closeScript(); }, () => { row.style.display = ""; });
+  if (d) return deleteLater(`/api/scripts/${d}`, "Script deleted", () => { hiddenScripts.add(d); renderList(); if (cur === d) closeScript(); },
+    () => { hiddenScripts.delete(d); renderList(); }, () => { hiddenScripts.delete(d); });
   if (row) openScript(row.dataset.id);
 };
 function renderVote() {
@@ -503,7 +519,8 @@ $("#back").onclick = closeScript;
 function copyBtn(text, label = "Copy") { return `<button class="btn" data-copy="${esc(text)}">${label}</button>`; }
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-copy]"); if (!b) return;
-  await navigator.clipboard.writeText(b.dataset.copy); const t = b.textContent; b.textContent = "Copied"; setTimeout(() => b.textContent = t, 1200);
+  try { await navigator.clipboard.writeText(b.dataset.copy); } catch (err) { return toast("Couldn't copy: " + (err.message || "clipboard blocked")); }
+  const t = b.textContent; b.textContent = "Copied"; setTimeout(() => b.textContent = t, 1200);
 });
 // upload box: what goes into YouTube, each with its own copy button
 function renderUpload() {
@@ -528,9 +545,11 @@ $("#script").oninput = () => {
     catch (e) { $("#saved").textContent = "save failed"; $("#saved").title = e.message; }
   }, 700);
 };
-$("#copy").onclick = async () => { await navigator.clipboard.writeText($("#script").value); $("#copy").textContent = "Copied"; setTimeout(() => $("#copy").textContent = "Copy script", 1200); };
+$("#copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("#script").value); } catch (err) { return toast("Couldn't copy: " + (err.message || "clipboard blocked")); }
+  $("#copy").textContent = "Copied"; setTimeout(() => $("#copy").textContent = "Copy script", 1200); };
 $("#change").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#redo").click(); } });
-$("#redo").onclick = () => { if (cur && $("#change").value.trim()) run(`/api/scripts/${cur}/change`, { change: $("#change").value }, "Changing"); };
+$("#redo").onclick = () => { if (cur && $("#change").value.trim()) run(`/api/scripts/${cur}/change`, { change: $("#change").value }, "Changing", inView()); };
 $("#export").onclick = async () => {
   if (!cur) return;
   const r = await fetch(`/api/scripts/${cur}/export`);
@@ -590,19 +609,52 @@ async function loadExtras() {
   $("#pane-openings").innerHTML = hooks.map((h, i) => `<div class="ex"><span>“${esc(h.line || "")}” <small>${esc(h.speaker || "")} · ${esc(h.shot || "")}</small></span><button class="link" data-hook="${i}">use this</button></div>`).join("") || `<p class="hint">No other openings.</p>`;
   $("#pane-titles").innerHTML = titles.map((x, i) => `<div class="ex"><span>${esc(x.title || "")} <small>${esc(x.style || "")}</small>${(x.problems || []).length ? `<small class="bad">${esc(x.problems.join(" · "))}</small>` : ""}</span>${copyBtn(x.title || "")}<button class="link" data-title="${i}">use</button></div>`).join("") || `<p class="hint">No other titles.</p>`;
 }
+// Openings → "use this": new Scene 1 camera + first line. The title quotes the hook line, so its quote follows it
+// (emoji + hashtags stay). Pure: returns {text, warn[]} or {error}; the caller applies and saves.
+const quoteCore = (s) => String(s || "").trim().replace(/^[“”"'‘’]+|[“”"'‘’]+$/g, "").replace(/[.!?…,;:]+$/, "").trim();
+const normQ = (s) => quoteCore(s).toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ");
+function applyHook(text, h) {
+  const m = text.match(/^Scene\s+1\b[\s\S]*?(?=^Scene\s+2\b|^🔊|$(?![\s\S]))/m);
+  if (!m || !h || !h.line) return { error: "Couldn't find Scene 1" };
+  const warn = [];
+  let sc = m[0];
+  const oldLine = ((sc.match(/^\s*Dialogue(?:\s*\([^)]*\))?\s*:\s*(.*)$/m) || [])[1] || "").trim();
+  if (h.shot) sc = sc.replace(/^(\s*Camera:\s*).*$/m, `$1${h.shot}`);
+  const line = ` Dialogue (${h.speaker || "Noncha"}): “${h.line}”`;
+  sc = /^\s*Dialogue\b.*$/m.test(sc) ? sc.replace(/^\s*Dialogue\b.*$/m, line) : sc.replace(/^(\s*Tone:.*)$/m, `${line}\n$1`);
+  let out = text.replace(m[0], sc);
+  // the title: replace the quoted old line with the new one
+  const tm = out.match(/^(\s*Title:\s*)(.*)$/m), title = tm ? tm[2] : "";
+  const oc = quoteCore(oldLine), nc = quoteCore(h.line);
+  if (title && oc && !/^\(none/i.test(oc)) {
+    const at = title.toLowerCase().replace(/[‘’]/g, "'").indexOf(normQ(oc));
+    if (at >= 0) {
+      const was = title.slice(at, at + oc.length);
+      const fixed = was[0] === was[0].toLowerCase() ? nc[0].toLowerCase() + nc.slice(1) : nc;
+      const nt = title.slice(0, at) + fixed + title.slice(at + oc.length);
+      if (nt.length > 100) warn.push("Title still quotes the old opening (the new line makes it longer than 100 characters)");
+      else out = out.replace(tm[0], tm[1] + nt);
+    } else {
+      const tw = new Set(normQ(oc).split(" ")), qs = [...title.matchAll(/['‘“"](.+?)['’”"](?=\s|$|[.,!?])/g)].map((q) => normQ(q[1]));
+      if (qs.some((q) => { const w = q.split(" "); return w.filter((x) => tw.has(x)).length >= Math.max(2, w.length * 0.6); }))
+        warn.push("Title still quotes the old opening");
+    }
+  }
+  // Scene 1 keeps its Time range: say so when the new line needs longer than the scene (~2 words/s)
+  const tr = sc.match(/^\s*Time:\s*([\d.]+)\s*[-–]\s*([\d.]+)/m);
+  const words = (nc.match(/[A-Za-z0-9'’]+/g) || []).length;
+  if (!tr) warn.push("Scene 1 has no Time line");
+  else if (words / 2 > (+tr[2] - +tr[1]) + 0.2) warn.push(`The new opening (${words} words) needs ~${(words / 2).toFixed(1)}s but Scene 1 is ${(+tr[2] - +tr[1]).toFixed(1)}s: make Scene 1 longer`);
+  return { text: out, warn };
+}
 $("#alts").onclick = (e) => {
   const u = e.target.closest("[data-use]");
-  if (u && cur) return run(`/api/scripts/${cur}/variants/${u.dataset.use}/use`, {}, "Checking");
+  if (u && cur) return run(`/api/scripts/${cur}/variants/${u.dataset.use}/use`, {}, "Checking", inView());
   const ta = $("#script"); let t = ta.value;
   if (e.target.dataset.hook !== undefined) {
-    const h = extras.hooks[+e.target.dataset.hook];
-    const m = t.match(/^Scene\s+1\b[\s\S]*?(?=^Scene\s+2\b|^🔊|$(?![\s\S]))/m);
-    if (!m) return toast("Couldn't find Scene 1");
-    let sc = m[0];
-    if (h.shot) sc = sc.replace(/^(\s*Camera:\s*).*$/m, `$1${h.shot}`);
-    const line = ` Dialogue (${h.speaker || "Noncha"}): “${h.line}”`;
-    sc = /^\s*Dialogue\b.*$/m.test(sc) ? sc.replace(/^\s*Dialogue\b.*$/m, line) : sc.replace(/^(\s*Tone:.*)$/m, `${line}\n$1`);
-    t = t.replace(m[0], sc);
+    const r = applyHook(t, extras.hooks[+e.target.dataset.hook]);
+    if (r.error) return toast(r.error);
+    t = r.text; r.warn.forEach((w) => toast(w, { ms: 9000 }));
   } else if (e.target.dataset.title !== undefined) {
     const nt = extras.titles[+e.target.dataset.title].title;
     t = /^\s*Title:.*$/m.test(t) ? t.replace(/^(\s*Title:\s*).*$/m, `$1${nt}`) : t;
@@ -671,7 +723,7 @@ document.addEventListener("keydown", (e) => {
   const typing = e.target.closest ? e.target.closest("input, textarea, select, [contenteditable]") : null;
   if (e.key === "Escape") { openSettings(false); if (typing) e.target.blur(); return; }
   if ((e.key === "Enter") && (e.metaKey || e.ctrlKey) && (e.target.id === "idea" || e.target.id === "direction")) { e.preventDefault(); $("#go").click(); return; }
-  if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "b" || e.key === "B") && $("#tab-scripts").style.display !== "none") { e.preventDefault(); brainstorm(); }
+  if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "b" || e.key === "B") && $("#tab-scripts").style.display !== "none" && !$("#settings").classList.contains("on")) { e.preventDefault(); brainstorm(); }
 });
 
 // tabs
@@ -701,15 +753,16 @@ audio.onended = stopPlay;
 audio.onerror = () => { if (!playing) return; const id = playing; stopPlay(); $("#sfxStatus").textContent = `Couldn't play ${id}`; };
 function renderSfx() {
   const q = $("#sfxSearch").value.toLowerCase();
-  const list = sfx.filter((s) => (!sfxTag || s.tags.includes(sfxTag)) && (!q || s.id.includes(q) || s.tags.join(" ").includes(q)));
+  const tagsOf = (s) => Array.isArray(s.tags) ? s.tags.filter((t) => t != null) : [];
+  const list = sfx.filter((s) => (!sfxTag || tagsOf(s).includes(sfxTag)) && (!q || String(s.id ?? "").includes(q) || tagsOf(s).join(" ").includes(q)));
   $("#sfxCount").textContent = `${list.length} of ${sfx.length}`;
   $("#sfxRows").innerHTML = list.map((s) => `<tr data-id="${s.id}">
     <td><button class="play ${playing === s.id ? "on" : ""}" data-play="${esc(s.file)}" title="Play">▶</button></td>
     <td><input value="${esc(s.id)}" data-f="name"></td>
-    <td><input value="${esc(s.tags.join(", "))}" data-f="tags"></td>
-    <td style="color:var(--muted);white-space:nowrap">${s.duration.toFixed(1)}s ${odd(s) ? `<span class="risk check" title="${s.duration < 0.4 ? "Very short: may be cut off" : "Long for a meme sound: maybe trim or cut it"}">check</span>` : ""}</td>
-    <td><span class="risk ${s.risk}">${s.risk === "meme" ? "meme" : "own"}</span> ${s.resolved_url && s.resolved_url.startsWith("http") ? `<a href="${esc(s.resolved_url)}" target="_blank" style="color:var(--muted);font-size:12px">page</a>` : ""}</td>
-    <td style="white-space:nowrap"><button class="link" data-trim title="Cut quiet start and end">trim</button> ${s.trimmed ? `<button class="link" data-untrim title="Go back to the file from before the first trim">undo trim</button> ` : ""}${s.source.startsWith("search:") ? `<button class="link" data-research>search again</button> ` : ""}<button class="x" data-del title="Delete">✕</button></td>
+    <td><input value="${esc(tagsOf(s).join(", "))}" data-f="tags"></td>
+    <td style="color:var(--muted);white-space:nowrap">${(+s.duration || 0).toFixed(1)}s ${odd(s) ? `<span class="risk check" title="${+s.duration < 0.4 ? "Very short: may be cut off" : "Long for a meme sound: maybe trim or cut it"}">check</span>` : ""}</td>
+    <td><span class="risk ${s.risk}">${s.risk === "meme" ? "meme" : "own"}</span> ${String(s.resolved_url ?? "").startsWith("http") ? `<a href="${esc(s.resolved_url)}" target="_blank" style="color:var(--muted);font-size:12px">page</a>` : ""}</td>
+    <td style="white-space:nowrap"><button class="link" data-trim title="Cut quiet start and end">trim</button> ${s.trimmed ? `<button class="link" data-untrim title="Go back to the file from before the first trim">undo trim</button> ` : ""}${String(s.source ?? "").startsWith("search:") ? `<button class="link" data-research>search again</button> ` : ""}<button class="x" data-del title="Delete">✕</button></td>
   </tr>`).join("");
 }
 $("#sfxRows").onclick = async (e) => {
@@ -757,11 +810,11 @@ $("#sfxRows").addEventListener("change", async (e) => {
     tr.querySelector("[data-play]").dataset.play = d.file;
     tr.querySelector('[data-f="name"]').value = d.id;
     tr.querySelector('[data-f="tags"]').value = d.tags.join(", ");
-    renderSfxTags([...new Set(sfx.flatMap((x) => x.tags))].sort());
+    renderSfxTags([...new Set(sfx.flatMap((x) => x.tags || []))].sort());
     $("#sfxStatus").textContent = `Saved ${d.id}`;
   } catch (err) {
     $("#sfxStatus").textContent = "Save failed: " + err.message;
-    e.target.value = f === "name" ? s.id : s.tags.join(", ");
+    e.target.value = f === "name" ? s.id : (s.tags || []).join(", ");
   }
 });
 $("#sfxAdd").onclick = async () => {
