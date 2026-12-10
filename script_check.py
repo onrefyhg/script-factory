@@ -315,6 +315,7 @@ CHECKS = [
     ("reaction", "Sus mode", "Reaction shot (Noncha freezes, close-up) within the first 3 s", "code"),
     ("resus", "Sus mode", "Re-sus ending in the last 1-2 s, darker than the hook", "code+model"),
     ("resus_visible", "Sus mode", "Re-sus payoff is visible on screen, not only spoken", "model"),
+    ("fits_setting", "Story", "Every character has a reason to be in this setting (family stays family; jobs are a new role)", "model"),
     ("variety", "Sus mode", "Variety vs the last 5 scripts: “nobody”, main character, reaction gag, light/bed sound, action, emoji", "code"),
     ("hindsight", "Sus mode", "Hindsight: every sus line is 100% innocent once you know the truth", "model"),
 ]

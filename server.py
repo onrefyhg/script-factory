@@ -77,6 +77,9 @@ WRITING_RULES = """WRITING RULES (they win over anything above that says otherwi
   "POV: Mom says 'he has to go tonight' 👂", never "POV: Mom deflates the reindeer".
 - DESCRIPTION (comment bait): it ends with a question viewers WANT to answer in the comments, then one emoji and the hashtags,
   e.g. "Description: Three suspects, one missing gingerbread man. Who took the 4th bite? 👀 #roblox #robloxanimation".
+- CHARACTERS FIT THE PLACE: every character needs a reason to be there. Mom/Dad/siblings are family, not store managers or
+  teachers. If the setting needs a store worker, teacher, delivery person, etc., add that as a new role in the Cast, marked
+  "(new)", or move the story home.
 - {catchphrase}"""
 
 EXTRAS_RULES = """AFTER the script, write one line with exactly ===EXTRAS=== and then ONE JSON object (no other text after it):
@@ -181,6 +184,10 @@ JUDGE_QUESTIONS = {
                      'Noncha: white icing hair, sunglasses, blue sweater). A re-sus that is only a line of dialogue fails.',
     "consistency": '"consistency": details in the reveal match the setup exactly: counts, names, objects, who was there (e.g. 4 bite '
                    'marks with only 3 suspects fails). Say which detail does not match.',
+    "fits_setting": '"fits_setting": every character has a believable reason to be in this setting. Family members are family: Mom is not '
+                    'a store manager, a teacher or a nurse, and she is not alone in a classroom after school. If the place needs a store '
+                    'worker, teacher, delivery person etc., that must be a separate role marked "(new)" in the Cast, or the story must move '
+                    'home. Say which character does not fit and why.',
     "hindsight": '"hindsight": every suspicious line is 100% innocent once you know the truth: rewatching, each line fits the innocent '
                  'version exactly (no line that only makes sense in the dark version).',
 }
