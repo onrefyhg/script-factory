@@ -11,6 +11,9 @@ was tested in code (a scratch copy of the data and a fake model) or in the page 
     when the result would pass 100 characters.
   - Scene 1's Time line is never touched. A toast warns when the new line needs more time than Scene 1 has (~2 words/s).
   - Tested on the cart script with all 3 openings, e.g. 'nobody gets him out tonight' → 'don't let anyone see him'.
+- When the new opening has another speaker than the one the title names ("Mom says…" with Dad's line), a toast says so.
+- Judgment call: Scene 1 is never stretched automatically (that would shift every later scene and cue in the page). A warning
+  toast asks you to make it longer.
 - **run()** takes the status and progress elements of where it was started.
   - Write script reports under "Your idea" and in the Writing step.
   - Change and "use this version" (Checking) show their progress bar, cancel and messages inside the script view, under the
@@ -55,6 +58,8 @@ was tested in code (a scratch copy of the data and a fake model) or in the page 
   - Result on your scripts: the cart script fails ("a manager who stays very calm" is Mom), and the snail script fails (Mom
     alone in a classroom after class).
   - Two alternative titles of the cart script are flagged as well ("the manager", "the store manager").
+  - Kept out on purpose (tested on fixtures, they pass): siblings in a classroom (only Mom, Dad, Grandma and Grandpa need a
+    reason), place names like "the dentist's waiting room", a game "boss", and a recurring non-family cast member such as a Teacher.
 - **Extras for every script.**
   - After a script is saved, changed or swapped for another version, any missing extras (pinned comment, openings, titles) are
     made with one short model call. Extras that already exist are never replaced.
@@ -115,7 +120,9 @@ from several places at once, and each one is changed:
 - **More red on old scripts.** Because the variety and role checks are stricter, an old script shows more failed checks when it
   is scanned again. New scripts pay that cost as a repair round. Whether it raises the time per script needs real model runs:
   not measured.
-- **Server restarts.** I restarted the server 3 times. Each time the queue was empty and the trends were less than 2 days old,
+- **Extras edge case.** If all saved alternative titles of a script contain blocked words, the page shows "generate extras", but
+  the call won't replace the stored titles (data is never overwritten), so nothing changes. None of your scripts has this case.
+- **Server restarts.** I restarted the server 4 times. Each time the queue was empty and the trends were less than 2 days old,
   so no trend refresh started.
 
 # Fast ideas, pick-then-write, one-column UI: report (10 Dec 2026)

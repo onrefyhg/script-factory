@@ -640,7 +640,8 @@ function applyHook(text, h) {
   if (!m || !h || !h.line) return { error: "Couldn't find Scene 1" };
   const warn = [];
   let sc = m[0];
-  const oldLine = ((sc.match(/^\s*Dialogue(?:\s*\([^)]*\))?\s*:\s*(.*)$/m) || [])[1] || "").trim();
+  const od = sc.match(/^\s*Dialogue(?:\s*\(([^)]*)\))?\s*:\s*(.*)$/m) || [];
+  const oldLine = (od[2] || "").trim(), oldWho = (od[1] || "").trim();
   if (h.shot) sc = sc.replace(/^(\s*Camera:\s*).*$/m, `$1${h.shot}`);
   const line = ` Dialogue (${h.speaker || "Noncha"}): “${h.line}”`;
   sc = /^\s*Dialogue\b.*$/m.test(sc) ? sc.replace(/^\s*Dialogue\b.*$/m, line) : sc.replace(/^(\s*Tone:.*)$/m, `${line}\n$1`);
@@ -656,6 +657,9 @@ function applyHook(text, h) {
       const nt = title.slice(0, at) + fixed + title.slice(at + oc.length);
       if (nt.length > 100) warn.push("Title still quotes the old opening (the new line makes it longer than 100 characters)");
       else out = out.replace(tm[0], tm[1] + nt);
+      const nw = (h.speaker || "Noncha").trim();
+      if (oldWho && nw.toLowerCase() !== oldWho.toLowerCase() && nt.slice(0, at).toLowerCase().includes(oldWho.toLowerCase()))
+        warn.push(`The title says ${oldWho} but the new opening is ${nw}'s line: check the title`);
     } else {
       const tw = new Set(normQ(oc).split(" ")), qs = [...title.matchAll(/['‘“"](.+?)['’”"](?=\s|$|[.,!?])/g)].map((q) => normQ(q[1]));
       if (qs.some((q) => { const w = q.split(" "); return w.filter((x) => tw.has(x)).length >= Math.max(2, w.length * 0.6); }))

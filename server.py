@@ -1667,7 +1667,6 @@ def generate(idea, trend, format_name="sus", idea_id=None, loop=False, direction
     if extras:
         EXTRAS.mkdir(exist_ok=True)
         (EXTRAS / f"{sid}.json").write_text(json.dumps(clean_extras(extras) or extras, ensure_ascii=False, indent=1))
-    ensure_extras(sid)
     meta = read_json(META, {})
     meta[sid] = {"idea_id": idea_id, "loop": bool(re.search(r"^\s*Loop:\s*yes\b", text, re.M | re.I)), "mode": ctx["mode"], "premise": rec.get("info", {}).get("premise", ""),
                  "payoff": rec.get("info", {}).get("payoff", "")}
@@ -1675,6 +1674,7 @@ def generate(idea, trend, format_name="sus", idea_id=None, loop=False, direction
         meta[sid].pop("idea_id")
     write_atomic(META, json.dumps(meta, indent=1))
     idea_used(idea_id)  # the idea leaves the list once its script is saved
+    ensure_extras(sid)  # last: the script, its meta and the idea list are already safe if this call fails or hangs
     return {"saved": True, "sid": sid, "attempts": rec["attempt"], "seconds": rec["seconds"]}
 
 

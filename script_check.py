@@ -401,12 +401,13 @@ ROLE_WORDS = {
     "nurse": r"nurse", "doctor": r"doctor", "coach": r"coach", "waiter": r"waiter|waitress", "chef": r"chef",
     "janitor": r"janitor|caretaker", "librarian": r"librarian", "lunch lady": r"lunch lady", "delivery": r"delivery (?:guy|person|man|driver)|mail ?man|courier",
     "police officer": r"police officer|policeman|sheriff", "lifeguard": r"lifeguard", "bus driver": r"bus driver",
-    "dentist": r"dentist", "vet": r"\bvet\b", "boss": r"\bboss\b"}
+    "dentist": r"dentist", "vet": r"\bvet\b"}
 # places that need staff: a family member alone there "after class / at closing time" is playing a job they don't have
 STAFF_PLACES = [(r"\b(?:classroom|teacher'?s desk|staff ?room|school office)\b", "teacher", r"teacher|principal"),
                 (r"\b(?:behind the (?:counter|register|till)|stock ?room|back office of the (?:store|shop))\b", "store worker",
                  r"manager|cashier|clerk|worker|employee|owner")]
 FAMILY = ("mom", "dad", "grandma", "grandpa", "big sister", "little brother")
+ADULT_FAMILY = ("mom", "dad", "grandma", "grandpa")  # kids belong in a classroom; adults there need a reason
 
 
 def role_problems(text, only=None):
@@ -415,13 +416,14 @@ def role_problems(text, only=None):
     cb = cast_block(text)
     if not cb:
         return []
-    new_roles = " ".join(f"{n} {look}" for n, look, _, new in cb if new).lower()
     names = [n for n, _, _, new in cb if not new]
+    # who may have a job: "(new)" side characters, and recurring cast members who are not family (e.g. a recurring Teacher)
+    new_roles = " ".join(f"{n} {look}" for n, look, _, new in cb if new or n.lower() not in FAMILY).lower()
     words = only if only is not None else " ".join(filter(None, [field(text, "Title"), field(text, "Description"), field(text, "Setting")]
                                                                  + re.findall(r"^\s*Character:\s*(.*)$", text, re.M)))
     out = []
     for role, rx in ROLE_WORDS.items():
-        m = re.search(rf"\b(?:{rx})s?\b", words, re.I)
+        m = re.search(rf"\b(?:{rx})s?\b(?!['’]s)", words, re.I)  # "the dentist's waiting room" is a place, not a role
         if m and not re.search(rf"\b(?:{rx})", new_roles, re.I):
             who = next((n for n in names if n.lower() in FAMILY), None)
             out.append(f"“{m.group(0)}” is a job nobody in the cast has" + (f" (is it {who}? {who} stays {who})" if who else "")
@@ -429,7 +431,7 @@ def role_problems(text, only=None):
     if only is not None:  # e.g. one alternative title
         return out
     setting = field(text, "Setting") or ""
-    fam = [n for n in names if n.lower() in FAMILY]
+    fam = [n for n in names if n.lower() in ADULT_FAMILY]
     for rx, role, ok_rx in STAFF_PLACES:
         if fam and re.search(rx, setting, re.I) and not re.search(ok_rx, new_roles, re.I):
             out.append(f"{fam[0]} in “{re.search(rx, setting, re.I).group(0)}” with no {role}: {fam[0]} is family, not the {role}. "
