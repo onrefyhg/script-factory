@@ -1313,7 +1313,8 @@ def idea_mode(i):
 def idea_list(items, mode=None):
     """The list the page shows: pinned on top, then newest first, max IDEA_MAX (mode None: every mode; everything new is sus)."""
     mine = [i for i in items if mode is None or idea_mode(i) == mode]
-    return sorted(mine, key=lambda i: (not i.get("pinned"), -i.get("created", 0)))[:max(IDEA_MAX, sum(1 for i in mine if i.get("pinned")))]
+    out = sorted(mine, key=lambda i: (not i.get("pinned"), -i.get("created", 0)))[:max(IDEA_MAX, sum(1 for i in mine if i.get("pinned")))]
+    return [dict(i, ad_risk=script_check.ad_risk(i.get("title", ""))) for i in out]  # a flag for the page only, never saved
 
 
 def prune_ideas(items):
@@ -1610,6 +1611,7 @@ def load_extras(sid):
         ex.pop("pinned_comment")
     for t in ex.get("titles", []):
         t["problems"] = title_problems(t.get("title", ""))
+        t["ad_risk"] = script_check.ad_risk(t.get("title", ""))
     f = SCRIPTS / f"{sid}.md"
     if f.exists():  # a title that calls a cast member by a job they don't have (Mom = "the manager")
         text = f.read_text()
@@ -1809,6 +1811,9 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, script_check.export((SCRIPTS / f"{m.group(1)}.md").read_text()))
             except ValueError as e:
                 return self.send(422, {"error": "The script can't be parsed cleanly", "problems": e.args[0]})
+        if p.startswith("/api/ad_risk?"):  # the script view's title chip (the title can be edited in the page)
+            from urllib.parse import parse_qs, urlparse
+            return self.send(200, {"reasons": script_check.ad_risk((parse_qs(urlparse(p).query).get("title") or [""])[0])})
         if p == "/api/queue":
             with QLOCK:
                 now = time.time()

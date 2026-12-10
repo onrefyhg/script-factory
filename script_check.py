@@ -775,6 +775,32 @@ def banned_words(text):
     return ("hard limit / pain words: " + ", ".join(hits)) if hits else None
 
 
+# Titles that may get limited ads on YouTube. NOT a block: the scripts stay as dark as they are; the page shows a small warning
+# chip with the reason, so a title can be toned down before upload. (banned_words() is the hard block, this is only a flag.)
+AD_RISK = [
+    (r"\bdrown\w*|\b(?:keep|hold|push)\w* (?:him|her|them|it) under\b|\bunder ?water (?:till|until)\b|\bstop\w* breathing\b|"
+     r"can'?t breathe", "drowning / not breathing"),
+    (r"\bsever\w*|\bdecapitat\w*|\bdismember\w*|\b(?:chop|cut|saw|rip)\w* (?:off )?(?:his |her |the )?(?:head|hand|arm|leg|finger|foot|ear)s?\b|"
+     r"\b(?:head|hand|arm|leg|finger|foot|ear)s? (?:off|in (?:a|the) (?:box|bag|freezer|jar))\b|\bfor the (?:head|hand|arm|leg|finger)s?\b",
+     "a body part cut off or handled as an object"),
+    (r"\b(?:kill\w*|murder\w*|dead|die[sd]?|dying|bur(?:y|ied|ying)|strangl\w*|get(?:ting)? rid of)\b[^.!?]{0,30}\b(?:little |baby )?"
+     r"(?:brother|sister|son|daughter|kid|child|children|baby|toddler)\b|\b(?:brother|sister|son|daughter|kid|child|baby|toddler)s?\b"
+     r"[^.!?]{0,25}\b(?:kill\w*|murder\w*|is dead|won'?t wake|stopped breathing)\b", "killing / a dead child"),
+    (r"\b(?:kill\w*|murder\w*|slaughter\w*|corpse|dead body|body bag)\b", "an explicit killing word"),
+]
+
+
+def ad_risk(title):
+    """Reasons a title could get limited ads (empty list = fine). Non-blocking."""
+    t = re.sub(r"#\S+", "", title or "")
+    out = []
+    for rx, why in AD_RISK:
+        m = re.search(rx, t, re.I)
+        if m and why not in out:
+            out.append(f"{why} (“{m.group(0).strip()}”)")
+    return out
+
+
 def reveal_index(sc):
     """Index of the first reveal/punchline scene (by its Beat line), else the second-to-last scene."""
     for i, s in enumerate(sc):

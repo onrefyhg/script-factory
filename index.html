@@ -108,6 +108,7 @@
   .ex { display:flex; gap:10px; align-items:baseline; font-size:14px; padding:8px 0; border-top:1px solid var(--line) } .ex:first-child { border-top:0 } .ex span { flex:1; min-width:0 } .ex small { color:var(--muted) }
   .alts pre { white-space:pre-wrap; font-size:12px; max-height:260px; overflow:auto; background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:8px; padding:10px; margin:0 0 8px }
   .bad { color:var(--warn); font-size:12px; display:block }
+  .adrisk { display:inline-block; font-size:11px; font-weight:500; color:var(--warn); border:1px solid #5a4423; border-radius:4px; padding:0 5px; margin-left:6px; vertical-align:1px; cursor:help; white-space:nowrap }
   .warn { color:var(--warn); font-size:13px; margin-top:8px; white-space:pre-line }
   /* drawer, toasts */
   .scrim { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:40; display:none } .scrim.on { display:block }
@@ -327,6 +328,8 @@ $("#trends").onclick = async (e) => {
 
 // ideas
 let ideaRows = [], skeletons = 0;
+// "may get limited ads" flag on a title: never blocks, the reason is in the tooltip
+const adChip = (reasons) => (reasons || []).length ? `<span class="adrisk" title="${esc("May get limited ads on YouTube: " + reasons.join("; "))}">⚠ ads</span>` : "";
 const picked = new Set();
 const who = (x) => (x.sus_who || "").replace(/[,(].*$/, "").trim() || "Someone";
 async function loadIdeas() {
@@ -335,7 +338,7 @@ async function loadIdeas() {
   ideaRows = l;
   $("#ideas").innerHTML = l.map((x, i) => `<div class="idea ${x.pinned ? "pinned" : ""} ${picked.has(x.id) ? "picked" : ""}" data-i="${i}">
       <input type="checkbox" class="pick" data-pick aria-label="Write a script from this idea" ${picked.has(x.id) ? "checked" : ""}>
-      <button class="idea-main" title="Put this idea in “Your idea” to tweak it"><b>${esc(x.title)}</b>
+      <button class="idea-main" title="Put this idea in “Your idea” to tweak it"><b>${esc(x.title)}${adChip(x.ad_risk)}</b>
         <span class="sit">${esc(x.situation || x.premise || x.noncha || "")}</span>
         ${x.sus_line ? `<span class="line">🤫 ${esc(who(x))}: “${esc(x.sus_line)}”</span>` : x.hint ? `<span class="line">${esc(x.hint)}</span>` : ""}</button>
       <span class="idea-tools"><button class="pin ${x.pinned ? "on" : ""}" data-pin aria-label="${x.pinned ? "Unpin" : "Pin"} idea" title="${x.pinned ? "Unpin" : "Pin"}">${x.pinned ? "★" : "☆"}</button><button data-dismiss aria-label="Dismiss idea" title="Dismiss">✕</button></span>
@@ -363,7 +366,7 @@ $("#ideas").onclick = async (e) => {
   ideaId = x.id; ideaTitle = x.title;
   $("#idea").focus(); $("#idea").scrollIntoView({ behavior: "smooth", block: "center" });
 };
-const REASONS = ["not sus enough", "boring", "seen it", "unsafe", "doesn't make sense", "other"];
+const REASONS = ["not sus enough", "boring", "seen it", "unsafe", "too far for the title", "doesn't make sense", "other"];
 function dismissIdea(x, card) {
   if (card.querySelector(".why")) return card.querySelector(".why").remove();
   card.insertAdjacentHTML("beforeend", `<div class="why"><span>Why not?</span>${REASONS.map((r) => `<button class="chip" data-r="${esc(r)}">${esc(r)}</button>`).join("")}</div>`);
@@ -529,7 +532,16 @@ function renderUpload() {
   const row = (k, v, empty) => `<div class="up"><span class="k">${k}</span><span class="val">${v ? esc(v) : `<span class="status">${empty}</span>`}</span>${v ? copyBtn(v) : "<span></span>"}</div>`;
   $("#upload").innerHTML = row("Title", title, "no title line") + row("Description", desc, "no description line")
     + row("Pinned comment", extras.pinned_comment || "", "none for this script " + genExtrasBtn());
+  updateTitleRisk(title);
 }
+let riskFor = null, riskChip = "";
+async function updateTitleRisk(title) {
+  if (title === riskFor) return placeRisk();
+  riskFor = title; riskChip = "";
+  if (!title) return;
+  try { const r = await getJSON("/api/ad_risk?title=" + encodeURIComponent(title)); if (riskFor === title) { riskChip = adChip(r.reasons); placeRisk(); } } catch (e) {}
+}
+function placeRisk() { const v = $("#upload .up .val"); if (v && riskChip && !v.querySelector(".adrisk")) v.insertAdjacentHTML("beforeend", riskChip); }
 // older scripts have no pinned comment / openings / titles: one short model call fills only what is missing (only on a click)
 const genExtrasBtn = () => (extras.missing || []).length ? `<button class="link" data-genextras style="color:var(--blue)" title="One short model call; fills in only what is missing">· generate extras</button>` : "";
 document.addEventListener("click", async (e) => {
@@ -617,7 +629,7 @@ async function loadExtras() {
   $("#pane-versions").innerHTML = (t.reason || variants.reason ? `<p class="hint">Why this version won: ${esc(t.reason || variants.reason)}</p>` : "")
     + (vs.map((v, i) => `<div class="ex"><span>${v.version === "previous" ? "Previous version" : `#${v.rank || i + 2}`} <small>${esc(v.note || "")}</small></span><button class="link" data-use="${i}" title="Checks this version; it replaces the script only when it passes">use this</button></div><pre>${esc(v.text || "")}</pre>`).join("") || `<p class="hint">No other versions.</p>`);
   $("#pane-openings").innerHTML = hooks.map((h, i) => `<div class="ex"><span>“${esc(h.line || "")}” <small>${esc(h.speaker || "")} · ${esc(h.shot || "")}</small></span><button class="link" data-hook="${i}">use this</button></div>`).join("") || `<p class="hint">No other openings. ${genExtrasBtn()}</p>`;
-  $("#pane-titles").innerHTML = titles.map((x, i) => `<div class="ex"><span>${esc(x.title || "")} <small>${esc(x.style || "")}</small>${(x.problems || []).length ? `<small class="bad">${esc(x.problems.join(" · "))}</small>` : ""}</span>${copyBtn(x.title || "")}<button class="link" data-title="${i}">use</button></div>`).join("") || `<p class="hint">No other titles. ${genExtrasBtn()}</p>`;
+  $("#pane-titles").innerHTML = titles.map((x, i) => `<div class="ex"><span>${esc(x.title || "")}${adChip(x.ad_risk)} <small>${esc(x.style || "")}</small>${(x.problems || []).length ? `<small class="bad">${esc(x.problems.join(" · "))}</small>` : ""}</span>${copyBtn(x.title || "")}<button class="link" data-title="${i}">use</button></div>`).join("") || `<p class="hint">No other titles. ${genExtrasBtn()}</p>`;
 }
 // Openings → "use this": new Scene 1 camera + first line. The title quotes the hook line, so its quote follows it
 // (emoji + hashtags stay). Pure: returns {text, warn[]} or {error}; the caller applies and saves.
